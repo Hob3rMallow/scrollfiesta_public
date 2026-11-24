@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7D2C5A41-9E8B-4C13-B6F0-3A5E2D9C1F84}</ProjectGuid>
+    <RootNamespace>sheet_decouple</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\Release\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\sheet_decouple_$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <!-- The untangler: decouples touching wraps in a cubes_PRED grid before
+       meshing (src/decouple, docs/DECOUPLE.md). Same compile settings as the
+       engine it was ported from (vesuvius-c cc5391a7), so its output can be
+       compared byte for byte. -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel><Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking><IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;_CRT_SECURE_NO_WARNINGS;WIN32;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)deps\include;$(SolutionDir)deps\src\tiff-4.7.1\libtiff;$(SolutionDir)deps\src\tiff-4.7.1\bld\libtiff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ConformanceMode>true</ConformanceMode><LanguageStandard_C>stdc17</LanguageStandard_C>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary><OpenMPSupport>true</OpenMPSupport><MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding><OptimizeReferences>true</OptimizeReferences>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <AdditionalLibraryDirectories>$(SolutionDir)deps\lib\win64\Release;$(SolutionDir)deps\lib\win64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>tiff.lib;zs.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\tools\sheet_decouple.c" />
+    <ClCompile Include="src\decouple\dc_fields.c" />
+    <ClCompile Include="src\decouple\dc_tangle.c" />
+    <ClCompile Include="src\decouple\dc_window.c" />
+    <ClCompile Include="src\decouple\dc_stack.c" />
+    <ClCompile Include="src\decouple\dc_match.c" />
+    <ClCompile Include="src\decouple\dc_solve.c" />
+    <ClCompile Include="src\decouple\dc_layers.c" />
+    <ClCompile Include="src\decouple\dc_paint.c" />
+    <ClCompile Include="src\decouple\dc_ledger.c" />
+    <ClCompile Include="src\decouple\dc_tiles.c" />
+    <ClCompile Include="src\decouple\dc_stitch.c" />
+    <ClCompile Include="src\common\edt3d.c" />
+    <ClCompile Include="src\common\eig3.c" />
+    <ClCompile Include="src\common\pca.c" />
+    <ClCompile Include="src\common\union_find.c" />
+    <ClCompile Include="src\common\ves_platform.c" />
+    <ClCompile Include="src\common\arena.c" />
+    <ClCompile Include="src\common\except.c" />
+    <ClCompile Include="src\common\tiff_io.c" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -2880,9 +2880,136 @@ taucs_dtl(supernodal_solve_llt)(void* vL, void* vx, void* vb)
 
   taucs_free(y);
   taucs_free(t);
-    
+
   return 0;
 }
+
+#ifdef TAUCS_CORE_DOUBLE
+/* (2026-11-02, vesuvius-c bottom-up speed lane) taucs_supernodal_solve_llt with the work its wanted entries cannot
+ * depend on skipped; bitwise identical on every entry it computes (the same BLAS calls run on the supernodes kept):
+ *  - forward (L) sweep: a supernode whose right-hand-side entries are all zero (+0 or -0) after its children's updates
+ *    keeps them as its solution. The reference dtrsm leaves a zero right-hand side unchanged (its B(k,j).NE.ZERO
+ *    test), and the reference dgemm of a zero vector (beta 0) gives exact +0 updates, which leave every row above
+ *    unchanged; ves_blas reproduces both bitwise (its selftest's zero skips and signed zeros).
+ *  - backward (L^T) sweep: with need_sn (one flag per supernode; the caller flags every ancestor of a flagged
+ *    supernode as well), only flagged supernodes are solved, since a supernode reads only its ancestors' entries.
+ *    Entries of x in unflagged supernodes keep the right-hand side copied into x first.
+ * y and t are caller workspaces of L->n doubles (the reference allocates them per call). */
+static void
+need_supernodal_solve_l(int sn, int is_root, supernodal_factor_matrix* L, double x[], double b[], double t[])
+{
+  int child, i, ione = 1;
+  for (child = L->first_child[sn]; child != -1; child = L->next_child[child])
+    need_supernodal_solve_l(child, FALSE, L, x, b, t);
+  if (is_root) return;
+  {
+    int sn_size = L->sn_size[sn];
+    int up_size = L->sn_up_size[sn] - L->sn_size[sn];
+    int* st = L->sn_struct[sn];
+    double* xdense = t;
+    double* bdense = t + sn_size;
+    int any = 0;
+    for (i = 0; i < sn_size; i++) if (b[st[i]] != 0.0) { any = 1; break; }
+    if (!any) {
+      for (i = 0; i < sn_size; i++) x[st[i]] = b[st[i]];
+      return;
+    }
+    for (i = 0; i < sn_size; i++) xdense[i] = b[st[i]];
+    for (i = 0; i < up_size; i++) bdense[i] = taucs_zero;
+    taucs_trsm("Left", "Lower", "No Conjugate", "No unit diagonal", &sn_size, &ione, &taucs_one_const,
+               L->sn_blocks[sn], &(L->sn_blocks_ld[sn]), xdense, &sn_size);
+    if (up_size > 0 && sn_size > 0)
+      taucs_gemm("No Conjugate", "No Conjugate", &up_size, &ione, &sn_size, &taucs_one_const,
+                 L->up_blocks[sn], &(L->up_blocks_ld[sn]), xdense, &sn_size, &taucs_zero_const, bdense, &up_size);
+    for (i = 0; i < sn_size; i++) x[st[i]] = xdense[i];
+    for (i = 0; i < up_size; i++) b[st[sn_size + i]] = taucs_sub(b[st[sn_size + i]], bdense[i]);
+  }
+}
+
+static void
+need_supernodal_solve_lt_one(int sn, supernodal_factor_matrix* L, double x[], double b[], double t[])
+{
+  int i, ione = 1;
+  int sn_size = L->sn_size[sn];
+  int up_size = L->sn_up_size[sn] - L->sn_size[sn];
+  int* st = L->sn_struct[sn];
+  double* bdense = t;
+  double* xdense = t + sn_size;
+  for (i = 0; i < sn_size; i++) bdense[i] = b[st[i]];
+  for (i = 0; i < up_size; i++) xdense[i] = x[st[sn_size + i]];
+  if (up_size > 0 && sn_size > 0)
+    taucs_gemm("Conjugate", "No Conjugate", &sn_size, &ione, &up_size, &taucs_minusone_const,
+               L->up_blocks[sn], &(L->up_blocks_ld[sn]), xdense, &up_size, &taucs_one_const, bdense, &sn_size);
+  taucs_trsm("Left", "Lower", "Conjugate", "No unit diagonal", &sn_size, &ione, &taucs_one_const,
+             L->sn_blocks[sn], &(L->sn_blocks_ld[sn]), bdense, &sn_size);
+  for (i = 0; i < sn_size; i++) x[st[i]] = bdense[i];
+}
+
+static void
+need_supernodal_solve_lt(int sn, int is_root, supernodal_factor_matrix* L, const unsigned char* need,
+                         double x[], double b[], double t[])
+{
+  int child;
+  if (!is_root) need_supernodal_solve_lt_one(sn, L, x, b, t);
+  for (child = L->first_child[sn]; child != -1; child = L->next_child[child])
+    if (!need || need[child]) need_supernodal_solve_lt(child, FALSE, L, need, x, b, t);
+}
+
+/* The sweeps as separate entry points, so the caller (sparse_solve.c, Sparse_factor_solve_need) can run the backward
+ * sweep's independent subtrees on idle cores. Every supernode is computed by the same code in every entry point. */
+int
+taucs_dsupernodal_forward_need(void* vL, double* y, double* xb, double* t)
+{
+  supernodal_factor_matrix* L = (supernodal_factor_matrix*) vL;
+  need_supernodal_solve_l(L->n_sn, TRUE, L, y, xb, t);
+  return 0;
+}
+
+int
+taucs_dsupernodal_backward_need(void* vL, const unsigned char* need_sn, double* x, double* y, double* t)
+{
+  supernodal_factor_matrix* L = (supernodal_factor_matrix*) vL;
+  need_supernodal_solve_lt(L->n_sn, TRUE, L, need_sn, x, y, t);
+  return 0;
+}
+
+/* Supernode sn of the backward sweep alone (its ancestors must be done), or sn and its whole subtree. */
+int
+taucs_dsupernodal_backward_one(void* vL, int sn, double* x, double* y, double* t)
+{
+  supernodal_factor_matrix* L = (supernodal_factor_matrix*) vL;
+  need_supernodal_solve_lt_one(sn, L, x, y, t);
+  return 0;
+}
+
+int
+taucs_dsupernodal_backward_subtree(void* vL, int sn, const unsigned char* need_sn, double* x, double* y, double* t)
+{
+  supernodal_factor_matrix* L = (supernodal_factor_matrix*) vL;
+  need_supernodal_solve_lt(sn, FALSE, L, need_sn, x, y, t);
+  return 0;
+}
+
+/* The factor's supernode count; with col_sn (L->n entries) the supernode of each column of the factor's own
+ * (permuted) order, with parent (n_sn entries) each supernode's parent (n_sn = the virtual root), and with
+ * sn_size / up_size (n_sn entries) each supernode's diagonal and update block heights. */
+int
+taucs_dsupernodal_layout(void* vL, int* col_sn, int* parent, int* sn_size, int* up_size)
+{
+  supernodal_factor_matrix* L = (supernodal_factor_matrix*) vL;
+  int sn, i, child;
+  if (col_sn) for (sn = 0; sn < L->n_sn; sn++) for (i = 0; i < L->sn_size[sn]; i++) col_sn[L->sn_struct[sn][i]] = sn;
+  if (parent) {
+    /* supernodes the relaxed amalgamation merged into their parents (sn_size 0, unlinked) keep -1 */
+    for (sn = 0; sn < L->n_sn; sn++) parent[sn] = -1;
+    for (sn = 0; sn <= L->n_sn; sn++)
+      for (child = L->first_child[sn]; child != -1; child = L->next_child[child]) parent[child] = sn;
+  }
+  if (sn_size) for (sn = 0; sn < L->n_sn; sn++) sn_size[sn] = L->sn_size[sn];
+  if (up_size) for (sn = 0; sn < L->n_sn; sn++) up_size[sn] = L->sn_up_size[sn] - L->sn_size[sn];
+  return L->n_sn;
+}
+#endif /*#ifdef TAUCS_CORE_DOUBLE*/
 #endif /*#ifndef TAUCS_CORE_GENERAL*/
 
 /*************************************************************/

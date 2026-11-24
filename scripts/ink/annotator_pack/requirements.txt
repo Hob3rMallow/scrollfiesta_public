@@ -1,0 +1,17 @@
+# Packages of the reader-v2 ink annotator, pinned to the versions it was built and tested with (Python 3.12).
+# torch==2.13.0 and torchvision==0.28.0 are installed first by tools/setup_env.py, from the PyTorch index that fits
+# this machine's GPU (CUDA 13.0, CUDA 12.6 or CPU); timm below needs them.
+
+# the viewer / annotator (scripts/first_letters/fl10_ink_explorer.py)
+numpy==2.4.6
+scipy==1.17.1
+pillow==12.2.0
+tifffile==2026.6.1
+
+# retraining (scripts/ink/readerv2_annotate.py) and the model runtime (vendor/villa-ink-runtime)
+zarr==3.2.1
+numcodecs==0.16.5
+timm==1.0.22
+einops==0.8.2
+pyyaml==6.0.3
+tqdm==4.67.3

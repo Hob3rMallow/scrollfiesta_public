@@ -1,0 +1,14 @@
+src/common/arena.c
+src/common/arena.h
+src/common/cc_color.c
+src/common/cc_color.h
+src/common/except.c
+src/common/except.h
+src/common/mesh_bin.c
+src/common/mesh_bin.h
+src/common/mesh_bin_mapped.inc
+src/common/obj_io.c
+src/common/obj_io.h
+src/common/ves_platform.c
+src/common/ves_platform.h
+src/tools/vmesh_to_obj.c

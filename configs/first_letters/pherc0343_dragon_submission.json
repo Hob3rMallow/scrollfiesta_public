@@ -1,0 +1,163 @@
+{
+  "out": "output/first_letters_pherc0343_submission_20261004",
+  "name": "pherc0343_20250521140437_dragon",
+  "volume": {
+    "scroll": "PHerc0343",
+    "volume_id": "20250521140437",
+    "s3": "s3://vesuvius-challenge-open-data/PHerc0343/volumes/20250521140437-8.640um-1.2m-116keV-masked.zarr",
+    "raw_local": "data/PHerc0343/raw.zarr",
+    "voxel_um": 8.64,
+    "z_top_to_bottom": false
+  },
+  "closeup": {
+    "passes_dir": "output/first_letters_pherc0343_submission_20261004/closeup",
+    "job_dir": "output/pherc0343_dragon_20261003",
+    "stem": "pherc0343_dragon_closeup_grow"
+  },
+  "tools": {
+    "vmesh_tifxyz": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+    "vc_render": "output/ink_vcrender_20260929/bin/vc_render/vc_render_tifxyz.exe",
+    "ink_closeup": "output/first_letters_pherc0343_submission_20261004/bin/ink_closeup_v2/ink_closeup.exe"
+  },
+  "render": {
+    "num_slices": 21,
+    "slice_step": 1,
+    "flip_normals": true,
+    "cache_gb": 24,
+    "threads": 32,
+    "ct_composite": [
+      -4,
+      4
+    ]
+  },
+  "models": [
+    {
+      "tag": "G12k",
+      "path": "output/ink_challenger_20261002/train/G12k/model.pth",
+      "role": "base",
+      "label": "G12k: reader-v2 continued on its own teacher-map labels (never trained on user labels)"
+    },
+    {
+      "tag": "negsR2",
+      "path": "output/first_letters_pherc0343_submission_20261004/ink/usernegs_r2/models/PHerc0343/fold_all/model.pth",
+      "role": "final",
+      "label": "G12k + the user's PHerc0343 annotations (run 2, claimed region and dragon held out)"
+    },
+    {
+      "tag": "I24k",
+      "path": "output/ink_challenger_20261002/train/I24k/model.pth",
+      "role": "agreement",
+      "label": "I24k: best general detector of the challenger campaign (never trained on user labels)"
+    },
+    {
+      "tag": "readerv2",
+      "path": "output/ink9um_models/reader_v2/reader-v2-step040000.pth",
+      "role": "agreement",
+      "label": "reader-v2 (published checkpoint, step 40000)"
+    }
+  ],
+  "reverse_controls": [
+    "G12k",
+    "negsR2"
+  ],
+  "claim": {
+    "max_cm2": 4.0,
+    "target_cm2": 3.9,
+    "min_letters": 10,
+    "height_mm": 10.0,
+    "variants": [
+      {
+        "name": "h10",
+        "height_mm": 10.0
+      },
+      {
+        "name": "h7",
+        "height_mm": 7.0
+      }
+    ]
+  },
+  "user_rects": {
+    "source": "output/ink_usernegs_20261004/dragon/maps/dragon_all_USER_ANNOTATED_20261004.tif",
+    "sheet_tifxyz": "output/ink_vcrender_20260929/boxes/PHerc0343_dragon_up/pherc0343_dragon_up_tifxyz",
+    "frame_origin_sheet_cr": [
+      256375,
+      0
+    ],
+    "green": [
+      11655,
+      199,
+      19997,
+      2798
+    ],
+    "red": [
+      [
+        13233,
+        1151,
+        14258,
+        1631
+      ],
+      [
+        18168,
+        1400,
+        19476,
+        1884
+      ]
+    ]
+  },
+  "overlap": {
+    "labels_dir": "output/first_letters_pherc0343_submission_20261004/ink/usernegs_r2/labels",
+    "workspace": "output/ink_vcrender_20260929/annotate_vcrender",
+    "sheet_tifxyz": "output/ink_vcrender_20260929/boxes/PHerc0343_dragon_up/pherc0343_dragon_up_tifxyz"
+  },
+  "heldout_rows": {
+    "workspace": "output/ink_vcrender_20260929/annotate_vcrender",
+    "models_dir": "output/first_letters_pherc0343_submission_20261004/ink/usernegs_r2/models/PHerc0343",
+    "rows": [
+      {
+        "area": "R2",
+        "region": "PHerc0343upright_line03",
+        "fold": "line03"
+      },
+      {
+        "area": "R1",
+        "region": "PHerc0343upright_line04",
+        "fold": "line04"
+      }
+    ]
+  },
+  "package": {
+    "dir": "first_letters_submissions/pherc0343_20261004",
+    "segment": "pherc0343_20250521140437_claim",
+    "pad_px": 384,
+    "primary_window": "h10",
+    "window_names": {
+      "h10": "A",
+      "h7": "B"
+    },
+    "model_description": "reader-v2 continued on its own teacher maps (G12k), fine-tuned on human labels painted elsewhere on PHerc0343; the claimed region and its surroundings held out in 3-D",
+    "archive": {
+      "name": "PHerc0343_FirstLetters_20261004",
+      "pdf": "PHerc0343_FirstLetters_submission.pdf"
+    }
+  },
+  "frozen_exporter": {
+    "path": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+    "sha256": "7ef67a3389f223a10ff6ad934287e220716797c2a196859b7024c112f61392d5"
+  },
+  "historical_tools": {
+    "vmesh_tifxyz": {
+      "path": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+      "sha256": "7ef67a3389f223a10ff6ad934287e220716797c2a196859b7024c112f61392d5"
+    },
+    "vc_render": {
+      "path": "output/ink_vcrender_20260929/bin/vc_render/vc_render_tifxyz.exe",
+      "sha256": "c9fabe6bab28355dda277d6f31cca10b2748cf7fd7c7230998346afdebbf250f"
+    },
+    "ink_closeup": {
+      "path": "output/first_letters_pherc0343_submission_20261004/bin/ink_closeup_v2/ink_closeup.exe",
+      "sha256": "ab5221c9d7b560f3d8b43f1d66d7c1a6134f3868c434b834a3e9ba8093b745ff"
+    }
+  },
+  "source_config_sha256": "f7ddf6460cdc1cb6e65cc20de4ce75a510259656c1bf1e7c21cb4bb51bd15341",
+  "recorded_claim": "examples/first_letters/pherc0343_20261004/claim.json"
+}

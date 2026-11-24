@@ -1,0 +1,8 @@
+{
+  "schema": "vesuvius.handoff_settings/1",
+  "folder": "output/handoffs/exports",
+  "install_root": "output/handoffs/imported",
+  "runs": "latest",
+  "include_intermediates": true,
+  "full": true
+}

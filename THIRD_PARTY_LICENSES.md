@@ -50,3 +50,16 @@ if commercial distribution matters.
 
 The unused PoissonRecon and probabilistic-quadrics source drops were removed;
 no current build includes them.
+
+## Workstation, reader and engine sources
+
+| Component | License and attribution | Use |
+| --- | --- | --- |
+| Dear ImGui 1.91.5 | MIT. [License](deps/src/imgui-1.91.5/LICENSE.txt) | Annotator and audit interfaces |
+| Vesuvius Challenge ink runtime | MIT. [License](vendor/villa-ink-runtime/LICENSE) | Model construction and inference |
+| ink9um | MIT, Armando Gaona. [License](vendor/ink9um/LICENSE) | Koine model code and evaluation tools |
+| Volume Cartographer | Upstream GPLv3 license and bundled component notices. [License](engines/vc_render/LICENSE) · [Notices](engines/vc_render/NOTICE) | Pinned `vc_render_tifxyz` source archive |
+| METIS 5.2.1 | Apache-2.0. [License](deps/src/metis-5.2.1/LICENSE) | Assembler graph partitioning |
+| GKlib | Apache-2.0 with component-specific terms. [License inventory](deps/src/gklib-3b7d61b/LICENSES.md) | METIS support library |
+| LEMON 1.3.1 | Boost Software License 1.0 with per-file notices. [License](deps/src/lemon-1.3.1/LICENSE) | Graph algorithms in recorded engines |
+| Exact metric arithmetic | Attene predicate backend. [Provenance](deps/metric_exact/README.md) | Geometric predicates |

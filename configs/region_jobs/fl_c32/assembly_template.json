@@ -1,0 +1,55 @@
+{
+  "schema": "vesuvius-sheet-assemble-config-v1",
+  "compute": {
+    "threads": 48
+  },
+  "resume": true,
+  "clean": {
+    "blob_area_per_face": 0.2,
+    "min_chart_area": 0,
+    "stress_band": 0.05,
+    "flatten_iters": 30,
+    "blob_double_sided": 0.5,
+    "tile_cut": true,
+    "recovery_seeds": true,
+    "projection_first": true
+  },
+  "report": {
+    "atlas_cell_px": 96,
+    "atlas_max_cells": 4096
+  },
+  "raw_source": {
+    "chunk_size": 128
+  },
+  "bake": {
+    "normal_reach_vox": 4.0,
+    "raster_du": 1.0,
+    "raster_dv": 1.0,
+    "level_v_to_z": true
+  },
+  "place": {
+    "min_anchors": 12,
+    "max_rms": 12.0,
+    "max_layers": 3,
+    "layer_tol": 0.35,
+    "min_turn_hits": 3,
+    "max_rot_refine": 0.6,
+    "rel_rms": 0.04,
+    "max_rim_ratio": 0.3
+  },
+  "verdict": {
+    "du": 2.0,
+    "dv": 2.0,
+    "core_radius": 64.0,
+    "include_blobs_in_source": false
+  },
+  "repair": {
+    "iterations": 0,
+    "regional": 0,
+    "admission": 0,
+    "source_trials": 0,
+    "closure_iterations": 0,
+    "clearance_iterations": 0
+  },
+  "source_template_sha256": "35d337cd173a0655c190848aa1a4be11ec5276368e24f5df04c15bad66851f8a"
+}

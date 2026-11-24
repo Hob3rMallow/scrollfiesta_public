@@ -19,12 +19,183 @@ static ves_mutex_t tiff_lock = VES_MUTEX_INITIALIZER;
 
 #include "tiff_float_window.inc"
 
-int TiffIO_load(Arena_T arena, const char *path,
-                uint8_t **out_vol, int *out_D, int *out_H, int *out_W)
+/* ---------------------------------------------------------------- files through memory (2026-11-04)
+ * libtiff stays serialized by tiff_lock, but a file of at most TIFF_MEMIO_MAX_BYTES moves between the disk and memory
+ * OUTSIDE the lock: a load reads the file whole first and libtiff parses it from memory; a save lets libtiff write into
+ * memory and stores the result afterwards. The bytes libtiff reads and writes are the same ones (the memory file keeps a
+ * file's semantics: a write past the end leaves zeros in the gap, reads stop at the end), so the volumes and files are
+ * the same; parallel loaders and writers (sheet_decouple, its stitch) no longer queue their disk transfers on the lock. */
+typedef struct { uint8_t *buf; uint64_t len, cap, pos; int readonly; } TiffMem;
+
+static tmsize_t tm_read(thandle_t h, void *p, tmsize_t n)
+{
+    TiffMem *m = (TiffMem *)h;
+    if (n <= 0) return 0;
+    uint64_t avail = m->pos < m->len ? m->len - m->pos : 0, k = (uint64_t)n < avail ? (uint64_t)n : avail;
+    if (k) memcpy(p, m->buf + m->pos, (size_t)k);
+    m->pos += k;
+    return (tmsize_t)k;
+}
+
+static tmsize_t tm_write(thandle_t h, void *p, tmsize_t n)
+{
+    TiffMem *m = (TiffMem *)h;
+    if (m->readonly || n < 0) return -1;
+    uint64_t end = m->pos + (uint64_t)n;
+    if (end > m->cap) {
+        uint64_t cap = m->cap ? 2 * m->cap : ((uint64_t)1 << 20);
+        while (cap < end) cap *= 2;
+        if (cap > (uint64_t)SIZE_MAX) return -1;
+        uint8_t *g = (uint8_t *)realloc(m->buf, (size_t)cap);
+        if (!g) return -1;
+        m->buf = g; m->cap = cap;
+    }
+    if (m->pos > m->len) memset(m->buf + m->len, 0, (size_t)(m->pos - m->len));      /* the gap a seek past the end left */
+    if (n) memcpy(m->buf + m->pos, p, (size_t)n);
+    m->pos = end;
+    if (end > m->len) m->len = end;
+    return n;
+}
+
+static toff_t tm_seek(thandle_t h, toff_t off, int whence)
+{
+    TiffMem *m = (TiffMem *)h;
+    int64_t base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? (int64_t)m->pos : (int64_t)m->len;
+    int64_t at = base + (int64_t)off;                  /* signed, as the Win32 and POSIX file procs take it */
+    if (at < 0) return (toff_t)-1;
+    m->pos = (uint64_t)at;
+    return (toff_t)at;
+}
+
+static int tm_close(thandle_t h) { (void)h; return 0; }
+static toff_t tm_size(thandle_t h) { return (toff_t)((TiffMem *)h)->len; }
+
+static int tm_map(thandle_t h, void **base, toff_t *size)
+{
+    TiffMem *m = (TiffMem *)h;
+    if (!m->readonly) return 0;
+    *base = m->buf; *size = (toff_t)m->len;
+    return 1;
+}
+
+static void tm_unmap(thandle_t h, void *base, toff_t size) { (void)h; (void)base; (void)size; }
+
+static inline int tm_fileno(FILE *fp)
+{
+#ifdef _WIN32
+    return _fileno(fp);
+#else
+    return fileno(fp);
+#endif
+}
+
+/* the whole file at path into m (read-only): 0 read, 1 larger than TIFF_MEMIO_MAX_BYTES or of unknown size (use the
+ * direct path), -1 cannot be opened or read */
+static int tm_slurp(const char *path, TiffMem *m)
+{
+    memset(m, 0, sizeof *m);
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return -1;
+    long sz = fseek(fp, 0, SEEK_END) == 0 ? ftell(fp) : -1L;
+    if (sz < 0 || (uint64_t)sz > (uint64_t)TIFF_MEMIO_MAX_BYTES || fseek(fp, 0, SEEK_SET) != 0) { fclose(fp); return 1; }
+    m->buf = (uint8_t *)malloc(sz ? (size_t)sz : 1);
+    if (!m->buf) { fclose(fp); return 1; }
+    size_t got = sz ? fread(m->buf, 1, (size_t)sz, fp) : 0;
+    ves_fadvise(tm_fileno(fp), 0, 0, VES_FADVISE_DONTNEED);   /* as the direct path: no page cache kept for it */
+    fclose(fp);
+    if (got != (size_t)sz) { free(m->buf); m->buf = NULL; return -1; }
+    m->len = m->cap = (uint64_t)sz; m->readonly = 1;
+    return 0;
+}
+
+/* m's bytes to path; 0 ok */
+static int tm_store(const char *path, const TiffMem *m)
+{
+    FILE *fp = fopen(path, "wb");
+    if (!fp) return -1;
+    size_t put = m->len ? fwrite(m->buf, 1, (size_t)m->len, fp) : 0;
+    int bad = put != (size_t)m->len;
+    if (fclose(fp) != 0) bad = 1;
+    return bad ? -1 : 0;
+}
+
+static TIFF *tm_open(const char *path, const char *mode, TiffMem *m)
+{
+    return TIFFClientOpen(path, mode, (thandle_t)m, tm_read, tm_write, tm_seek, tm_close, tm_size, tm_map, tm_unmap);
+}
+
+/* TiffIO_load from memory: the same pages as the direct path below -- one pass over the directories (the page count is
+ * the number read before the first failing TIFFReadDirectory, the direct path's count) instead of counting first and
+ * re-reading.  Called with tiff_lock held; the volume goes to the caller's arena after the lock is released. */
+static int tm_load_pages(TIFF *tif, uint8_t **pages, int *n_out, uint32_t *w_out, uint32_t *h_out, uint64_t file_bytes)
+{
+    uint32_t w = 0, h = 0;
+    TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &w);
+    TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &h);
+    const size_t page = (size_t)w * (size_t)h;
+    size_t cap = page ? (size_t)(file_bytes / page) + 1 : 1, z = 0;        /* an uncompressed file's pages, no regrowth */
+    uint8_t *vol = (uint8_t *)malloc(page ? cap * page : 1);
+    if (!vol) return -1;
+    for (;;) {
+        uint32_t pw = 0, ph = 0;
+        TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &pw);
+        TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &ph);
+        if (pw != w || ph != h) { free(vol); return -1; }
+        if (z == cap) {
+            uint8_t *g = (uint8_t *)realloc(vol, 2 * cap * page);
+            if (!g) { free(vol); return -1; }
+            vol = g; cap *= 2;
+        }
+        uint8_t *page_start = vol + z * page;
+        tsize_t strip_size = TIFFStripSize(tif);
+        tstrip_t n_strips = TIFFNumberOfStrips(tif);
+        tsize_t offset = 0;
+        for (tstrip_t s = 0; s < n_strips; s++) {
+            tsize_t bytes_read = TIFFReadEncodedStrip(tif, s, page_start + offset, strip_size);
+            if (bytes_read < 0) { free(vol); return -1; }
+            offset += bytes_read;
+        }
+        if ((size_t)offset < page) memset(page_start + offset, 0, page - (size_t)offset);  /* the direct path's ARENA_CALLOC */
+        assert((size_t)TIFFCurrentDirectory(tif) == z);
+        z++;
+        if (!TIFFReadDirectory(tif)) break;
+    }
+    *pages = vol; *n_out = (int)z; *w_out = w; *h_out = h;
+    return 0;
+}
+
+/* memio 0: the direct path only (TiffIO_selftest's reference) */
+static int tiff_load_u8(Arena_T arena, const char *path,
+                        uint8_t **out_vol, int *out_D, int *out_H, int *out_W, int memio)
 {
     assert(arena);
     assert(path);
     assert(out_vol && out_D && out_H && out_W);
+
+    TiffMem mem;
+    int sl = memio ? tm_slurp(path, &mem) : 1;
+    if (sl < 0) return -1;
+    if (sl == 0) {                                      /* through memory: only the parse holds the lock */
+        uint8_t *pages = NULL;
+        int n = 0;
+        uint32_t w = 0, h = 0;
+        ves_mutex_lock(&tiff_lock);
+        TIFF *tif = tm_open(path, "r", &mem);
+        int rc = tif ? tm_load_pages(tif, &pages, &n, &w, &h, mem.len) : -1;
+        if (tif) TIFFClose(tif);
+        ves_mutex_unlock(&tiff_lock);
+        free(mem.buf);
+        if (rc != 0) return -1;
+        size_t vol_size = (size_t)n * (size_t)h * (size_t)w;
+        uint8_t *vol = (uint8_t *)ARENA_ALLOC(arena, vol_size ? vol_size : 1);
+        if (vol_size) memcpy(vol, pages, vol_size);
+        free(pages);
+        *out_vol = vol;
+        *out_D = n;
+        *out_H = (int)h;
+        *out_W = (int)w;
+        return 0;
+    }
 
     ves_mutex_lock(&tiff_lock);
 
@@ -106,6 +277,12 @@ int TiffIO_load(Arena_T arena, const char *path,
     *out_H = (int)h;
     *out_W = (int)w;
     return 0;
+}
+
+int TiffIO_load(Arena_T arena, const char *path,
+                uint8_t **out_vol, int *out_D, int *out_H, int *out_W)
+{
+    return tiff_load_u8(arena, path, out_vol, out_D, out_H, out_W, 1);
 }
 
 /* Leave space for directories and strip tables before classic TIFF's 4 GiB
@@ -243,26 +420,9 @@ done:
 }
 #endif
 
-static int tiff_save_u8(const char *path, const uint8_t *vol,
-                        int D, int H, int W, const char *mode, int deflate)
+/* the pages of tiff_save_u8 into an open handle (tiff_lock held); 0 ok, -1 failed -- the caller closes it */
+static int tiff_write_u8_pages(TIFF *tif, const uint8_t *vol, int D, int H, int W, int deflate)
 {
-    assert(path);
-    assert(D >= 0 && H >= 0 && W >= 0);
-
-    if (D == 0 || H == 0 || W == 0) {
-        return -1;
-    }
-
-    assert(vol);
-
-    ves_mutex_lock(&tiff_lock);
-
-    TIFF *tif = TIFFOpen(path, mode);
-    if (tif == NULL) {
-        ves_mutex_unlock(&tiff_lock);
-        return -1;
-    }
-
     for (int z = 0; z < D; z++) {
         TIFFSetField(tif, TIFFTAG_IMAGEWIDTH, (uint32_t)W);
         TIFFSetField(tif, TIFFTAG_IMAGELENGTH, (uint32_t)H);
@@ -288,31 +448,64 @@ static int tiff_save_u8(const char *path, const uint8_t *vol,
 #ifdef VES_TIFF_PARALLEL_DEFLATE
         if (deflate) scanlines = tiff_deflate_strips(tif, page, H, W, 1, PREDICTOR_NONE);
 #endif
-        if (scanlines < 0) {
-            TIFFClose(tif);
-            ves_mutex_unlock(&tiff_lock);
-            return -1;
-        }
+        if (scanlines < 0) return -1;
         for (int y = 0; scanlines && y < H; y++) {
             /* size_t row offset: a 1-vox 21x21x21 sheet is ~51k x 54k, and
              * y * W in int overflows past row 2^31 / W. */
-            if (TIFFWriteScanline(tif, (void *)(page + (size_t)y * (size_t)W), (uint32_t)y, 0) < 0) {
-                TIFFClose(tif);
-                ves_mutex_unlock(&tiff_lock);
-                return -1;
-            }
+            if (TIFFWriteScanline(tif, (void *)(page + (size_t)y * (size_t)W), (uint32_t)y, 0) < 0) return -1;
         }
 
-        if (!TIFFWriteDirectory(tif)) {
-            TIFFClose(tif);
-            ves_mutex_unlock(&tiff_lock);
-            return -1;
-        }
+        if (!TIFFWriteDirectory(tif)) return -1;
+    }
+    return 0;
+}
+
+/* memio: libtiff writes into memory (tiff_lock held) and the file is stored after the lock is released -- the same
+ * bytes as writing the file directly (TiffIO_selftest compares them) */
+static int tiff_save_u8_io(const char *path, const uint8_t *vol,
+                           int D, int H, int W, const char *mode, int deflate, int memio)
+{
+    assert(path);
+    assert(D >= 0 && H >= 0 && W >= 0);
+
+    if (D == 0 || H == 0 || W == 0) {
+        return -1;
     }
 
+    assert(vol);
+
+    if (memio) {
+        TiffMem mem;
+        memset(&mem, 0, sizeof mem);
+        ves_mutex_lock(&tiff_lock);
+        TIFF *tif = tm_open(path, mode, &mem);
+        int rc = tif ? tiff_write_u8_pages(tif, vol, D, H, W, deflate) : -1;
+        if (tif) TIFFClose(tif);
+        ves_mutex_unlock(&tiff_lock);
+        if (rc == 0 && tm_store(path, &mem) != 0) rc = -1;
+        free(mem.buf);
+        return rc;
+    }
+
+    ves_mutex_lock(&tiff_lock);
+
+    TIFF *tif = TIFFOpen(path, mode);
+    if (tif == NULL) {
+        ves_mutex_unlock(&tiff_lock);
+        return -1;
+    }
+    int rc = tiff_write_u8_pages(tif, vol, D, H, W, deflate);
     TIFFClose(tif);
     ves_mutex_unlock(&tiff_lock);
-    return 0;
+    return rc;
+}
+
+static int tiff_save_u8(const char *path, const uint8_t *vol,
+                        int D, int H, int W, const char *mode, int deflate)
+{
+    const int memio = D > 0 && H > 0 && W > 0 &&
+                      (uint64_t)D * (uint64_t)H * (uint64_t)W <= (uint64_t)TIFF_MEMIO_MAX_BYTES;
+    return tiff_save_u8_io(path, vol, D, H, W, mode, deflate, memio);
 }
 
 int TiffIO_save(const char *path, const uint8_t *vol, int D, int H, int W)
@@ -780,6 +973,36 @@ int TiffIO_selftest(const char *dir)
     if (!pixels) return 1;
     for (size_t i = 0; i < bytes; i++)
         pixels[i] = (uint8_t)((i * 31 + i / W * 17) % 251);
+    /* 2026-11-04: through memory == direct, byte for byte -- the saved files (classic with two strips a page, BigTIFF,
+     * deflate, one page, a 128^3 cube) and both loads of each */
+    {
+        static const int shapes[5][4] = { {2, 2049, 4099, 0}, {2, 2049, 4099, 1}, {3, 61, 67, 2}, {1, 33, 35, 0}, {128, 128, 128, 0} };
+        for (int s = 0; s < 5; s++) {
+            const int sd = shapes[s][0], sh = shapes[s][1], sw = shapes[s][2], kind = shapes[s][3];
+            char pa[2048], pb[2048];
+            snprintf(pa, sizeof pa, "%s/tiff_memio_%d_direct.tif", dir, s);
+            snprintf(pb, sizeof pb, "%s/tiff_memio_%d_memory.tif", dir, s);
+            const char *mode = kind == 1 ? "w8" : "w";
+            int ra = tiff_save_u8_io(pa, pixels, sd, sh, sw, mode, kind == 2, 0);
+            int rb = tiff_save_u8_io(pb, pixels, sd, sh, sw, mode, kind == 2, 1);
+            TiffMem fa, fb;
+            memset(&fa, 0, sizeof fa); memset(&fb, 0, sizeof fb);
+            int ok = ra == 0 && rb == 0;
+            if (ok && (tm_slurp(pa, &fa) != 0 || tm_slurp(pb, &fb) != 0)) ok = 0;
+            if (ok && (fa.len != fb.len || memcmp(fa.buf, fb.buf, (size_t)fa.len) != 0)) ok = 0;
+            free(fa.buf); free(fb.buf);
+            if (!ok) { fails++; fprintf(stderr, "[tiff selftest] the memory save differs from the direct one (shape %d)\n", s); continue; }
+            Arena_T la = Arena_new();
+            uint8_t *v1 = NULL, *v2 = NULL;
+            int d1 = 0, h1 = 0, w1 = 0, d2 = 0, h2 = 0, w2 = 0;
+            const size_t nb = (size_t)sd * (size_t)sh * (size_t)sw;
+            if (tiff_load_u8(la, pb, &v1, &d1, &h1, &w1, 0) != 0 || tiff_load_u8(la, pb, &v2, &d2, &h2, &w2, 1) != 0 ||
+                d1 != sd || h1 != sh || w1 != sw || d2 != sd || h2 != sh || w2 != sw || memcmp(v1, pixels, nb) || memcmp(v2, pixels, nb)) {
+                fails++; fprintf(stderr, "[tiff selftest] the memory load differs from the direct one (shape %d)\n", s);
+            }
+            Arena_dispose(&la);
+        }
+    }
     if (strcmp(tiff_write_mode((size_t)971188 * 5219, 1), "w8") != 0 ||
         strcmp(tiff_write_mode((size_t)117407 * 2181, 1), "w") != 0 ||
         strcmp(tiff_write_mode((size_t)30000 * 40000 * 4, 1), "w8") != 0)

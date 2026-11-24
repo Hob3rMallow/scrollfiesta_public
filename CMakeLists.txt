@@ -42,6 +42,9 @@ option(SCROLLFIESTA_INSTALL
 option(SCROLLFIESTA_GPU_TESTS
        "Run vcr_gpu's GPU selftest (needs an NVIDIA driver and NVRTC beside vcr_gpu)"
        OFF)
+option(SCROLLFIESTA_BUILD_WORKSTATION
+       "Build the annotator, ink audit viewer and job orchestrator on Windows or Linux"
+       ${SCROLLFIESTA_BUILD_TOOLS})
 
 # AppleClang does not accept the driver's -fopenmp flag. Keep raw flags,
 # as with the other toolchains, and locate the separately supplied runtime.
@@ -809,10 +812,31 @@ if(SCROLLFIESTA_BUILD_TOOLS)
         ${SF_SRC}/common/json_read.c
         ${SF_SRC}/common/zarr_shard.c)
     target_link_libraries(vcr_gpu PRIVATE ${CMAKE_DL_LIBS})
+    # The untangler (November 2026): decouples touching wraps in a cubes_PRED
+    # grid before meshing and writes sheet colours, which the mesher's
+    # connected components then respect (docs/DECOUPLE.md).
+    add_executable(sheet_decouple
+        ${SF_SRC}/tools/sheet_decouple.c
+        ${SF_SRC}/decouple/dc_fields.c
+        ${SF_SRC}/decouple/dc_tangle.c
+        ${SF_SRC}/decouple/dc_window.c
+        ${SF_SRC}/decouple/dc_stack.c
+        ${SF_SRC}/decouple/dc_match.c
+        ${SF_SRC}/decouple/dc_solve.c
+        ${SF_SRC}/decouple/dc_layers.c
+        ${SF_SRC}/decouple/dc_paint.c
+        ${SF_SRC}/decouple/dc_ledger.c
+        ${SF_SRC}/decouple/dc_tiles.c
+        ${SF_SRC}/decouple/dc_stitch.c
+        ${SF_SRC}/common/edt3d.c)
+    add_executable(closeup_seed_index
+        ${SF_SRC}/tools/closeup_seed_index.c
+        ${SF_SRC}/flatten/closeup_seed.c
+        ${SF_SRC}/common/json_read.c)
     set(SF_SHEET_TOOLS ribbon_verdict swirl_slim obj_bake_raw sheet_strip
                        sheet_reading sheet_layers vmesh_tifxyz scroll_axis_track
                        closeup_strip_turn vmesh_fiber_rigid closeup_repair
-                       tifxyz_snap vcr_gpu)
+                       tifxyz_snap vcr_gpu sheet_decouple closeup_seed_index)
 
     # sheet_assemble solves its constrained QPs with the vendored OSQP 1.0
     # (built-in QDLDL + AMD; configuration in deps/osqp/osqp_configure.h) and
@@ -1127,6 +1151,10 @@ endif()
 # ---------------------------------------------------------------------------
 # Install / export.
 # ---------------------------------------------------------------------------
+if(SCROLLFIESTA_BUILD_WORKSTATION AND (MSVC OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+    add_subdirectory(src/workstation)
+endif()
+
 if(SCROLLFIESTA_INSTALL)
     include(GNUInstallDirs)
     include(CMakePackageConfigHelpers)

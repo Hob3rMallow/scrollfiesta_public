@@ -1,0 +1,3237 @@
+{
+ "utc": "2026-10-13T02:04:13Z",
+ "plan_sha": "b1d06f9c030e4c57f99d6341704aa05b41880d071fd004d844315baf7465cbd0",
+ "items": {
+  "t_0139_20250108000000-w025_2025010863": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w025",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20250108000001-w026_2025010854": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w026",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20250108000002-w027_2025010845": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w027",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20250108000003-w028_2025010836": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w028",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20250108000005-w030_2025010818": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0139:w030",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20250223000000-w059_2025022312": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w059",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20251226000000-w055_2025122611": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w055",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 2.2573206645552038e-05,
+     "within10": 0.00011170843288696264
+    },
+    "w053": {
+     "within3": 0.004191194319698993,
+     "within10": 0.033575449083626654
+    }
+   },
+   "within3_max": 0.004191194319698993,
+   "within10_max": 0.033575449083626654
+  },
+  "t_0139_20260112000000-w043_2026011217": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0139:w043",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20260115000001-w056_2026011514": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w056",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 1.6206404771165564e-05,
+     "within10": 6.714081976625734e-05
+    },
+    "w053": {
+     "within3": 0.00023440344702026946,
+     "within10": 0.0025628868794756645
+    }
+   },
+   "within3_max": 0.00023440344702026946,
+   "within10_max": 0.0025628868794756645
+  },
+  "t_0139_20260126000000-w045_2026012619": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0139:w045",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20260127000000-w057_2026012713": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w057",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 5.788001703987701e-07,
+     "within10": 1.5627604600766795e-05
+    },
+    "w053": {
+     "within3": 3.717077315208157e-05,
+     "within10": 0.000435429056924384
+    }
+   },
+   "within3_max": 3.717077315208157e-05,
+   "within10_max": 0.000435429056924384
+  },
+  "t_0139_20260130000000-w031_2026013019": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w031",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20260203000000-w032_2026020303": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w032",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20260206000000-w042_2026020613": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w042",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20260206000002-w054_2026020617": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.067 > 0.05"
+   ],
+   "wrap": "PHerc0139:w054",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 2.894000851993851e-05,
+     "within10": 0.00012675723731733066
+    },
+    "w053": {
+     "within3": 0.06744636788445199,
+     "within10": 0.32220157179269326
+    }
+   },
+   "within3_max": 0.06744636788445199,
+   "within10_max": 0.32220157179269326
+  },
+  "t_0139_20260210000000-w058_2026021020": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w058",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20260219000000-w033_2026021913": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0139:w033",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20260219000001-w048_2026021912": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w048",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.012563436498675706,
+     "within10": 0.19008376396066012
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.00023971355747056682
+    }
+   },
+   "within3_max": 0.012563436498675706,
+   "within10_max": 0.19008376396066012
+  },
+  "t_0139_20260227000000-w052_2026022705": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.072 > 0.05"
+   ],
+   "wrap": "PHerc0139:w052",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 7.119242095904873e-05,
+     "within10": 0.00035711970513604117
+    },
+    "w053": {
+     "within3": 0.07199599465954606,
+     "within10": 0.287921774487195
+    }
+   },
+   "within3_max": 0.07199599465954606,
+   "within10_max": 0.287921774487195
+  },
+  "t_0139_20260302000001-w050_2026030220": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w050",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.00038258691263358706
+    },
+    "w053": {
+     "within3": 0.0006569365214225027,
+     "within10": 0.0034269177084597646
+    }
+   },
+   "within3_max": 0.0006569365214225027,
+   "within10_max": 0.0034269177084597646
+  },
+  "t_0814_20250925161630-auto_grown_20250925161630": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250925161630",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0010256927629808987,
+     "within10": 0.004803380862702896
+    }
+   },
+   "within3_max": 0.0010256927629808987,
+   "within10_max": 0.004803380862702896
+  },
+  "t_0814_20250925182632-auto_grown_20250925182632": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.057 > 0.05"
+   ],
+   "wrap": "PHerc0814:20250925182632",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.05722580934445341,
+     "within10": 0.316804546677428
+    }
+   },
+   "within3_max": 0.05722580934445341,
+   "within10_max": 0.316804546677428
+  },
+  "t_0814_20250925204843-auto_grown_20250925204843": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250925204843",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250925212701-auto_grown_20250925212701": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250925212701",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250925222237-auto_grown_20250925222237": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250925222237",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250926051122-auto_grown_20250926051122": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.126 > 0.05"
+   ],
+   "wrap": "PHerc0814:20250926051122",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.125622141511972,
+     "within10": 0.41846022778226166
+    }
+   },
+   "within3_max": 0.125622141511972,
+   "within10_max": 0.41846022778226166
+  },
+  "t_0814_20250926165636-auto_trace_20250926165636": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250926165636",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250926203608-auto_grown_20250926203608": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250926203608",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0500P2_20250609204953-z_dbg_gen_00612": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.406 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:20250609204953",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 9.07291322995711e-05,
+     "within10": 0.0016702408446057407
+    },
+    "20250716055230": {
+     "within3": 0.4056676332260688,
+     "within10": 0.4835567028537077
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.4056676332260688,
+   "within10_max": 0.4835567028537077
+  },
+  "t_0500P2_20250611132918-z_dbg_gen_00302_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611132918",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 3.5361929346865166e-05,
+     "within10": 0.0003801407404788005
+    },
+    "20250825181859": {
+     "within3": 0.0006608050448641526,
+     "within10": 0.004123658781451967
+    }
+   },
+   "within3_max": 0.0006608050448641526,
+   "within10_max": 0.004123658781451967
+  },
+  "t_0500P2_20250611133823-z_dbg_gen_00130_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611133823",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 2.4744308808973936e-05,
+     "within10": 0.00024744308808973936
+    },
+    "20250716055230": {
+     "within3": 0.0002210120584179073,
+     "within10": 0.003005763994483539
+    },
+    "20250825181859": {
+     "within3": 0.0004215818535483466,
+     "within10": 0.005878615799711363
+    }
+   },
+   "within3_max": 0.0004215818535483466,
+   "within10_max": 0.005878615799711363
+  },
+  "t_0500P2_20250611134135-z_dbg_gen_00331_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611134135",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 6.598482349059716e-05,
+     "within10": 0.0003876608380072583
+    },
+    "20250716055230": {
+     "within3": 0.0017526256232540047,
+     "within10": 0.012650730223841012
+    },
+    "20250825181859": {
+     "within3": 0.003690311852920876,
+     "within10": 0.03665409110874067
+    }
+   },
+   "within3_max": 0.003690311852920876,
+   "within10_max": 0.03665409110874067
+  },
+  "t_0500P2_20250611153340-z_dbg_gen_00275": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.260 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:20250611153340",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.26047155132784044,
+     "within10": 0.3047712083171258
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.26047155132784044,
+   "within10_max": 0.3047712083171258
+  },
+  "t_0500P2_20250611153346-z_dbg_gen_00286_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611153346",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 5.882537491372278e-06,
+     "within10": 4.9021145761435654e-05
+    }
+   },
+   "within3_max": 5.882537491372278e-06,
+   "within10_max": 4.9021145761435654e-05
+  },
+  "t_0500P2_20250611153347-z_dbg_gen_00105_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611153347",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 4.641253226776053e-05,
+     "within10": 0.0003182573641217865
+    },
+    "20250825181859": {
+     "within3": 3.137353328731882e-05,
+     "within10": 0.0003941300119219426
+    }
+   },
+   "within3_max": 4.641253226776053e-05,
+   "within10_max": 0.0003941300119219426
+  },
+  "t_0500P2_20250611154256-z_dbg_gen_00354_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611154256",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 4.641253226776053e-05,
+     "within10": 0.00036466989638954704
+    },
+    "20250825181859": {
+     "within3": 0.001684366568362929,
+     "within10": 0.00812770596724603
+    }
+   },
+   "within3_max": 0.001684366568362929,
+   "within10_max": 0.00812770596724603
+  },
+  "t_0500P2_20250611161023-z_dbg_gen_00205_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611161023",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.00020996145549701193,
+     "within10": 0.0014719403090632625
+    },
+    "20250825181859": {
+     "within3": 0.0007823774863525131,
+     "within10": 0.007804166405220556
+    }
+   },
+   "within3_max": 0.0007823774863525131,
+   "within10_max": 0.007804166405220556
+  },
+  "t_0500P2_20250611161415-z_dbg_gen_00411_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611161415",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 6.630361752537218e-06,
+     "within10": 9.282506453552106e-05
+    },
+    "20250825181859": {
+     "within3": 0.00022353642467214658,
+     "within10": 0.001352983623015624
+    }
+   },
+   "within3_max": 0.00022353642467214658,
+   "within10_max": 0.001352983623015624
+  },
+  "t_0500P2_20250611170257-z_dbg_gen_00308_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611170257",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 8.248102936324645e-06,
+     "within10": 0.00010722533817222039
+    },
+    "20250716055230": {
+     "within3": 0.00012376675271402808,
+     "within10": 0.001036546553979985
+    },
+    "20250825181859": {
+     "within3": 0.0031412750203927966,
+     "within10": 0.013002368701763193
+    }
+   },
+   "within3_max": 0.0031412750203927966,
+   "within10_max": 0.013002368701763193
+  },
+  "t_0500P2_20250611171318-z_dbg_gen_00440_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611171318",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.00025416386718059335,
+     "within10": 0.0019029138229781817
+    },
+    "20250825181859": {
+     "within3": 0.00017647612474116836,
+     "within10": 0.0016941707975152162
+    }
+   },
+   "within3_max": 0.00025416386718059335,
+   "within10_max": 0.0019029138229781817
+  },
+  "t_0500P2_20250611171745-z_dbg_gen_00225_inp_hr": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.691 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:20250611171745",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.6910260640052788,
+     "within10": 0.903328109534807
+    },
+    "20250716055230": {
+     "within3": 0.0001635489232292514,
+     "within10": 0.0009282506453552106
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.6910260640052788,
+   "within10_max": 0.903328109534807
+  },
+  "t_0500P2_20250611172135-z_dbg_gen_00346_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250611172135",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0003431480203300496,
+     "within10": 0.0018922162263914162
+    }
+   },
+   "within3_max": 0.0003431480203300496,
+   "within10_max": 0.0018922162263914162
+  },
+  "t_0500P2_20250611173014-z_dbg_gen_00506_inp_hr": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.546 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:20250611173014",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 7.835697789508413e-05,
+     "within10": 0.0007423292642692181
+    },
+    "20250716055230": {
+     "within3": 0.54615836840058,
+     "within10": 0.6793336044414583
+    },
+    "20250825181859": {
+     "within3": 0.0003372654828386773,
+     "within10": 0.002437331367258581
+    }
+   },
+   "within3_max": 0.54615836840058,
+   "within10_max": 0.6793336044414583
+  },
+  "t_0500P2_20250628074500-500P2_front": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0500P2:front",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2"
+  },
+  "t_0500P2_20250716055227-z_dbg_gen_00260_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055227",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 1.3725920813201984e-05,
+     "within10": 0.00016471104975842378
+    }
+   },
+   "within3_max": 1.3725920813201984e-05,
+   "within10_max": 0.00016471104975842378
+  },
+  "t_0500P2_20250716055228-z_dbg_gen_00333_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055228",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0018970636753546685,
+     "within10": 0.01299901022764764
+    },
+    "20250716055230": {
+     "within3": 0.00010387566745641642,
+     "within10": 0.0005260086990346194
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0018970636753546685,
+   "within10_max": 0.01299901022764764
+  },
+  "t_0343P_20250511003658-tifxyz": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250511003658",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 0.00010591066223818884,
+     "within10": 0.0004829526198061411
+    },
+    "20250905172054": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.00010591066223818884,
+   "within10_max": 0.0004829526198061411
+  },
+  "t_0343P_20250902170435--5_b2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250902170435",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250905172054": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0343P_20250902170441--4_b2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250902170441",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250905172054": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0343P_20250902170447--3_b2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250902170447",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 5.930997085338575e-05,
+     "within10": 0.0004109333694841727
+    },
+    "20250905172054": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 5.930997085338575e-05,
+   "within10_max": 0.0004109333694841727
+  },
+  "t_0343P_20250902171202--2_b2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250902171202",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 0.0013175286382430692,
+     "within10": 0.008583000067782823
+    },
+    "20250905172054": {
+     "within3": 0.0015677352168794712,
+     "within10": 0.006910486280901929
+    }
+   },
+   "within3_max": 0.0015677352168794712,
+   "within10_max": 0.008583000067782823
+  },
+  "t_0343P_20250902171204--1_b2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0343P:20250902171204",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0343P",
+   "overlap": {
+    "20250904233748": {
+     "within3": 0.0039102216498339325,
+     "within10": 0.04141954178811089
+    },
+    "20250905172054": {
+     "within3": 0.0004923933713664765,
+     "within10": 0.0023317938965860727
+    }
+   },
+   "within3_max": 0.0039102216498339325,
+   "within10_max": 0.04141954178811089
+  },
+  "t_0172_20250917143559-w062_20250917143559205_fl": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20250917143559",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250926132117": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0172_20250926112011-w078_20250926112011918_fl": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20250926112011",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0026883325264314877,
+     "within10": 0.01216690764681252
+    },
+    "20250926132117": {
+     "within3": 0.0018249298540056118,
+     "within10": 0.006500654479947641
+    }
+   },
+   "within3_max": 0.0026883325264314877,
+   "within10_max": 0.01216690764681252
+  },
+  "t_0172_20250926113336-w079_20250926113336891_fl": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20250926113336",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.003809339997906417,
+     "within10": 0.01616372965298859
+    },
+    "20250926132117": {
+     "within3": 0.00158516987318641,
+     "within10": 0.0068505744519540435
+    }
+   },
+   "within3_max": 0.003809339997906417,
+   "within10_max": 0.01616372965298859
+  },
+  "t_0172_20250926114310-w080_20250926114310705_fl": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20250926114310",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.011524929995812833,
+     "within10": 0.04129367901444572
+    },
+    "20250926132117": {
+     "within3": 0.004931887105449032,
+     "within10": 0.018992675980585922
+    }
+   },
+   "within3_max": 0.011524929995812833,
+   "within10_max": 0.04129367901444572
+  },
+  "t_0009B_20250510172804": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250510172804",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919133208": {
+     "within3": 6.835996840250349e-05,
+     "within10": 0.00013387160478823602
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 6.835996840250349e-05,
+   "within10_max": 0.00013387160478823602
+  },
+  "t_0009B_20250511200236": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.340 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250511200236",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 4.796348475477058e-05,
+     "within10": 0.00022549996563810048
+    },
+    "20250510172639": {
+     "within3": 0.3399075532708731,
+     "within10": 0.6363122875383468
+    },
+    "20250919133208": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919140325": {
+     "within3": 2.360511904243111e-05,
+     "within10": 0.00010713092488487965
+    }
+   },
+   "within3_max": 0.3399075532708731,
+   "within10_max": 0.6363122875383468
+  },
+  "t_0009B_20250919064353": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.235 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919064353",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.23502107529837582,
+     "within10": 0.29017049229148056
+    },
+    "20250510172639": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919133208": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.23502107529837582,
+   "within10_max": 0.29017049229148056
+  },
+  "t_0009B_20250919123506": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919123506",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.00033035196086559986,
+     "within10": 0.00261172373766686
+    },
+    "20250919133208": {
+     "within3": 0.011431305827307529,
+     "within10": 0.016844086103177978
+    },
+    "20250919140325": {
+     "within3": 0.0016069638732731947,
+     "within10": 0.005616202553710725
+    }
+   },
+   "within3_max": 0.011431305827307529,
+   "within10_max": 0.016844086103177978
+  },
+  "t_0009B_20250919124722": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919124722",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.0007941402039631871,
+     "within10": 0.003641644556836083
+    },
+    "20250919133208": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0007941402039631871,
+   "within10_max": 0.003641644556836083
+  },
+  "t_0009B_20250919124917": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.172 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919124917",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.1721457590581212,
+     "within10": 0.4467343089296078
+    },
+    "20250919133208": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.1721457590581212,
+   "within10_max": 0.4467343089296078
+  },
+  "t_0009B_20250919125302": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919125302",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.0016634192852997263,
+     "within10": 0.005951517287123787
+    },
+    "20250919133208": {
+     "within3": 0.0008288646168803549,
+     "within10": 0.0019900346357173237
+    },
+    "20250919140325": {
+     "within3": 0.0004076422480789065,
+     "within10": 0.0013799915747882802
+    }
+   },
+   "within3_max": 0.0016634192852997263,
+   "within10_max": 0.005951517287123787
+  },
+  "t_0009B_20250919125605": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.071 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919125605",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.0016660102810712213,
+     "within10": 0.00575719260426167
+    },
+    "20250919133208": {
+     "within3": 0.07135736312815215,
+     "within10": 0.09150836270280124
+    },
+    "20250919140325": {
+     "within3": 0.06865458084571695,
+     "within10": 0.09111757528217196
+    }
+   },
+   "within3_max": 0.07135736312815215,
+   "within10_max": 0.09150836270280124
+  },
+  "t_0009B_20250919130642": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919130642",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.008397189196618788,
+     "within10": 0.020660807962797515
+    },
+    "20250510172639": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919133208": {
+     "within3": 0.0003484459500516498,
+     "within10": 0.0011117989305462722
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.008397189196618788,
+   "within10_max": 0.020660807962797515
+  },
+  "t_0009B_20250919131352": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.199 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919131352",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.19902770141800105,
+     "within10": 0.2887444734611596
+    },
+    "20250510172639": {
+     "within3": 2.590995771494901e-06,
+     "within10": 3.4978442915181165e-05
+    },
+    "20250919133208": {
+     "within3": 1.80394361062162e-05,
+     "within10": 0.00026204654554293005
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.19902770141800105,
+   "within10_max": 0.2887444734611596
+  },
+  "t_0009B_20250919131642": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919131642",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0001116761734588688,
+     "within10": 0.0006743522781939386
+    },
+    "20250510172639": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919133208": {
+     "within3": 1.3292216078264569e-05,
+     "within10": 0.00022122045330254603
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0001116761734588688,
+   "within10_max": 0.0006743522781939386
+  },
+  "t_0009B_20250919132115": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.113 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919132115",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.11314586053650379,
+     "within10": 0.20158623118686
+    },
+    "20250510172639": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250919133208": {
+     "within3": 0.0013197271677705537,
+     "within10": 0.005755529561888558
+    },
+    "20250919140325": {
+     "within3": 0.0,
+     "within10": 1.4526227103034528e-05
+    }
+   },
+   "within3_max": 0.11314586053650379,
+   "within10_max": 0.20158623118686
+  },
+  "t_0009B_20250919135433": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.239 > 0.05"
+   ],
+   "wrap": "PHerc0009B:20250919135433",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.23943780573750104,
+     "within10": 0.641999523256778
+    },
+    "20250919133208": {
+     "within3": 0.08665385550221791,
+     "within10": 0.11427413106884608
+    },
+    "20250919140325": {
+     "within3": 0.00244312982089162,
+     "within10": 0.011378575267645734
+    }
+   },
+   "within3_max": 0.23943780573750104,
+   "within10_max": 0.641999523256778
+  },
+  "t_0009B_20250919135915": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0009B:20250919135915",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0009B",
+   "overlap": {
+    "20250919125754": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250510172639": {
+     "within3": 0.0017243076859298565,
+     "within10": 0.0069412776718348395
+    },
+    "20250919133208": {
+     "within3": 0.005787810658078629,
+     "within10": 0.010785683903506108
+    },
+    "20250919140325": {
+     "within3": 0.0021335396057581965,
+     "within10": 0.009841518862305894
+    }
+   },
+   "within3_max": 0.005787810658078629,
+   "within10_max": 0.010785683903506108
+  },
+  "h_0139_20260317000000-w035_2026031718": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w035",
+   "kind": "human",
+   "source": "human0139",
+   "scroll": "PHerc0139"
+  },
+  "h_0139_20260302000000-w039_2026030210": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w039",
+   "kind": "human",
+   "source": "human0139",
+   "scroll": "PHerc0139"
+  },
+  "h_0139_20250831000000-w040_2025083102": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w040",
+   "kind": "human",
+   "source": "human0139",
+   "scroll": "PHerc0139"
+  },
+  "h_0139_20260108000000-w041_2026010816": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w041",
+   "kind": "human",
+   "source": "human0139",
+   "scroll": "PHerc0139"
+  },
+  "h_0139_20260115000000-w044_2026011522": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w044",
+   "kind": "human",
+   "source": "human0139",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20260311000000-w023_202603112281": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w023",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20260215000000-w024_2026021572": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w024",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0139_20250108000004-w029_2025010827": {
+   "use": false,
+   "reasons": [
+    "twin: the wrap has annotations"
+   ],
+   "wrap": "PHerc0139:w029",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139"
+  },
+  "t_0139_20260325000000-w046_20260325": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w046",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0030867413087366413,
+     "within10": 0.015062695634457595
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0030867413087366413,
+   "within10_max": 0.015062695634457595
+  },
+  "t_0139_20260318000000-w049_20260318": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w049",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0031915041395788185,
+     "within10": 0.0215087931321887
+    },
+    "w053": {
+     "within3": 0.00022074887729093336,
+     "within10": 0.0040068576283529556
+    }
+   },
+   "within3_max": 0.0031915041395788185,
+   "within10_max": 0.0215087931321887
+  },
+  "t_0139_20260306000001-w051_2026030600": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w051",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.00030387008945935434,
+     "within10": 0.0031388333240725307
+    },
+    "w053": {
+     "within3": 0.003932516082048793,
+     "within10": 0.038577573127806776
+    }
+   },
+   "within3_max": 0.003932516082048793,
+   "within10_max": 0.038577573127806776
+  },
+  "t_0139_20260422000000-title_2026042222_zmid_fla": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:20260422000000",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250929040153-auto_grown_20250929040153": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250929040153",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20250930083742-auto_grown_20250930083742": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250930083742",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "t_0814_20251001060526-auto_grown_20251001060526": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20251001060526",
+   "kind": "teacher",
+   "source": "teacher",
+   "scroll": "PHerc0814",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "a_pherc0139-w016": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w029",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w017": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w030",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w028": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w044",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w029": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w045",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w035": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w035",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w039": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w039",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w040": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w040",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w041": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w041",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0139-w043": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w043",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0139"
+  },
+  "a_pherc0814-46527": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0814h"
+   ],
+   "wrap": "PHerc0814:46527",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc0814"
+  },
+  "a_pherc1667-w013": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20240304141531",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_pherc1667-w018": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20240304144031",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_pherc1667-w023": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20240304161941",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_pherc1667-w028": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20251208130119",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_pherc1667-w029": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20251212185248",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_pherc1667-w031": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20251223230000",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHerc1667"
+  },
+  "a_phercparis4-w00": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231016151002",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w01": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20230702185753",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w02": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231031143852",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w03": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231106155351",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w05": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231012184424",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w06": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231210121321",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w07": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231007101619",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "a_phercparis4-w09": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20230929220926",
+   "kind": "human",
+   "source": "ink9um",
+   "scroll": "PHercParis4"
+  },
+  "p_20231005123336": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231005123336",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHercParis4"
+  },
+  "p_20231012184423": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHercParis4:20231012184423",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHercParis4"
+  },
+  "p_20241030152031": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241030152031",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250926132117": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_20241108111522": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241108111522",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250926132117": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_20241108115232": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241108115232",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250926132117": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_20241108120732": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241108120732",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250926132117": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_20241113080880": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241113080880",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 4.825054956558149e-05,
+     "within10": 0.0004123786376007537
+    },
+    "20250926132117": {
+     "within3": 5.0827495933800326e-05,
+     "within10": 0.00042929996565600276
+    }
+   },
+   "within3_max": 5.0827495933800326e-05,
+   "within10_max": 0.00042929996565600276
+  },
+  "p_20241113090990": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0172:20241113090990",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0172",
+   "overlap": {
+    "20250926122938": {
+     "within3": 2.678314403852193e-05,
+     "within10": 0.0002635379592798074
+    },
+    "20250926132117": {
+     "within3": 4.77899961768003e-05,
+     "within10": 0.0004100624671950026
+    }
+   },
+   "within3_max": 4.77899961768003e-05,
+   "within10_max": 0.0004100624671950026
+  },
+  "p_1667_20240304144031": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20240304144031",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc1667"
+  },
+  "p_0139_w033v5": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w033",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_0139_w035v8": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w035",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_0139_w044v8": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w044",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0011298179326183994
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0011298179326183994
+  },
+  "p_0139_w041v8": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w041",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0139",
+   "overlap": {
+    "w047": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "w053": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "p_0814_46527n9": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0814h"
+   ],
+   "wrap": "PHerc0814:46527",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0814"
+  },
+  "p_0500P2_front": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.604 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:front",
+   "kind": "human",
+   "source": "v8pack",
+   "scroll": "PHerc0500P2",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.6035384361596833,
+     "within10": 0.8939252721873969
+    },
+    "20250716055230": {
+     "within3": 0.006970720322500796,
+     "within10": 0.02957583365748435
+    },
+    "20250825181859": {
+     "within3": 0.019473159942272698,
+     "within10": 0.07603571876764761
+    }
+   },
+   "within3_max": 0.6035384361596833,
+   "within10_max": 0.8939252721873969
+  },
+  "p_Frag1": {
+   "use": true,
+   "reasons": [],
+   "wrap": "Fragments:Frag1",
+   "kind": "ir",
+   "source": "v8pack",
+   "scroll": "Fragments"
+  },
+  "x_1447_w058": {
+   "use": false,
+   "reasons": [
+    "held out: PHerc1447 prize scroll (Youssef labels, test 1447h)",
+    "claim scroll PHerc1447"
+   ],
+   "wrap": "PHerc1447:w058",
+   "kind": "heldout",
+   "source": "pherc1447",
+   "scroll": "PHerc1447"
+  },
+  "x_1447_w060": {
+   "use": false,
+   "reasons": [
+    "held out: PHerc1447 prize scroll (Youssef labels, test 1447h)",
+    "claim scroll PHerc1447"
+   ],
+   "wrap": "PHerc1447:w060",
+   "kind": "heldout",
+   "source": "pherc1447",
+   "scroll": "PHerc1447"
+  },
+  "q_0139_20260220000000-w053_2026022021": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 113keV"
+   ],
+   "wrap": "PHerc0139:w053",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0139_20260206000001-w047_2026020613": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 113keV"
+   ],
+   "wrap": "PHerc0139:w047",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0139_20260306000000-w038_2026030608": {
+   "use": false,
+   "reasons": [
+    "held out: sf21C calibration window"
+   ],
+   "wrap": "PHerc0139:w038",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0139_20260310000000-w037_2026031015": {
+   "use": false,
+   "reasons": [
+    "held out: sf21C calibration window"
+   ],
+   "wrap": "PHerc0139:w037",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0139_20260316000000-w036_2026031607": {
+   "use": false,
+   "reasons": [
+    "held out: sf21C calibration window"
+   ],
+   "wrap": "PHerc0139:w036",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0139_20260303000000-w034_2026030317": {
+   "use": false,
+   "reasons": [
+    "held out: sf21C calibration window"
+   ],
+   "wrap": "PHerc0139:w034",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0139",
+   "domain": "A"
+  },
+  "q_0814_20250928235953-auto_grown_20250928235953": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250928235953",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.04984418437808268,
+     "within10": 0.3136826293605955
+    }
+   },
+   "within3_max": 0.04984418437808268,
+   "within10_max": 0.3136826293605955
+  },
+  "q_0814_20250928235954-auto_grown_20250928235953": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20250928235954",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.0041476100798134696,
+     "within10": 0.17673863330642992
+    }
+   },
+   "within3_max": 0.0041476100798134696,
+   "within10_max": 0.17673863330642992
+  },
+  "q_0814_20260225160055-auto_grown_20260225160055": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20260225160055",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0814_20260226110425-auto_grown_20260226110425": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20260226110425",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 5.6048784862344187e-05,
+     "within10": 0.00332369294233701
+    }
+   },
+   "within3_max": 5.6048784862344187e-05,
+   "within10_max": 0.00332369294233701
+  },
+  "q_0814_20260226113324-auto_grown_20260226113324": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20260226113324",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0814_20260226121302-auto_grown_20260226121302": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20260226121302",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0814_20260226123353-auto_grown_20260226123353": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0814:20260226123353",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0814",
+   "domain": "A",
+   "overlap": {
+    "46527": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0343P_20250904233748-0_b2": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0343P"
+   ],
+   "wrap": "PHerc0343P:20250904233748",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0343P",
+   "domain": "A"
+  },
+  "q_0343P_20250905172054-1_b2": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0343P"
+   ],
+   "wrap": "PHerc0343P:20250905172054",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0343P",
+   "domain": "A"
+  },
+  "q_0500P2_20250825181859--1": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0500P2h"
+   ],
+   "wrap": "PHerc0500P2:20250825181859",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A"
+  },
+  "q_0500P2_20250825181917--2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250825181917",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0008884684748399873,
+     "within10": 0.004351727430248594
+    },
+    "20250825181859": {
+     "within3": 0.006666875823555248,
+     "within10": 0.3051252588316496
+    }
+   },
+   "within3_max": 0.006666875823555248,
+   "within10_max": 0.3051252588316496
+  },
+  "q_0500P2_20250825181907-0": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250825181907",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0012067258389617738,
+     "within10": 0.005251246508009477
+    },
+    "20250825181859": {
+     "within3": 0.02518706469222564,
+     "within10": 0.3403342065633432
+    }
+   },
+   "within3_max": 0.02518706469222564,
+   "within10_max": 0.3403342065633432
+  },
+  "q_0500P2_20250825181922-1": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250825181922",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0016310689911241557,
+     "within10": 0.009567612008911206
+    },
+    "20250825181859": {
+     "within3": 0.01832998682311602,
+     "within10": 0.06774526259647362
+    }
+   },
+   "within3_max": 0.01832998682311602,
+   "within10_max": 0.06774526259647362
+  },
+  "q_0500P2_20250825181928-2": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250825181928",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.022200661268078785,
+     "within10": 0.48500654195692916
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.022200661268078785,
+   "within10_max": 0.48500654195692916
+  },
+  "q_0500P2_20250825181934-3": {
+   "use": false,
+   "reasons": [
+    "same papyrus as a test: within3 0.344 > 0.05"
+   ],
+   "wrap": "PHerc0500P2:20250825181934",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.3435499840871318,
+     "within10": 0.7197942819760246
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.3435499840871318,
+   "within10_max": 0.7197942819760246
+  },
+  "q_0500P2_20250825181939-4": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250825181939",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.02086353831465045,
+     "within10": 0.12180416563527706
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.02086353831465045,
+   "within10_max": 0.12180416563527706
+  },
+  "q_0500P2_20250919184428-0500P2-wrap01_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184428",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184429-0500P2-wrap02_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184429",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184430-0500P2-wrap03_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184430",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184431-0500P2-wrap04_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184431",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184432-0500P2-wrap05_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184432",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184433-0500P2-wrap06_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184433",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184434-0500P2-wrap07_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184434",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184435-0500P2-wrap08_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184435",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250919184436-0500P2-wrap09_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250919184436",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250920020222-0500P2-wrap10_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250920020222",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250922024644-0500P2-wrap11_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250922024644",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250920020223-0500P2-wrap12_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250920020223",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250920020224-0500P2-wrap13_0919": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250920020224",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.0,
+   "within10_max": 0.0
+  },
+  "q_0500P2_20250716055236-z_dbg_gen_00356_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055236",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 8.248102936324645e-05,
+     "within10": 0.0006722203893104586
+    },
+    "20250716055230": {
+     "within3": 0.0014940415149050533,
+     "within10": 0.010621839527564623
+    },
+    "20250825181859": {
+     "within3": 0.0036648208571249292,
+     "within10": 0.02997152851854176
+    }
+   },
+   "within3_max": 0.0036648208571249292,
+   "within10_max": 0.02997152851854176
+  },
+  "q_0500P2_20250716055229-z_dbg_gen_00371_inp_hr": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0500P2"
+   ],
+   "wrap": "PHerc0500P2:20250716055229",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A"
+  },
+  "q_0500P2_20250716055230-z_dbg_gen_00377_inp_hr": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0500P2"
+   ],
+   "wrap": "PHerc0500P2:20250716055230",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A"
+  },
+  "q_0500P2_20250716055231-z_dbg_gen_00473_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055231",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 2.8868360277136258e-05,
+     "within10": 0.00048663807324315407
+    },
+    "20250716055230": {
+     "within3": 3.5361929346865166e-05,
+     "within10": 0.00041992291099402385
+    },
+    "20250825181859": {
+     "within3": 0.0035510917989583987,
+     "within10": 0.015108317123674468
+    }
+   },
+   "within3_max": 0.0035510917989583987,
+   "within10_max": 0.015108317123674468
+  },
+  "q_0500P2_20250716055232-z_dbg_gen_00505_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055232",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 2.43113264259698e-05,
+     "within10": 9.282506453552106e-05
+    },
+    "20250825181859": {
+     "within3": 5.4903683252807935e-05,
+     "within10": 0.0004666813076488674
+    }
+   },
+   "within3_max": 5.4903683252807935e-05,
+   "within10_max": 0.0004666813076488674
+  },
+  "q_0500P2_20250716055233-z_dbg_gen_00565_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055233",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 2.0620257340811613e-05,
+     "within10": 0.00017321016166281755
+    },
+    "20250716055230": {
+     "within3": 0.0004994872520244705,
+     "within10": 0.0023935605926659357
+    },
+    "20250825181859": {
+     "within3": 0.00028432264541632677,
+     "within10": 0.0017196617933111628
+    }
+   },
+   "within3_max": 0.0004994872520244705,
+   "within10_max": 0.0023935605926659357
+  },
+  "q_0500P2_20250716055234-z_dbg_gen_00709_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055234",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0010310128670405806,
+     "within10": 0.005736555592213791
+    },
+    "20250716055230": {
+     "within3": 0.004121874889493971,
+     "within10": 0.022901269493263553
+    },
+    "20250825181859": {
+     "within3": 0.0,
+     "within10": 0.0
+    }
+   },
+   "within3_max": 0.004121874889493971,
+   "within10_max": 0.022901269493263553
+  },
+  "q_0500P2_20250716055235-z_dbg_gen_00779_inp_hr": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0500P2:20250716055235",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0500P2",
+   "domain": "A",
+   "overlap": {
+    "20250716055229": {
+     "within3": 0.0,
+     "within10": 0.0
+    },
+    "20250716055230": {
+     "within3": 0.0010586477598217758,
+     "within10": 0.005061176137770077
+    },
+    "20250825181859": {
+     "within3": 0.006031561774487043,
+     "within10": 0.03522071280667629
+    }
+   },
+   "within3_max": 0.006031561774487043,
+   "within10_max": 0.03522071280667629
+  },
+  "q_0009B_20250510172639": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0009B"
+   ],
+   "wrap": "PHerc0009B:20250510172639",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0009B",
+   "domain": "A"
+  },
+  "q_0009B_20250919125754-auto_grown_20250919055754": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0009B"
+   ],
+   "wrap": "PHerc0009B:20250919125754",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0009B",
+   "domain": "A"
+  },
+  "q_0009B_20250919133208-auto_grown_20250919063208": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0009B"
+   ],
+   "wrap": "PHerc0009B:20250919133208",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0009B",
+   "domain": "A"
+  },
+  "q_0009B_20250919140325-auto_grown_20250919070325": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0009B"
+   ],
+   "wrap": "PHerc0009B:20250919140325",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0009B",
+   "domain": "A"
+  },
+  "q_0841_20260220213127-w00": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0841",
+    "evaluation scroll PHerc0841 (data.exclude_scrolls)"
+   ],
+   "wrap": "PHerc0841:20260220213127",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0841",
+   "domain": "A"
+  },
+  "q_0841_20260220214732-auto_grown_20260220144552": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0841",
+    "evaluation scroll PHerc0841 (data.exclude_scrolls)"
+   ],
+   "wrap": "PHerc0841:20260220214732",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0841",
+   "domain": "A"
+  },
+  "q_0841_20260221022814-auto_grown_20260220174252": {
+   "use": false,
+   "reasons": [
+    "held out: suite test 0841",
+    "evaluation scroll PHerc0841 (data.exclude_scrolls)"
+   ],
+   "wrap": "PHerc0841:20260221022814",
+   "kind": "teacher",
+   "source": "paired",
+   "scroll": "PHerc0841",
+   "domain": "A"
+  },
+  "z_pherc0139-w016": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w029",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc0139",
+   "domain": "B"
+  },
+  "z_pherc0139-w017": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w030",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc0139",
+   "domain": "B"
+  },
+  "z_pherc0139-w028": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w044",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc0139",
+   "domain": "B"
+  },
+  "z_pherc0139-w029": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc0139:w045",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc0139",
+   "domain": "B"
+  },
+  "z_pherc1667-w028": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20251208130119",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc1667",
+   "domain": "B"
+  },
+  "z_pherc1667-w029": {
+   "use": true,
+   "reasons": [],
+   "wrap": "PHerc1667:20251212185248",
+   "kind": "pseudo",
+   "source": "pseudo9",
+   "scroll": "PHerc1667",
+   "domain": "B"
+  }
+ }
+}

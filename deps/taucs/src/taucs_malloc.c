@@ -1,5 +1,6 @@
 
 #include <stdlib.h>
+#include <string.h>
 #include "taucs.h"
 
 #undef malloc
@@ -16,49 +17,145 @@
  * handed out by TAUCS must return through taucs_free (sparse_solve.c does). */
 #include <windows.h>
 #define TAUCS_HEAP_HEADER 16
+/* (2026-11-02, vesuvius-c-4c) The header's second word points at the allocating thread's live-byte counter (allocated
+ * once from that thread's heap and never freed, so it outlives the thread); any thread's free gives the bytes back to
+ * their owner. taucs_thread_live_bytes() is a deterministic measure of a thread's own factors and solver blocks. */
 static __declspec(thread) HANDLE taucs_thread_heap;
+static __declspec(thread) volatile long long* taucs_tls_live;
+static volatile long long taucs_live_fallback;
 static HANDLE taucs_heap(void)
 {
   if (!taucs_thread_heap) taucs_thread_heap = HeapCreate(0, 0, 0);
+  if (taucs_thread_heap && !taucs_tls_live) {
+    volatile long long* c = (volatile long long*) HeapAlloc(taucs_thread_heap, HEAP_ZERO_MEMORY, sizeof(long long));
+    taucs_tls_live = c ? c : &taucs_live_fallback;
+  }
   return taucs_thread_heap;
 }
-static void* taucs_heap_block(HANDLE h, char* p)
+long long taucs_thread_live_bytes(void) { return taucs_tls_live ? *taucs_tls_live : 0; }
+static void taucs_live_add(volatile long long* c, long long d)
+{
+  if (c) InterlockedExchangeAdd64((volatile LONG64*) c, d);
+}
+static void* taucs_heap_block(HANDLE h, char* p, size_t size)
 {
   if (!p) return NULL;
-  *(HANDLE*) p = h;
+  ((HANDLE*) p)[0] = h;
+  ((volatile long long**) p)[1] = taucs_tls_live;
+  taucs_live_add(taucs_tls_live, (long long) size);
   return p + TAUCS_HEAP_HEADER;
+}
+/* (2026-11-02; diagnostics) VES_ARENA_POISON=1 also fills fresh counted-heap blocks with 0xFF bytes */
+static int taucs_poison_mode = -1;
+static void taucs_poison(void *p, size_t size)
+{
+  if (taucs_poison_mode < 0) { const char *e = getenv("VES_ARENA_POISON"); taucs_poison_mode = e && *e && *e != '0'; }
+  if (taucs_poison_mode && p) memset(p, 0xFF, size);
 }
 void* taucs_malloc_stub (size_t size)
 {
   HANDLE h = taucs_heap();
   if (!h || size > (size_t)-1 - TAUCS_HEAP_HEADER) return NULL;
-  return taucs_heap_block(h, (char*) HeapAlloc(h, 0, size + TAUCS_HEAP_HEADER));
+  void *p = taucs_heap_block(h, (char*) HeapAlloc(h, 0, size + TAUCS_HEAP_HEADER), size);
+  taucs_poison(p, size);
+  return p;
 }
 void* taucs_calloc_stub (size_t nmemb, size_t size)
 {
   HANDLE h = taucs_heap();
   if (!h || (size && nmemb > ((size_t)-1 - TAUCS_HEAP_HEADER) / size)) return NULL;
-  return taucs_heap_block(h, (char*) HeapAlloc(h, HEAP_ZERO_MEMORY, nmemb * size + TAUCS_HEAP_HEADER));
+  return taucs_heap_block(h, (char*) HeapAlloc(h, HEAP_ZERO_MEMORY, nmemb * size + TAUCS_HEAP_HEADER), nmemb * size);
+}
+void  taucs_free_stub   (void* ptr)
+{
+  char* p;
+  HANDLE h;
+  SIZE_T total;
+  if (!ptr) return;
+  p = (char*) ptr - TAUCS_HEAP_HEADER;
+  h = ((HANDLE*) p)[0];
+  total = HeapSize(h, 0, p);
+  if (total != (SIZE_T)-1 && total >= TAUCS_HEAP_HEADER)
+    taucs_live_add(((volatile long long**) p)[1], -(long long)(total - TAUCS_HEAP_HEADER));
+  HeapFree(h, 0, p);
+}
+void* taucs_realloc_stub(void* ptr, size_t size)
+{
+  char* p;
+  HANDLE h;
+  SIZE_T total;
+  volatile long long* owner;
+  if (!ptr) return taucs_malloc_stub(size);
+  if (!size) { taucs_free_stub(ptr); return NULL; }
+  if (size > (size_t)-1 - TAUCS_HEAP_HEADER) return NULL;
+  p = (char*) ptr - TAUCS_HEAP_HEADER; h = ((HANDLE*) p)[0]; owner = ((volatile long long**) p)[1];
+  total = HeapSize(h, 0, p);
+  p = (char*) HeapReAlloc(h, 0, p, size + TAUCS_HEAP_HEADER);
+  if (!p) return NULL;
+  if (total != (SIZE_T)-1 && total >= TAUCS_HEAP_HEADER) taucs_live_add(owner, (long long) size - (long long)(total - TAUCS_HEAP_HEADER));
+  return p + TAUCS_HEAP_HEADER;
+}
+#elif defined(SPARSE_TAUCS_THREAD_SAFE) && !defined(_WIN32) && !defined(TAUCS_PROCESS_HEAP)
+/* (2026-11-02, vesuvius-c-4c) The same accounting on the C library's heap (sheet_assemble's non-Windows builds): a
+ * 16-byte header holds the block's size and its allocating thread's counter, so blocks handed out here must return
+ * through taucs_free_stub, as on Windows. Builds without SPARSE_TAUCS_THREAD_SAFE keep the plain stubs below. */
+#define TAUCS_HEAP_HEADER 16
+static __thread volatile long long* taucs_tls_live;
+static volatile long long taucs_live_fallback;
+static volatile long long* taucs_live_counter(void)
+{
+  if (!taucs_tls_live) {
+    volatile long long* c = (volatile long long*) calloc(1, sizeof(long long));
+    taucs_tls_live = c ? c : &taucs_live_fallback;
+  }
+  return taucs_tls_live;
+}
+long long taucs_thread_live_bytes(void) { return taucs_tls_live ? *taucs_tls_live : 0; }
+static void* taucs_counted_block(char* p, size_t size)
+{
+  volatile long long* owner;
+  if (!p) return NULL;
+  owner = taucs_live_counter();
+  ((size_t*) p)[0] = size;
+  ((volatile long long**) p)[1] = owner;
+  __atomic_add_fetch(owner, (long long) size, __ATOMIC_RELAXED);
+  return p + TAUCS_HEAP_HEADER;
+}
+void* taucs_malloc_stub (size_t size)
+{
+  if (size > (size_t)-1 - TAUCS_HEAP_HEADER) return NULL;
+  return taucs_counted_block((char*) malloc(size + TAUCS_HEAP_HEADER), size);
+}
+void* taucs_calloc_stub (size_t nmemb, size_t size)
+{
+  if (size && nmemb > ((size_t)-1 - TAUCS_HEAP_HEADER) / size) return NULL;
+  return taucs_counted_block((char*) calloc(1, nmemb * size + TAUCS_HEAP_HEADER), nmemb * size);
 }
 void  taucs_free_stub   (void* ptr)
 {
   char* p;
   if (!ptr) return;
   p = (char*) ptr - TAUCS_HEAP_HEADER;
-  HeapFree(*(HANDLE*) p, 0, p);
+  __atomic_add_fetch(((volatile long long**) p)[1], -(long long)((size_t*) p)[0], __ATOMIC_RELAXED);
+  free(p);
 }
 void* taucs_realloc_stub(void* ptr, size_t size)
 {
   char* p;
-  HANDLE h;
+  size_t old;
+  volatile long long* owner;
   if (!ptr) return taucs_malloc_stub(size);
   if (!size) { taucs_free_stub(ptr); return NULL; }
   if (size > (size_t)-1 - TAUCS_HEAP_HEADER) return NULL;
-  p = (char*) ptr - TAUCS_HEAP_HEADER; h = *(HANDLE*) p;
-  p = (char*) HeapReAlloc(h, 0, p, size + TAUCS_HEAP_HEADER);
-  return p ? p + TAUCS_HEAP_HEADER : NULL;
+  p = (char*) ptr - TAUCS_HEAP_HEADER; old = ((size_t*) p)[0]; owner = ((volatile long long**) p)[1];
+  p = (char*) realloc(p, size + TAUCS_HEAP_HEADER);
+  if (!p) return NULL;
+  ((size_t*) p)[0] = size;
+  __atomic_add_fetch(owner, (long long) size - (long long) old, __ATOMIC_RELAXED);
+  return p + TAUCS_HEAP_HEADER;
 }
 #else
+long long taucs_thread_live_bytes(void) { return 0; }   /* not counted without SPARSE_TAUCS_THREAD_SAFE */
 void* taucs_malloc_stub (size_t size)               { return malloc(size); }
 void* taucs_calloc_stub (size_t nmemb, size_t size) { return calloc(nmemb,size); }
 void* taucs_realloc_stub(void* ptr, size_t size)    { return realloc(ptr,size); }

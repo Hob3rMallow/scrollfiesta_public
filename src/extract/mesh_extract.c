@@ -50,6 +50,14 @@ int cc_label_3d(Arena_T arena, const uint8_t *vol,
                 int32_t *labels,
                 CompInfo **out_comps, int32_t *out_n_comps)
 {
+    return cc_label_3d_colour(arena, vol, NULL, D, H, W, labels, out_comps, out_n_comps);
+}
+
+int cc_label_3d_colour(Arena_T arena, const uint8_t *vol, const uint8_t *colours,
+                       int D, int H, int W,
+                       int32_t *labels,
+                       CompInfo **out_comps, int32_t *out_n_comps)
+{
     size_t vol_size = (size_t)D * (size_t)H * (size_t)W;
     int32_t HW = H * W;
 
@@ -87,6 +95,7 @@ int cc_label_3d(Arena_T arena, const uint8_t *vol,
                 int32_t ni = (int32_t)((size_t)nz * (size_t)HW +
                                        (size_t)ny * (size_t)W + (size_t)nx);
                 if (vol[ni] == 0 || labels[ni] != 0) continue;
+                if (colours != NULL && colours[ni] != colours[cur]) continue;
                 labels[ni] = comp_label;
                 queue[qt++] = ni;
             }
@@ -108,6 +117,49 @@ int cc_label_3d(Arena_T arena, const uint8_t *vol,
     *out_comps = comps;
     *out_n_comps = n_comps;
     return 0;
+}
+
+/* cc_label_3d_colour (sheet_decouple, 2026-11-03): two slabs touching face to face are ONE component without colours
+ * and with one colour on both, TWO components (576 voxels each) when their sheet colours differ. */
+int MeshExtract_colour_selftest(void)
+{
+    enum { S = 16 };
+    const size_t n = (size_t)S * S * S;
+    int fails = 0;
+    Arena_T arena = Arena_new();
+    uint8_t *vol = (uint8_t *)ARENA_ALLOC(arena, n);
+    uint8_t *one = (uint8_t *)ARENA_ALLOC(arena, n);
+    uint8_t *two = (uint8_t *)ARENA_ALLOC(arena, n);
+    int32_t *labels = (int32_t *)ARENA_ALLOC(arena, n * sizeof(int32_t));
+    memset(vol, 0, n);
+    memset(one, 0, n);
+    memset(two, 0, n);
+    for (size_t z = 4; z < 12; z++)
+        for (size_t y = 2; y < 14; y++)
+            for (size_t x = 2; x < 14; x++) {
+                size_t i = (z * S + y) * S + x;
+                vol[i] = 1;
+                one[i] = 1;
+                two[i] = (uint8_t)(z < 8 ? 1 : 2);          /* slab A z 4..7, slab B z 8..11 */
+            }
+    const uint8_t *colours[3] = { NULL, one, two };
+    const int32_t want[3] = { 1, 1, 2 };
+    for (int c = 0; c < 3; c++) {
+        CompInfo *comps = NULL;
+        int32_t n_comps = 0;
+        memset(labels, 0, n * sizeof(int32_t));
+        cc_label_3d_colour(arena, vol, colours[c], S, S, S, labels, &comps, &n_comps);
+        int32_t total = 0;
+        for (int32_t k = 0; k < n_comps; k++) total += comps[k].count;
+        int ok = n_comps == want[c] && total == 1152 && (want[c] == 1 || (comps[0].count == 576 && comps[1].count == 576));
+        if (!ok) {
+            fprintf(stderr, "  colour CC case %d: %d components (want %d), %d voxels: FAIL\n", c, (int)n_comps, (int)want[c], (int)total);
+            fails++;
+        }
+    }
+    Arena_dispose(&arena);
+    fprintf(stderr, "  colour CC: touching slabs = 1 component (no colours / one colour), 2 (two colours): %s\n", fails ? "FAIL" : "ok");
+    return fails;
 }
 
 /* Propagate MLS-normal sign consistency through mesh-edge BFS so adjacent
@@ -663,6 +715,24 @@ int MeshExtract_run(Arena_T          arena,
         recto->halo = halo_voxels;
     }
 
+    /* Sheet colours (sheet_decouple, 2026-11-02): a grid whose cubes_PRED
+     * carries sheet_colours.json holds a proper colouring of the decoupled
+     * sheets in its voxel values (0 = background). The raw values are kept
+     * for the connected-components pass, which then joins voxels only within
+     * one colour; everything else sees the thresholded volume as before. */
+    uint8_t *sheet_colours = NULL;
+    if (pred_dir != NULL && halo_voxels > 0) {
+        char marker[1024];
+        snprintf(marker, sizeof marker, "%s/sheet_colours.json", pred_dir);
+        FILE *mf = fopen(marker, "rb");
+        if (mf != NULL) {
+            fclose(mf);
+            sheet_colours = (uint8_t *)ARENA_ALLOC(arena, (size_t)vol_size);
+            memcpy(sheet_colours, vol, vol_size);
+            fprintf(stderr, "MeshExtract: sheet colours armed (%s)\n", marker);
+        }
+    }
+
     /* Threshold to binary */
     for (size_t i = 0; i < vol_size; i++) {
         vol[i] = (vol[i] > 0) ? 1 : 0;
@@ -755,7 +825,7 @@ int MeshExtract_run(Arena_T          arena,
                                                sizeof(int32_t));
     CompInfo *comps = NULL;
     int32_t n_raw_comps = 0;
-    cc_label_3d(arena, vol, D, H, W, labels, &comps, &n_raw_comps);
+    cc_label_3d_colour(arena, vol, sheet_colours, D, H, W, labels, &comps, &n_raw_comps);
 
     /* Filter < MIN_CC_SIZE, sort descending, keep top MAX_COMPONENTS */
     int32_t n_valid = 0;

@@ -1,0 +1,82 @@
+{
+  "experiment": "output/ink-training",
+  "corpus": "models/main_p30m/training/corpus_v2.json",
+  "template": "models/main_p30m/training/architecture.json",
+  "seed": 42,
+  "batch": 64,
+  "lr": 0.01,
+  "momentum": 0.99,
+  "nesterov": true,
+  "weight_decay": 3e-05,
+  "grad_clip": 1.0,
+  "amp": "fp16",
+  "patch": 128,
+  "depth": 17,
+  "keep": 21,
+  "z_jitter": 2,
+  "augmentation": "default",
+  "turn_mask": {
+    "HALF": 10,
+    "CREST_LO": -4,
+    "CREST_HI": 3,
+    "TROUGH_REACH": 9,
+    "RISE_REACH": 8,
+    "MIN_GAP": 25.0,
+    "MIN_GAP_OUT": 60.0,
+    "MIN_RISE": 25.0,
+    "MIN_RISE_FRAC": 0.5,
+    "KEEP_IN": 3,
+    "OUT_TROUGH_MIN": 5,
+    "NOISE": 4.0,
+    "CAP_IN": 6,
+    "CAP_OUT": 8,
+    "MODE": "cap2",
+    "NOISE_KIND": "rng"
+  },
+  "workers": 60,
+  "prefetch": 4,
+  "save_every": 1000,
+  "ckpt_every": 5000,
+  "log_every": 50,
+  "compile": true,
+  "init": null,
+  "steps": 78125,
+  "warmup": 1000,
+  "counts": {
+    "0139": 30,
+    "1667": 23,
+    "Paris4": 11
+  },
+  "source_by_scroll": {
+    "0139": [
+      "ink9um",
+      "human0139",
+      "pseudo9"
+    ],
+    "1667": [
+      "ink9um",
+      "pseudo9"
+    ],
+    "Paris4": [
+      "ink9um"
+    ]
+  },
+  "stop": 75000,
+  "exclude_items": [
+    "a_pherc0139-w016",
+    "a_pherc0139-w017",
+    "a_pherc0139-w028",
+    "a_pherc0139-w029",
+    "a_pherc1667-w028",
+    "a_pherc1667-w029"
+  ],
+  "require_items": [
+    "z_pherc0139-w016",
+    "z_pherc0139-w017",
+    "z_pherc0139-w028",
+    "z_pherc0139-w029",
+    "z_pherc1667-w028",
+    "z_pherc1667-w029"
+  ],
+  "reverse_neg_frac": 0.25
+}

@@ -1,15 +1,31 @@
 # ScrollFiesta
 
-ScrollFiesta is a C/C++ research pipeline for turning segmented CT surface
-predictions into registered scroll meshes, textured unrolls, and review
-artifacts.
+ScrollFiesta follows a papyrus sheet through a CT scan and tests whether a
+promising mark belongs to that sheet. The November release brings the
+reconstruction, production ink model, native annotator, ink audit toolchain
+and orchestrator together in a public checkout for the first time.
 
-This repository is the **geometry** half of the work. It takes a completed
-surface-probability volume as its input and does not produce or repair one.
-Building that volume — cross-resolution distillation of a native-fine predictor
-into the coarse model, and additive completion of short dropouts in the
-prediction — lives in the companion **Socratic Method** project at
-<https://github.com/Hob3rMallow/socratic_method>.
+The geometry pipeline starts from a surface-probability volume. The companion
+Socratic Method project covers cross-resolution distillation and additive
+completion of short prediction dropouts. [Socratic Method](https://github.com/Hob3rMallow/socratic_method)
+
+**Run a reconstruction.** Recover a sheet from a segmented volume, or start
+with CT and generate the surface predictions. Recorded 32³ jobs for PHerc0343,
+PHerc0306B and PHerc0211 include the engine pins, numerical settings and scan
+coordinates. [Reference scrolls and scripts](docs/REFERENCE_SCROLLS.md)
+
+**Test the ink.** The depth-aware reader scores one side of the papyrus. Run
+the released weights on a held-out window, reverse the depth and compare both
+maps with the human marks. [Model, holdouts and scorer](models/main_p30m/README.md)
+
+**Review a candidate.** In the native annotator, compare CT with the prediction,
+grow a close-up surface and save a candidate for leave-out fine-tuning. The
+orchestrator runs jobs locally or on SSH workers configured with the path to
+their compiled tools. [Workstation guide](docs/WORKSTATION.md)
+
+**Investigate a mistake.** Mark a false positive or a missed stroke, rank the
+training strokes that influenced it, then measure what changes when one is
+removed. [Ink audit and recorded example](docs/inkaudit.md)
 
 The supported end-to-end path is:
 
@@ -45,6 +61,19 @@ sheet_assemble -> ink_closeup -> closeup_repair / fiber_flatten / vmesh_fiber_ri
 ```
 
 See [docs/CLOSEUPS.md](docs/CLOSEUPS.md).
+
+Since November 2026 the prediction grid can be **untangled** before meshing.
+Where wraps touch, the prediction fuses them, and the mesher would build one
+sheet across both. `sheet_decouple` decides how the branches continue at
+every such place and paints each sheet in its own colour, which the mesher
+then respects. A grid wider than 12 cubes per axis is untangled in tiles and
+then stitched, so that each sheet keeps one colour across the tile faces:
+
+```text
+sheet_decouple [-> sheet_decouple --stitch] -> grid_pipeline -> sheet_assemble -> ...
+```
+
+See [docs/DECOUPLE.md](docs/DECOUPLE.md).
 
 This repository is under active development. The public C API is versioned,
 but pipeline outputs and experimental command-line options may still change.
@@ -143,6 +172,7 @@ toolchain and is what CI exercises.
 
 | Executable | Purpose |
 |---|---|
+| `sheet_decouple` | Untangle touching wraps in a prediction grid before meshing; paint each sheet its own colour; `--stitch` carries the colours across tile faces (November 2026). |
 | `cube_mesh` | Mesh one 128³ prediction cube. |
 | `grid_pipeline` | Mesh a prediction grid in parallel and write resumable per-cube output. |
 | `grid_weld` | Directly weld already-meshed cubes when a flat weld is useful. |

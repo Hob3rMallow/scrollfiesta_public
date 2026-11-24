@@ -1,0 +1,26 @@
+{
+  "experiment": "output/ink-training/corpus_v2/stage",
+  "data": {
+    "keep_layers": 21,
+    "sup_stride": 8,
+    "pack_layers": [
+      2,
+      23
+    ],
+    "crop_margin": 256,
+    "mmap": true,
+    "ram_budget_gb": 700,
+    "cache_dirs": [
+      "output/ink-training/corpus_v1/stage/seg_cache"
+    ],
+    "v1": "output/ink-training/corpus_v1/stage/data",
+    "paired_json": "models/main_p30m/training/paired_segments_20261012.json",
+    "fetch_dir": "output/ink-training/corpus_v2/paired",
+    "threads": 16,
+    "overlap_drop_within3": 0.05,
+    "gate_teacher_overlap": true,
+    "exclude_scrolls": [
+      "PHerc0841"
+    ]
+  }
+}

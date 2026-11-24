@@ -1,0 +1,977 @@
+{
+  "schema": "spiral-inspector-dataset-v1",
+  "id": "PHerc0211_21cube_fix2",
+  "made_by": "scripts/inspector/spiral_dataset.py make PHerc0211c21fix2 (2026-10-13T18:58:37.523780+00:00)",
+  "scroll": "PHerc0211",
+  "box": "PHerc0211_21cube_fix2",
+  "sheet": "PHerc0211_21cube_21x21x21_fix2",
+  "line_prefix": "PHerc0211c21fix2",
+  "voxel_um": 9.362,
+  "job_dir": "output/pherc0211_21cube_20261004",
+  "box_l0_zyx": [
+    7296,
+    9984,
+    2432,
+    5120,
+    2048,
+    4736
+  ],
+  "context_vox": 128,
+  "raw_zarr": "data/vesuvius/first_letters_10cube_20260926/PHerc0211/raw.zarr",
+  "pred": [
+    {
+      "name": "fixed",
+      "label": "F0 + additive fixer (the mesher input)",
+      "cubes": "output/pherc0211_21cube_20261004/f0_fixed/cubes_PRED"
+    },
+    {
+      "name": "f0",
+      "label": "F0 before the fixer",
+      "cubes": "output/pherc0211_21cube_20261004/f0_pred/cubes_PRED"
+    }
+  ],
+  "mesh": {
+    "vmesh": "output/pherc0211_21cube_20261004/fix2_inventory_bottom_up_asm_v4rejoin_23400_min40000/qc_review/stage6_repaired.vmesh",
+    "chart": "output/pherc0211_21cube_20261004/fix2_inventory_bottom_up_asm_v4rejoin_23400_min40000/qc_review/stage6_repaired_chart.i32"
+  },
+  "axis_csv": "output/pherc0211_21cube_20261004/axis.csv",
+  "layers": {
+    "zarr": "output/ink_vcrender_20260929/boxes/PHerc0211_21cube_fix2/pherc0211_21cube_fix2_layers.zarr/0",
+    "report": "output/ink_vcrender_20260929/boxes/PHerc0211_21cube_fix2/pherc0211_21cube_fix2_layers_report.json",
+    "depth": 21,
+    "centre": 10,
+    "shape_hw": [
+      4637,
+      1717429
+    ],
+    "sheet_hw": [
+      4294,
+      1612650
+    ],
+    "render": {
+      "num_slices": 21,
+      "slice_step": 1.0,
+      "flip_normals": true,
+      "scale": 1,
+      "group_idx": 0,
+      "layers": "slice k at the bilinear cell point + (k - 10) vox along -normalize(dP/dcol x dP/drow): inward on every team-handed (and every reflected) piece"
+    }
+  },
+  "blocks": [
+    {
+      "k": 0,
+      "col0": 0,
+      "col1": 69632,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b00/export/pherc0211_21cube_fix2_b00_tifxyz_ledger.json"
+    },
+    {
+      "k": 1,
+      "col0": 69632,
+      "col1": 136448,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b01/export/pherc0211_21cube_fix2_b01_tifxyz_ledger.json"
+    },
+    {
+      "k": 2,
+      "col0": 136448,
+      "col1": 203008,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b02/export/pherc0211_21cube_fix2_b02_tifxyz_ledger.json"
+    },
+    {
+      "k": 3,
+      "col0": 203008,
+      "col1": 272768,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b03/export/pherc0211_21cube_fix2_b03_tifxyz_ledger.json"
+    },
+    {
+      "k": 4,
+      "col0": 272768,
+      "col1": 334720,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b04/export/pherc0211_21cube_fix2_b04_tifxyz_ledger.json"
+    },
+    {
+      "k": 5,
+      "col0": 334720,
+      "col1": 401792,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b05/export/pherc0211_21cube_fix2_b05_tifxyz_ledger.json"
+    },
+    {
+      "k": 6,
+      "col0": 401792,
+      "col1": 467584,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b06/export/pherc0211_21cube_fix2_b06_tifxyz_ledger.json"
+    },
+    {
+      "k": 7,
+      "col0": 467584,
+      "col1": 536064,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b07/export/pherc0211_21cube_fix2_b07_tifxyz_ledger.json"
+    },
+    {
+      "k": 8,
+      "col0": 536064,
+      "col1": 605395,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b08/export/pherc0211_21cube_fix2_b08_tifxyz_ledger.json"
+    },
+    {
+      "k": 9,
+      "col0": 605395,
+      "col1": 673408,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b09/export/pherc0211_21cube_fix2_b09_tifxyz_ledger.json"
+    },
+    {
+      "k": 10,
+      "col0": 673408,
+      "col1": 740096,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b10/export/pherc0211_21cube_fix2_b10_tifxyz_ledger.json"
+    },
+    {
+      "k": 11,
+      "col0": 740096,
+      "col1": 805376,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b11/export/pherc0211_21cube_fix2_b11_tifxyz_ledger.json"
+    },
+    {
+      "k": 12,
+      "col0": 805376,
+      "col1": 875136,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b12/export/pherc0211_21cube_fix2_b12_tifxyz_ledger.json"
+    },
+    {
+      "k": 13,
+      "col0": 875136,
+      "col1": 944256,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b13/export/pherc0211_21cube_fix2_b13_tifxyz_ledger.json"
+    },
+    {
+      "k": 14,
+      "col0": 944256,
+      "col1": 1010816,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b14/export/pherc0211_21cube_fix2_b14_tifxyz_ledger.json"
+    },
+    {
+      "k": 15,
+      "col0": 1010816,
+      "col1": 1077248,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b15/export/pherc0211_21cube_fix2_b15_tifxyz_ledger.json"
+    },
+    {
+      "k": 16,
+      "col0": 1077248,
+      "col1": 1146752,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b16/export/pherc0211_21cube_fix2_b16_tifxyz_ledger.json"
+    },
+    {
+      "k": 17,
+      "col0": 1146752,
+      "col1": 1203456,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b17/export/pherc0211_21cube_fix2_b17_tifxyz_ledger.json"
+    },
+    {
+      "k": 18,
+      "col0": 1203456,
+      "col1": 1269504,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b18/export/pherc0211_21cube_fix2_b18_tifxyz_ledger.json"
+    },
+    {
+      "k": 19,
+      "col0": 1269504,
+      "col1": 1337344,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b19/export/pherc0211_21cube_fix2_b19_tifxyz_ledger.json"
+    },
+    {
+      "k": 20,
+      "col0": 1337344,
+      "col1": 1398144,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b20/export/pherc0211_21cube_fix2_b20_tifxyz_ledger.json"
+    },
+    {
+      "k": 21,
+      "col0": 1398144,
+      "col1": 1466624,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b21/export/pherc0211_21cube_fix2_b21_tifxyz_ledger.json"
+    },
+    {
+      "k": 22,
+      "col0": 1466624,
+      "col1": 1524608,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b22/export/pherc0211_21cube_fix2_b22_tifxyz_ledger.json"
+    },
+    {
+      "k": 23,
+      "col0": 1524608,
+      "col1": 1592832,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b23/export/pherc0211_21cube_fix2_b23_tifxyz_ledger.json"
+    },
+    {
+      "k": 24,
+      "col0": 1592832,
+      "col1": 1612650,
+      "ledger": "output/pherc0211_21cube_20261004/fix2_ink_all/b24/export/pherc0211_21cube_fix2_b24_tifxyz_ledger.json"
+    }
+  ],
+  "closeup_blocks": [
+    {
+      "id": "cu20261009T072336Z",
+      "col0": 1612650,
+      "col1": 1615436,
+      "ledger": "output/annotator_closeups/cu20261009T072336Z/block/cu20261009T072336Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T081304Z",
+      "col0": 1615436,
+      "col1": 1617787,
+      "ledger": "output/annotator_closeups/cu20261009T081304Z/block/cu20261009T081304Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T081307Z",
+      "col0": 1617787,
+      "col1": 1621885,
+      "ledger": "output/annotator_closeups/cu20261009T081307Z/block/cu20261009T081307Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T083236Z",
+      "col0": 1621885,
+      "col1": 1625659,
+      "ledger": "output/annotator_closeups/cu20261009T083236Z/block/cu20261009T083236Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T082244Z",
+      "col0": 1625659,
+      "col1": 1629477,
+      "ledger": "output/annotator_closeups/cu20261009T082244Z/block/cu20261009T082244Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T084815Z",
+      "col0": 1629477,
+      "col1": 1633156,
+      "ledger": "output/annotator_closeups/cu20261009T084815Z/block/cu20261009T084815Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T083236Z",
+      "col0": 1633156,
+      "col1": 1637051,
+      "ledger": "output/annotator_closeups/cu20261009T083236Z/block/cu20261009T083236Z_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T082244Z",
+      "col0": 1637051,
+      "col1": 1640869,
+      "ledger": "output/annotator_closeups/cu20261009T082244Z/block/cu20261009T082244Z_1637120_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T081311Z",
+      "col0": 1640869,
+      "col1": 1643551,
+      "ledger": "output/annotator_closeups/cu20261009T081311Z/block/cu20261009T081311Z_1640960_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T083237Z",
+      "col0": 1643551,
+      "col1": 1647130,
+      "ledger": "output/annotator_closeups/cu20261009T083237Z/block/cu20261009T083237Z_1643648_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T084903Z",
+      "col0": 1647130,
+      "col1": 1667191,
+      "ledger": "output/annotator_closeups/cu20261009T084903Z/block/cu20261009T084903Z_1647232_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T191119Z",
+      "col0": 1667191,
+      "col1": 1669162,
+      "ledger": "output/annotator_closeups/cu20261009T191119Z/block/cu20261009T191119Z_1667200_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T194116Z",
+      "col0": 1669162,
+      "col1": 1670823,
+      "ledger": "output/annotator_closeups/cu20261009T194116Z/block/cu20261009T194116Z_1669248_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T194756Z",
+      "col0": 1670823,
+      "col1": 1674174,
+      "ledger": "output/annotator_closeups/cu20261009T194756Z/block/cu20261009T194756Z_1670912_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T201502Z",
+      "col0": 1674174,
+      "col1": 1676589,
+      "ledger": "output/annotator_closeups/cu20261009T201502Z/block/cu20261009T201502Z_1674240_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T201731Z",
+      "col0": 1676589,
+      "col1": 1678092,
+      "ledger": "output/annotator_closeups/cu20261009T201731Z/block/cu20261009T201731Z_1676672_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T202412Z",
+      "col0": 1678092,
+      "col1": 1681850,
+      "ledger": "output/annotator_closeups/cu20261009T202412Z/block/cu20261009T202412Z_1678208_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T202414Z",
+      "col0": 1681850,
+      "col1": 1684785,
+      "ledger": "output/annotator_closeups/cu20261009T202414Z/block/cu20261009T202414Z_1681920_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T191119Z",
+      "col0": 1684785,
+      "col1": 1686826,
+      "ledger": "output/annotator_closeups/cu20261009T191119Z/block/cu20261009T191119Z_1684864_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261009T235800Z",
+      "col0": 1686826,
+      "col1": 1688141,
+      "ledger": "output/annotator_closeups/cu20261009T235800Z/block/cu20261009T235800Z_1686912_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T043348Z",
+      "col0": 1688141,
+      "col1": 1690321,
+      "ledger": "output/annotator_closeups/cu20261010T043348Z/block/cu20261010T043348Z_1688192_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T043405Z",
+      "col0": 1690321,
+      "col1": 1692355,
+      "ledger": "output/annotator_closeups/cu20261010T043405Z/block/cu20261010T043405Z_1690368_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T043435Z",
+      "col0": 1692355,
+      "col1": 1694063,
+      "ledger": "output/annotator_closeups/cu20261010T043435Z/block/cu20261010T043435Z_1692416_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T043441Z",
+      "col0": 1694063,
+      "col1": 1697055,
+      "ledger": "output/annotator_closeups/cu20261010T043441Z/block/cu20261010T043441Z_1694080_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T050112Z",
+      "col0": 1697055,
+      "col1": 1699218,
+      "ledger": "output/annotator_closeups/cu20261010T050112Z/block/cu20261010T050112Z_1697152_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T050320Z",
+      "col0": 1699218,
+      "col1": 1701424,
+      "ledger": "output/annotator_closeups/cu20261010T050320Z/block/cu20261010T050320Z_1699328_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261010T050322Z",
+      "col0": 1701424,
+      "col1": 1703218,
+      "ledger": "output/annotator_closeups/cu20261010T050322Z/block/cu20261010T050322Z_1701504_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261011T052323Z_43120e",
+      "col0": 1703218,
+      "col1": 1705119,
+      "ledger": "output/annotator_closeups/cu20261011T052323Z_43120e/block/cu20261011T052323Z_43120e_1703296_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261011T052351Z_d540f5",
+      "col0": 1705119,
+      "col1": 1707578,
+      "ledger": "output/annotator_closeups/cu20261011T052351Z_d540f5/block/cu20261011T052351Z_d540f5_1705216_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261013T071420Z_d46301",
+      "col0": 1707578,
+      "col1": 1710686,
+      "ledger": "output/annotator_closeups/cu20261013T071420Z_d46301/block/cu20261013T071420Z_d46301_1707648_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261013T075426Z_4bfea9",
+      "col0": 1710686,
+      "col1": 1712224,
+      "ledger": "output/annotator_closeups/cu20261013T075426Z_4bfea9/block/cu20261013T075426Z_4bfea9_1710720_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261013T142918Z_7e2f5a",
+      "col0": 1712224,
+      "col1": 1713570,
+      "ledger": "output/annotator_closeups/cu20261013T142918Z_7e2f5a/block/cu20261013T142918Z_7e2f5a_1712256_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261013T160857Z_d1c6c3",
+      "col0": 1713570,
+      "col1": 1715380,
+      "ledger": "output/annotator_closeups/cu20261013T160857Z_d1c6c3/block/cu20261013T160857Z_d1c6c3_1713664_tifxyz_ledger.json"
+    },
+    {
+      "id": "cu20261013T161054Z_ac5933",
+      "col0": 1715380,
+      "col1": 1717429,
+      "ledger": "output/annotator_closeups/cu20261013T161054Z_ac5933/block/cu20261013T161054Z_ac5933_1715456_tifxyz_ledger.json"
+    }
+  ],
+  "model": {
+    "label": "TM3R (TM3L + reversed negatives)",
+    "checkpoint": "output/ink_turnmask_20261012/models/TM3R/model.pth",
+    "sha256": "281740e6277aecd2ecac185c06978d520395f5b29e52deff6bf7a894ca63aff6",
+    "turn_mask": {
+      "kc": 10,
+      "depth": 21,
+      "params": {
+        "HALF": 10,
+        "CREST_LO": -4,
+        "CREST_HI": 3,
+        "TROUGH_REACH": 9,
+        "RISE_REACH": 8,
+        "MIN_GAP": 25.0,
+        "MIN_GAP_OUT": 60.0,
+        "MIN_RISE": 25.0,
+        "MIN_RISE_FRAC": 0.5,
+        "KEEP_IN": 3,
+        "OUT_TROUGH_MIN": 5,
+        "NOISE": 4.0,
+        "CAP_IN": 6,
+        "CAP_OUT": 8,
+        "SURF_IN": 0,
+        "SURF_OUT": 0,
+        "MODE": "cap2",
+        "NOISE_KIND": "rng"
+      },
+      "shim": [
+        "SURF_IN",
+        "SURF_OUT"
+      ],
+      "schema": "turn-mask-v2",
+      "declared": {
+        "schema": "turn-mask-v2",
+        "module": "scripts/ink/turnmask.py",
+        "kc": 10,
+        "depth": 21,
+        "params": {
+          "HALF": 10,
+          "CREST_LO": -4,
+          "CREST_HI": 3,
+          "TROUGH_REACH": 9,
+          "RISE_REACH": 8,
+          "MIN_GAP": 25.0,
+          "MIN_GAP_OUT": 60.0,
+          "MIN_RISE": 25.0,
+          "MIN_RISE_FRAC": 0.5,
+          "KEEP_IN": 3,
+          "OUT_TROUGH_MIN": 5,
+          "NOISE": 4.0,
+          "CAP_IN": 6,
+          "CAP_OUT": 8,
+          "MODE": "cap2",
+          "NOISE_KIND": "rng"
+        },
+        "order": "mask the full depth-layer stack (surface = layer kc) before any z-window is cut; reverse after masking; a view that is already masked is never masked again"
+      },
+      "read_noise_kind": "hash",
+      "read_doc": "readerv2_annotate.turn_conditioned reads with NOISE_KIND hash (fill noise from each voxel position); the masks do not depend on the noise"
+    },
+    "reader": {
+      "patch": 128,
+      "z_depth": 17,
+      "windows": [
+        0,
+        2,
+        4
+      ],
+      "doc": "128 px patches; three 17-layer windows (layers 0-16, 2-18, 4-20) averaged, four flips; the turn mask runs on the full 21-layer stack first (turnmask.ORDER), fill noise drawn per voxel position (NOISE_KIND hash at read time)"
+    }
+  },
+  "workspace": "output/ink_vcrender_20260929/annotate_vcrender",
+  "regions": [
+    {
+      "name": "PHerc0211c21fix2_line01",
+      "dir": "regions/PHerc0211c21fix2_line01",
+      "line": 0
+    },
+    {
+      "name": "PHerc0211c21fix2_line02",
+      "dir": "regions/PHerc0211c21fix2_line02",
+      "line": 1
+    },
+    {
+      "name": "PHerc0211c21fix2_line03",
+      "dir": "regions/PHerc0211c21fix2_line03",
+      "line": 2
+    },
+    {
+      "name": "PHerc0211c21fix2_line04",
+      "dir": "regions/PHerc0211c21fix2_line04",
+      "line": 3
+    },
+    {
+      "name": "PHerc0211c21fix2_line05",
+      "dir": "regions/PHerc0211c21fix2_line05",
+      "line": 4
+    },
+    {
+      "name": "PHerc0211c21fix2_line06",
+      "dir": "regions/PHerc0211c21fix2_line06",
+      "line": 5
+    },
+    {
+      "name": "PHerc0211c21fix2_line07",
+      "dir": "regions/PHerc0211c21fix2_line07",
+      "line": 6
+    },
+    {
+      "name": "PHerc0211c21fix2_line08",
+      "dir": "regions/PHerc0211c21fix2_line08",
+      "line": 7
+    },
+    {
+      "name": "PHerc0211c21fix2_line09",
+      "dir": "regions/PHerc0211c21fix2_line09",
+      "line": 8
+    },
+    {
+      "name": "PHerc0211c21fix2_line10",
+      "dir": "regions/PHerc0211c21fix2_line10",
+      "line": 9
+    },
+    {
+      "name": "PHerc0211c21fix2_line11",
+      "dir": "regions/PHerc0211c21fix2_line11",
+      "line": 10
+    },
+    {
+      "name": "PHerc0211c21fix2_line10_cu20261011T052323Z_43120e",
+      "dir": "output/ink_vcrender_20260929/annotate_vcrender/closeups/cu20261011T052323Z_43120e/preview_pack",
+      "line": 9
+    },
+    {
+      "name": "PHerc0211c21fix2_line02_cu20261013T142918Z_7e2f5a",
+      "dir": "output/ink_vcrender_20260929/annotate_vcrender/closeups/cu20261013T142918Z_7e2f5a/preview_pack",
+      "line": 1
+    },
+    {
+      "name": "PHerc0211c21fix2_line10_cu20261011T052351Z_d540f5",
+      "dir": "output/ink_vcrender_20260929/annotate_vcrender/closeups/cu20261011T052351Z_d540f5/preview_pack",
+      "line": 9
+    },
+    {
+      "name": "PHerc0211c21fix2_line04_cu20261013T071420Z_d46301",
+      "dir": "output/ink_vcrender_20260929/annotate_vcrender/closeups/cu20261013T071420Z_d46301/preview_pack",
+      "line": 3
+    },
+    {
+      "name": "PHerc0211c21fix2_line10_cu20261013T075426Z_4bfea9",
+      "dir": "output/ink_vcrender_20260929/annotate_vcrender/closeups/cu20261013T075426Z_4bfea9/preview_pack",
+      "line": 9
+    }
+  ],
+  "strip_ledger": "ink_sheets_xyz/G12k/strips/PHerc0211_21cube_21x21x21_fix2_G12k_vcrender_bestquality_ink_strip.json",
+  "closeup_patches": [
+    {
+      "id": "cu20261009T072336Z",
+      "line": "PHerc0211c21fix2_line09",
+      "drop_pieces": [
+        1882
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T072336Z",
+      "page_rect": [
+        61163,
+        26267,
+        63927,
+        29273
+      ],
+      "source": [
+        1612672,
+        0,
+        1615436,
+        3006
+      ]
+    },
+    {
+      "id": "cu20261009T081304Z",
+      "line": "PHerc0211c21fix2_line04",
+      "drop_pieces": [
+        996
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T081304Z",
+      "page_rect": [
+        54109,
+        10052,
+        56408,
+        12252
+      ],
+      "source": [
+        1615488,
+        0,
+        1617787,
+        2200
+      ]
+    },
+    {
+      "id": "cu20261009T081307Z",
+      "line": "PHerc0211c21fix2_line10",
+      "drop_pieces": [
+        1966
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T081307Z",
+      "page_rect": [
+        37572,
+        29450,
+        39647,
+        32453
+      ],
+      "source": [
+        1617792,
+        0,
+        1619867,
+        3003
+      ]
+    },
+    {
+      "id": "cu20261009T084903Z",
+      "line": "PHerc0211c21fix2_line11",
+      "drop_pieces": [
+        2077
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T084903Z",
+      "page_rect": [
+        18668,
+        32687,
+        38627,
+        37324
+      ],
+      "source": [
+        1647232,
+        0,
+        1667191,
+        4637
+      ]
+    },
+    {
+      "id": "cu20261009T081311Z",
+      "line": "PHerc0211c21fix2_line10",
+      "drop_pieces": [
+        1986
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T081311Z",
+      "page_rect": [
+        50492,
+        29449,
+        53083,
+        32717
+      ],
+      "source": [
+        1640960,
+        0,
+        1643551,
+        3268
+      ]
+    },
+    {
+      "id": "cu20261009T084815Z",
+      "line": "PHerc0211c21fix2_line09",
+      "drop_pieces": [
+        1821
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T084815Z",
+      "page_rect": [
+        22728,
+        26239,
+        26316,
+        29464
+      ],
+      "source": [
+        1629568,
+        0,
+        1633156,
+        3225
+      ]
+    },
+    {
+      "id": "cu20261009T083236Z",
+      "line": "PHerc0211c21fix2_line07",
+      "drop_pieces": [
+        1546
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T083236Z",
+      "page_rect": [
+        48293,
+        19490,
+        52064,
+        22669
+      ],
+      "source": [
+        1633280,
+        0,
+        1637051,
+        3179
+      ]
+    },
+    {
+      "id": "cu20261009T083237Z",
+      "line": "PHerc0211c21fix2_line08",
+      "drop_pieces": [
+        1726
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T083237Z",
+      "page_rect": [
+        56049,
+        23009,
+        59531,
+        26254
+      ],
+      "source": [
+        1643648,
+        0,
+        1647130,
+        3245
+      ]
+    },
+    {
+      "id": "cu20261009T082244Z",
+      "line": "PHerc0211c21fix2_line07",
+      "drop_pieces": [
+        1536
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T082244Z",
+      "page_rect": [
+        44520,
+        19490,
+        48269,
+        22624
+      ],
+      "source": [
+        1637120,
+        0,
+        1640869,
+        3134
+      ]
+    },
+    {
+      "id": "cu20261009T194756Z",
+      "line": "PHerc0211c21fix2_line07",
+      "drop_pieces": [
+        1514
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T194756Z",
+      "page_rect": [
+        26850,
+        19490,
+        30112,
+        23096
+      ],
+      "source": [
+        1670912,
+        0,
+        1674174,
+        3606
+      ]
+    },
+    {
+      "id": "cu20261009T202414Z",
+      "line": "PHerc0211c21fix2_line10",
+      "drop_pieces": [
+        1962
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T202414Z",
+      "page_rect": [
+        34675,
+        29449,
+        37540,
+        32683
+      ],
+      "source": [
+        1681920,
+        0,
+        1684785,
+        3234
+      ]
+    },
+    {
+      "id": "cu20261009T201731Z",
+      "line": "PHerc0211c21fix2_line03",
+      "drop_pieces": [
+        744
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T201731Z",
+      "page_rect": [
+        39681,
+        6777,
+        41101,
+        9345
+      ],
+      "source": [
+        1676672,
+        0,
+        1678092,
+        2568
+      ]
+    },
+    {
+      "id": "cu20261009T202412Z",
+      "line": "PHerc0211c21fix2_line08",
+      "drop_pieces": [
+        1679
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T202412Z",
+      "page_rect": [
+        34408,
+        23009,
+        38050,
+        26151
+      ],
+      "source": [
+        1678208,
+        0,
+        1681850,
+        3142
+      ]
+    },
+    {
+      "id": "cu20261009T201502Z",
+      "line": "PHerc0211c21fix2_line02",
+      "drop_pieces": [
+        508
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T201502Z",
+      "page_rect": [
+        43557,
+        3446,
+        45906,
+        6441
+      ],
+      "source": [
+        1674240,
+        0,
+        1676589,
+        2995
+      ]
+    },
+    {
+      "id": "cu20261009T191119Z",
+      "line": "PHerc0211c21fix2_line10",
+      "drop_pieces": [
+        1968
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T191119Z",
+      "page_rect": [
+        39703,
+        29449,
+        41665,
+        32545
+      ],
+      "source": [
+        1684864,
+        0,
+        1686826,
+        3096
+      ]
+    },
+    {
+      "id": "cu20261009T194116Z",
+      "line": "PHerc0211c21fix2_line02",
+      "drop_pieces": [
+        609
+      ],
+      "closeup": "output/annotator_closeups/cu20261009T194116Z",
+      "page_rect": [
+        72042,
+        3446,
+        73617,
+        5303
+      ],
+      "source": [
+        1669248,
+        0,
+        1670823,
+        1857
+      ]
+    },
+    {
+      "id": "cu20261010T043348Z",
+      "line": "PHerc0211c21fix2_line02",
+      "drop_pieces": [
+        581
+      ],
+      "closeup": "output/annotator_closeups/cu20261010T043348Z",
+      "page_rect": [
+        62185,
+        3446,
+        64314,
+        6798
+      ],
+      "source": [
+        1688192,
+        0,
+        1690321,
+        3352
+      ]
+    },
+    {
+      "id": "cu20261010T043435Z",
+      "line": "PHerc0211c21fix2_line03",
+      "drop_pieces": [
+        790
+      ],
+      "closeup": "output/annotator_closeups/cu20261010T043435Z",
+      "page_rect": [
+        57559,
+        6777,
+        59206,
+        9377
+      ],
+      "source": [
+        1692416,
+        0,
+        1694063,
+        2600
+      ]
+    },
+    {
+      "id": "cu20261010T043441Z",
+      "line": "PHerc0211c21fix2_line03",
+      "drop_pieces": [
+        793
+      ],
+      "closeup": "output/annotator_closeups/cu20261010T043441Z",
+      "page_rect": [
+        60286,
+        6777,
+        63261,
+        10055
+      ],
+      "source": [
+        1694080,
+        0,
+        1697055,
+        3278
+      ]
+    },
+    {
+      "id": "cu20261010T050112Z",
+      "line": "PHerc0211c21fix2_line01",
+      "drop_pieces": [
+        134
+      ],
+      "closeup": "output/annotator_closeups/cu20261010T050112Z",
+      "page_rect": [
+        23450,
+        96,
+        25516,
+        3025
+      ],
+      "source": [
+        1697152,
+        0,
+        1699218,
+        2929
+      ]
+    }
+  ],
+  "cache_dir": "data/vesuvius/spiral_inspector/PHerc0211_21cube_fix2",
+  "busted_log": "data/vesuvius/scrolls/PHerc0211/inspector/PHerc0211_21cube_fix2_busted_areas.md"
+}

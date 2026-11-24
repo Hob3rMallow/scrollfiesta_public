@@ -1,0 +1,16 @@
+{
+  "port": 8790,
+  "state_dir": "output/orchestrator",
+  "memory_reserve_gb": 2,
+  "cpu_fraction": 0.75,
+  "mem_cap_margin": 0.1,
+  "stop_grace_s": 60,
+  "tick_s": 0.5,
+  "slots": {
+    "bottom_up": 1
+  },
+  "gpu_lock_owners": [
+    "inkaudit"
+  ],
+  "on_reboot": "interrupt"
+}

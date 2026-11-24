@@ -2095,6 +2095,7 @@ int pipeline_selftest(void)
     if (BallPivot_query_selftest() != 0) fails++;
     if (HoleFill_triangle_selftest() != 0) fails++;
     if (pipeline_clip_selftest() != 0) fails++;
+    if (MeshExtract_colour_selftest() != 0) fails++;
     if (ves_platform_selftest() != 0) fails++;
     fprintf(stderr, "=== cube_mesh selftest %s (%d failure%s) ===\n",
             fails ? "FAILED" : "PASSED", fails, fails == 1 ? "" : "s");

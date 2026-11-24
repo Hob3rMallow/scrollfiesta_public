@@ -1,5 +1,70 @@
 # Release notes
 
+## November 2026 workstation release
+
+- The production `main_p30m` ink checkpoint ships with all 157 holdout arrays,
+  an inference command and the scorer for the E1, E2 and E4 panels.
+  [Model card and recorded results](../models/main_p30m/README.md)
+- The native annotator opens rendered CT and ink maps, saves labels and
+  exchanges surface-backed reviews as checked ZIP archives. The orchestrator
+  runs jobs locally or on a configured SSH worker. Each worker can set
+  `bin_dir` to its own compiled tools. [Workstation guide](WORKSTATION.md)
+- The 47 engine roles resolve to 45 records. Source recipes include the
+  November 23 slab grow-join assembler, with the Windows x64 and Linux
+  AArch64 baselines used in the recorded builds. [Engine recipes](../engines/sources.json)
+
+## November 2026 update: the untangler
+
+`sheet_decouple` pulls touching wraps apart in the prediction grid before
+meshing. See [DECOUPLE.md](DECOUPLE.md).
+
+- **Where wraps touch, the prediction fuses them.** The mesher then builds one
+  sheet across two wraps, and the assembler inherits a join that skips a turn.
+  `sheet_decouple` finds the tangles (merged bands, junctions and contact
+  bridges). It follows each branch out to where the wraps are clean. At every
+  tangle it searches the non-crossing pairings of the branches. Each pairing is
+  scored by local fit and by agreement with the layer order measured around
+  it. A multicut then cuts the clean networks into layers.
+- **Sheet colours.** The output grid's voxels carry a proper colouring of the
+  sheets, and `cubes_PRED/sheet_colours.json` marks it. With the marker, the
+  mesher's connected components join voxels only within one colour. Without
+  it, the mesher is unchanged: the PHerc0139 4×5×5 grid's 200 meshes are
+  byte-identical.
+- **Grids of any size.** Grids larger than 12 cubes per axis run in 8³-cube
+  tiles with a one-cube halo, and neighbouring tiles use disjoint colours.
+  `sheet_decouple --stitch` then gives each sheet one colour across the tile
+  faces. It joins two pieces only where they continue each other, and never
+  two that the untangler kept apart. `--tile-part K N` spreads the tiles over
+  processes.
+- **The development tree's engine.** On a 294-cube PHerc0358 crop, the public
+  build reproduces the development tree's engine of record of 4 November byte
+  for byte, in tiled and single-window modes and at any thread count. Its
+  stitch does too, on that crop in 48 tiles and on a 10³-cube block. The crop
+  takes 38 s at 16 threads.
+- **Fewer wrong joins.** On a 10³-cube PHerc0358 block, the development tree's
+  first assembly pass refused 532 joins as stacked with the untangler, against
+  1,224 without it. Stacked layer pairs inside one piece fell from 6,343 to
+  1,867. The untangler erases 3.9% of the source area where sheets end.
+- **Piece size.** Untangled as one window, the same block's largest piece grew
+  by 19%. In tiles alone it shrank by 16%, because sheets were cut at tile
+  faces. Stitched, it grew by 16%.
+- **Faster TIFF loads and saves, in every tool.** A TIFF file of up to 64 MiB
+  now moves between disk and memory outside the libtiff lock, so parallel
+  loaders overlap their disk transfers. libtiff itself still runs one call at
+  a time, and writes the same bytes.
+- **The scroll's axis.** Four Python helpers for the umbilicus table, also for
+  a scroll that is tilted or off centre in its scan. They extend a table from
+  the CT where the mesh tracker abstains, smooth it, render sections
+  perpendicular to it to check it by eye, and measure the scroll's tilt. See
+  [SHEET_ASSEMBLY.md](SHEET_ASSEMBLY.md).
+- **Known issue: not around the scroll's axis with `sheet_assemble`.** Where
+  whole turns fit in the window, the untangler's layer cut splits the spiral
+  itself. The PHerc0139 4×5×5 reference contains the axis. Untangled, it lost
+  `sheet_assemble`'s large components: 61 charts placed instead of 645, and
+  coverage fell from 88.9% to 9.2%. Without the layer cut (an experiment, not
+  shipped) it placed 650 charts at 89.8% coverage. In a large tiled run only
+  the windows near the axis are affected.
+
 ## October 2026 update: close-ups, fibre tools, a better mesher
 
 ### Close-ups and fibre tools

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{8B7C2E41-5D93-4A6F-9E18-C2F0A7D3B654}</ProjectGuid>
+    <RootNamespace>inkaudit</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\Release\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\inkaudit_$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel><Optimization>MaxSpeed</Optimization>
+      <PreprocessorDefinitions>NDEBUG;_CRT_SECURE_NO_WARNINGS;WIN32;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;_WIN32_WINNT=0x0A00;WINVER=0x0A00;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;$(SolutionDir)src\annotator\cfg;$(SolutionDir)deps\src\imgui-1.91.5;$(SolutionDir)deps\src\imgui-1.91.5\backends;$(SolutionDir)deps\src\tiff-4.7.1\libtiff;$(SolutionDir)deps\src\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ConformanceMode>true</ConformanceMode><LanguageStandard>stdcpp17</LanguageStandard>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary><OpenMPSupport>true</OpenMPSupport><MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(SolutionDir)deps\lib\win64\Release;$(SolutionDir)deps\lib\win64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>tiff.lib;zs.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;ws2_32.lib;shell32.lib;dwmapi.lib;user32.lib;gdi32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\tools\inkaudit.cpp" />
+    <ClCompile Include="src\inkaudit\ia_app.cpp" />
+    <ClCompile Include="src\inkaudit\ia_audit.cpp" />
+    <ClCompile Include="src\annotator\ann_gpu.cpp" />
+    <ClCompile Include="src\annotator\ann_layout.cpp" />
+    <ClCompile Include="src\annotator\ann_io.cpp" />
+    <ClCompile Include="src\annotator\ann_labels.cpp" />
+    <ClCompile Include="src\annotator\ann_workspace.cpp" />
+    <ClCompile Include="src\annotator\ann_platform.cpp" />
+    <ClCompile Include="src\orchestrator\orch_http.cpp" />
+    <ClCompile Include="src\orchestrator\orch_json.cpp" />
+    <ClCompile Include="src\orchestrator\orch_machine.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\imgui.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\imgui_draw.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\imgui_tables.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\imgui_widgets.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\backends\imgui_impl_dx11.cpp" />
+    <ClCompile Include="deps\src\imgui-1.91.5\backends\imgui_impl_win32.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\inkaudit\ia_app.h" />
+    <ClInclude Include="src\inkaudit\ia_audit.h" />
+    <ClInclude Include="src\annotator\ann_gpu.h" />
+    <ClInclude Include="src\annotator\ann_io.h" />
+    <ClInclude Include="src\annotator\ann_platform.h" />
+    <ClInclude Include="src\annotator\ann_labels.h" />
+    <ClInclude Include="src\annotator\ann_workspace.h" />
+    <ClInclude Include="src\orchestrator\orch_machine.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

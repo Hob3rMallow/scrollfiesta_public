@@ -1,0 +1,14 @@
+{
+  "experiment": "output/ink-training/corpus_v1/stage",
+  "data": {
+    "keep_layers": 21,
+    "sup_stride": 8,
+    "pack_layers": [
+      2,
+      23
+    ],
+    "crop_margin": 256,
+    "mmap": true,
+    "ram_budget_gb": 700
+  }
+}

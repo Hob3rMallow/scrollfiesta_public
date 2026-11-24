@@ -9,7 +9,9 @@ and vendored research code. They do not all have the same stability.
 |---|---|
 | [`README.md`](../README.md) | Project overview, build instructions, quick start, and repository map. |
 | [`PIPELINE.md`](PIPELINE.md) | Supported whole-scroll stages and required run artifacts. |
+| [`DECOUPLE.md`](DECOUPLE.md) | The untangler (November 2026): decoupling touching wraps in the prediction grid before meshing. |
 | [`SHEET_ASSEMBLY.md`](SHEET_ASSEMBLY.md) | The native sheet assembler (September 2026): stages, configuration, artifacts and finishing tools. |
+| [`CLOSEUPS.md`](CLOSEUPS.md) | Close-ups and fibre tools (October 2026): one region of a sheet rebuilt as one surface. |
 | [`configs/default.json`](../configs/default.json) | The shared public configuration, calibrated from the PHerc0139 4×5×5 profiles. |
 | [`RELEASE_NOTES.md`](RELEASE_NOTES.md) | What each release changed, with its evidence and known issues. |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Development profiles, validation expectations, how updates from the development tree arrive, and merge checklist. |

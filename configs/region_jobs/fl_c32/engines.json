@@ -1,0 +1,57 @@
+{
+  "schema": "scrollfiesta-reference-engines-v1",
+  "roles": {
+    "carve": {
+      "engine": "grid_carve_20261106_record_040d12f",
+      "sha256": "5b2c19d9fabbba37fa06cb31d035fdfde793ef0c014c1f401deedebb94cced5c"
+    },
+    "grid": {
+      "engine": "grid_pipeline_20261103_record_cbf368b",
+      "sha256": "0fe6bbae9954846dc81565e86ef294a782982588fb5f89e5c51163ba0c5607a5"
+    },
+    "mesher": {
+      "engine": "cube_mesh_20261103_bk_v2_vmesh_colourcc",
+      "sha256": "44b1aa05dfe2eb0dc623117e8b05e87cecab73f6d51bc411df300ed126748a85"
+    },
+    "weld": {
+      "engine": "grid_weld_20261103_record_cbf368b",
+      "sha256": "d573d798f9c612d3668cb35f91e53799db8e27c825229e41c5ba5e100b140b6c"
+    },
+    "bake": {
+      "engine": "obj_bake_raw_20261103_record_cbf368b",
+      "sha256": "53e8046a426762adccb1de07461f3b026c4888a61f2e0be366e260ef67f5731b"
+    },
+    "tifxyz": {
+      "engine": "vmesh_tifxyz_20261119_overlap_9f556ded",
+      "sha256": "9f556dedb7d2888c9bb33a30a911b5b34e477695a2795d16cdb7b8ecbf20562b"
+    },
+    "sheet_layers": {
+      "engine": "sheet_layers_20261106_colour",
+      "sha256": "3b819758e71d456c0b9a6e3747d5275e9c19b0365680acb5c91fbc784e955ec5"
+    },
+    "sheet_strip": {
+      "engine": "sheet_strip_20261103_record_cbf368b",
+      "sha256": "73c89fa2400cc0452ab11615e559bb781ed97db701c631e17ffef9f2a82ef2c7"
+    },
+    "sheet_reading": {
+      "engine": "sheet_reading_20261103_record_cbf368b",
+      "sha256": "308517ada70c086ec602210940905759521acfeabba550184b5cc33e0a7ec846"
+    },
+    "asm_inventory_bottom_up": {
+      "engine": "sheet_assemble_20261106_record_b7cc3a6",
+      "sha256": "d7447074a53abc733df95eed1b024925ebc1bc69f8f908d0f97503dabaf1a8ec"
+    },
+    "asm_ribbon": {
+      "engine": "sheet_assemble_20261123_slab_grow_join",
+      "sha256": "af1007b06ca388d9d3ac22b7c05daf5cc34794fce48944e019acc56aa90e6b76"
+    },
+    "sheet_layers_blocks": {
+      "engine": "sheet_layers_20261104_render_order",
+      "sha256": "28ba07c0400d798497971f42d94bec9924e8a289d9f49b22f3db8eb550ee364f"
+    },
+    "decoupler": {
+      "engine": "sheet_decouple_20261105_record_f3c4074",
+      "sha256": "b1fcd0f992f53963633637de4b21842897387a9fce72386c41ac29202c61d2b4"
+    }
+  }
+}

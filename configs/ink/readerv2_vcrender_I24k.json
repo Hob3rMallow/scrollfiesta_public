@@ -1,0 +1,71 @@
+{
+  "experiment": "output/ink_vcrender_20260929",
+  "ink_outs": "ink_sheets_xyz/I24k",
+  "publish_label": "I24k_vcrender",
+  "model_tag": "I24k",
+  "boxes": [],
+  "controls": [],
+  "vc_render": {
+    "repo": "https://github.com/ScrollPrize/villa",
+    "commit": "6e53201ac026f7ed9dd82db6af3f9fa64466b322",
+    "num_slices": 21,
+    "slice_step": 1,
+    "flip_normals": true,
+    "cache_gb": 24,
+    "threads": 32
+  },
+  "model": {
+    "label": "I24k (reader-v2 continued, orientation-aware)",
+    "checkpoint": "output/ink_challenger_20261002/train/I24k/model.pth",
+    "sha256": "f7d0daaf295426a2ebada4b2b6764ba371c70654d90c0eb7de4b577d4a8fd0b1"
+  },
+  "inference": {
+    "overlap": 0.5,
+    "blend_mode": "hann",
+    "direction": "forward",
+    "batch_size": 32,
+    "num_workers": 6,
+    "windows": {
+      "w0": [
+        0,
+        17
+      ],
+      "w2": [
+        2,
+        19
+      ],
+      "w4": [
+        4,
+        21
+      ]
+    },
+    "plain": "w2"
+  },
+  "gpu_env": {},
+  "render_threads": 16,
+  "preview": {
+    "lo": 64,
+    "hi": 192
+  },
+  "strips": {
+    "ct_ledgers": "output/sheet_strips_20260929",
+    "ct_ledger_files": {},
+    "ct_pages": "output_sheets"
+  },
+  "compare": {
+    "layer_runs": [],
+    "layer_volumes": {},
+    "maps": {}
+  },
+  "output_sheets_xyz": "output_sheets_xyz",
+  "ct_page": {
+    "composite": [
+      -4,
+      4
+    ],
+    "stretch_pct": [
+      1.0,
+      99.0
+    ]
+  }
+}

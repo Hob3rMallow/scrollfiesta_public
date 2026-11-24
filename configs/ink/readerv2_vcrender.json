@@ -1,0 +1,59 @@
+{
+  "experiment": "output/ink_vcrender_20260929",
+  "ink_outs": "output/ink/rendered",
+  "publish_label": "main_p30m",
+  "model_tag": "main_p30m",
+  "boxes": [],
+  "controls": [],
+  "vc_render": {
+    "repo": "https://github.com/ScrollPrize/villa",
+    "commit": "6e53201ac026f7ed9dd82db6af3f9fa64466b322",
+    "num_slices": 21,
+    "slice_step": 1,
+    "flip_normals": true,
+    "cache_gb": 24,
+    "threads": 32
+  },
+  "model": {
+    "checkpoint": "models/main_p30m/model.pth",
+    "sha256": "4f576a3b267d88f77373d8fef00910bb2ea8e60f00c7359b3da896c7ba8106d6",
+    "label": "main_p30m"
+  },
+  "inference": {
+    "reader": "main_p30m",
+    "windows": {
+      "bq": [
+        0,
+        21
+      ]
+    },
+    "plain": "bq"
+  },
+  "gpu_env": {},
+  "render_threads": 16,
+  "preview": {
+    "lo": 64,
+    "hi": 192
+  },
+  "strips": {
+    "ct_ledgers": "output/sheet_strips_20260929",
+    "ct_ledger_files": {},
+    "ct_pages": "output_sheets"
+  },
+  "compare": {
+    "layer_runs": [],
+    "layer_volumes": {},
+    "maps": {}
+  },
+  "output_sheets_xyz": "output_sheets_xyz",
+  "ct_page": {
+    "composite": [
+      -4,
+      4
+    ],
+    "stretch_pct": [
+      1.0,
+      99.0
+    ]
+  }
+}

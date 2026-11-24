@@ -1,0 +1,8 @@
+{
+  "gpus": [],
+  "roles": {
+    "annotation": "any",
+    "explain": "any"
+  },
+  "path_map": {}
+}
