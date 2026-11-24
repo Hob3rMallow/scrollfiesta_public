@@ -1,5 +1,13 @@
 # ScrollFiesta workstation
 
+A model prediction assigns an ink probability to each pixel on a flattened
+sheet. To decide whether a mark merits a closer look, we need to find the
+same spot in the original scan. The **annotator** displays the model's map
+over the CT layers sampled there and records what a reviewer marks. If a
+training stroke appears to have taught the model a mistake, **inkaudit**
+can trace an error through a training run. The **orchestrator** schedules
+these computations locally or on another machine.
+
 ## Build the desktop tools
 
 Build from the repository root with the native dependencies in the main
@@ -19,11 +27,13 @@ single-configuration Linux generator they are under `build/workstation/src/works
 
 ## Open a render in the annotator
 
-Install the ink dependencies and generate the example probability map in the
-model card. Then turn that CT stack and map into a workspace. [Ink model and inference](../models/main_p30m/README.md)
+Install the ink dependencies and generate the PHerc0343 probability map in
+the model card. A *workspace* is a directory containing the CT layers,
+prediction and reviewer annotations for the region. Create one for the
+same window shown in the release talk. [Ink model and inference](../models/main_p30m/README.md)
 
 ```sh
-python scripts/annotator/prepare_workspace.py models/main_p30m/holdouts/windows/p0211_test_line04_f052_ct.npy output/annotator/example --scroll PHerc0211 --map output/ink/example.tif
+python scripts/annotator/prepare_workspace.py models/main_p30m/holdouts/windows/p0343_test_c_line02_f004_ct.npy output/annotator/example --scroll PHerc0343 --map output/ink/example.tif
 annotator --config output/annotator/example/reader.json
 ```
 

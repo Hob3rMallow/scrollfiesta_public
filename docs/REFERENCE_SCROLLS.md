@@ -1,10 +1,12 @@
 # Reconstruct the recorded First Letters regions
 
-ScrollFiesta has generated 32 × 32 × 32-cube jobs for all three scrolls in the
-project's awarded First Letters list. Each profile describes a 4096-voxel box in
-the coordinates of one specific scan. The dates below come from the project
-ledger and identify when the prizes were recorded. These files describe
-ScrollFiesta's own reconstructions. [Prize ledger](../configs/ink/fl_prize_status.json)
+First Letters prizes recognize the first readings from individual scrolls.
+The project ledger records awards on three scrolls for which we have
+reconstruction jobs. Each job describes a box in one particular CT scan.
+We divide the box into 32 cubes on each side. Each cube is 128 voxels wide,
+where a voxel is one sample of the 3D scan. This gives us a box 4096 voxels
+on each side. The profiles below describe ScrollFiesta’s reconstructions,
+and the dates are when the ledger recorded the awards. [Prize ledger](../configs/ink/fl_prize_status.json)
 
 | Scroll | Prize recorded | Voxel size | Level-0 box, half-open Z / Y / X | Recorded job |
 | --- | --- | --- | --- | --- |
@@ -12,13 +14,16 @@ ScrollFiesta's own reconstructions. [Prize ledger](../configs/ink/fl_prize_statu
 | PHerc0306B | Nov 2, 2026 | 8.640 µm | 7808–11904 / 1920–6016 / 2816–6912 | [PHerc0306B JSON](../configs/region_jobs/fl_c32/pherc0306b_c32_z07808b.json) |
 | PHerc0211 | Nov 14, 2026 | 9.362 µm | 6656–10752 / 1664–5760 / 1408–5504 | [PHerc0211 JSON](../configs/region_jobs/fl_c32/pherc0211_c32_z06656b.json) |
 
-The generated jobs agree on 13 reconstruction engine records, including the
-November 23 winding-ribbon assembler. The shared surface recipe additionally
-pins the F0 checkpoint, the additive repair engine and its 16 overlapping
-depth windows. The public profiles retain the original job and template
-digests. PHerc0343 and PHerc0211 include the measured axis tables and wrap
-pitches. For PHerc0306B the archived job preserved its seed. The runner fits
-the axis from the CT and measures pitch from its F0 predictions.
+The jobs share 13 reconstruction *engine records*. Each record identifies
+the version of a compiled program that performed a stage of the run. The
+surface recipe also identifies F0, the model that predicts papyrus in the
+scan, and the repair program that fills short gaps in its prediction. The
+recipe specifies the 16 overlapping depth windows where that repair runs.
+The public profiles retain the original job and template checksums.
+PHerc0343 and PHerc0211 include the measured axis of the roll and its
+*pitch*, the radial distance between successive turns. For PHerc0306B the
+archive preserved the starting estimate. The runner fits the axis from the
+CT and measures pitch from the F0 predictions.
 [Engine pins](../configs/region_jobs/fl_c32/engines.json) ·
 [Surface recipe](../configs/region_jobs/fl_c32/surface_recipe.json) ·
 [Assembly configuration](../configs/region_jobs/fl_c32/assembly_template.json)

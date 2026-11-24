@@ -1,23 +1,31 @@
 # main_p30m ink reader
 
-This is the production ScrollFiesta ink model for surface-aligned **coarse CT
-renders at roughly 8.6–9.6 µm**. It takes a stack of 21 unsigned 8-bit layers
-with the surface at index 10 and produces one probability per surface pixel.
-Depth order matters. The scorer applies the checkpoint's turn mask before
-extracting the depth windows. Native fine-scan renders require a model
-calibrated to their sampling.
+Given a flattened sheet of papyrus, we want to estimate where ink lies on
+the face we reconstructed. Flattening preserves the position of each pixel
+in the original X-ray computed tomography (CT) scan. At each pixel we
+sample the scan at 21 positions along a line perpendicular to the sheet.
+Stacking the samples at each depth gives us 21 unsigned 8-bit images. Image
+10, counting from zero, lies on the surface. The production model
+`main_p30m` takes this stack at **coarse scan spacing of roughly 8.6–9.6 µm**
+and returns a 2D map with one estimated probability of ink per pixel.
 
-The model uses local 3D convolutions to read ordered depth samples, followed
-by a 2D U-Net that combines those features across the page. A column-wise
-turn mask follows the CT intensity into the gap between wraps and suppresses
-the neighboring sheet. Inference combines three 17-layer windows from the
-21-layer stack. In the final 30-million-patch training run, one quarter of
-draws used reversed depth with a background target. [Architecture](training/architecture.json) · [Final recipe](training/main_p.json)
+A neighbouring turn can lie close enough to fall inside the stack. A *turn
+mask* uses the intensity profile through each pixel to suppress samples from
+that neighbouring sheet. A 3D convolutional network then learns local
+patterns across depth. A 2D U-Net, a network that combines fine detail with
+features from a wider area, uses those patterns to predict ink across the
+page. We average predictions from three overlapping sets of 17 layers. In
+the final training run we sampled 30 million patches. One quarter of the
+draws presented the layers in reverse order with a background target.
+Native fine-scan renders require a model calibrated to their sampling.
+[Architecture](training/architecture.json) · [Final training recipe](training/main_p.json)
 
-Try the direction check on `p0343_test_c_line02_f004_ct.npy`. Mean probability
-over its 42,055 human-marked ink pixels was 0.647 in the recorded direction
-and 0.123 with `--reverse`. Both numbers use the same checkpoint and pixels.
-The evaluation below covers the full holdout panels.
+A *holdout* is material reserved for evaluation. On the included PHerc0343
+window used in the release talk, a human reader marked 42,055 pixels as ink.
+Keeping the trained weights and these pixels fixed, we measured a mean ink
+probability of 0.647 in the recorded depth order and 0.123 after reversal.
+Both commands below use that window. The evaluation table further down
+covers the full panels.
 
 The checkpoint is 138,390,091 bytes. Its SHA-256 is
 `4f576a3b267d88f77373d8fef00910bb2ea8e60f00c7359b3da896c7ba8106d6`.
@@ -36,11 +44,28 @@ wheels first if your GPU requires a particular build.
 git lfs pull --include="models/main_p30m/**"
 python -m pip install -e ./python -r python/requirements-ink.txt
 python scripts/ink/inkcx_accept.py verify
-python scripts/ink/predict.py models/main_p30m/holdouts/windows/p0211_test_line04_f052_ct.npy output/ink/example.tif --device cpu
+python scripts/ink/predict.py models/main_p30m/holdouts/windows/p0343_test_c_line02_f004_ct.npy output/ink/example.tif --device cpu
+python scripts/ink/predict.py models/main_p30m/holdouts/windows/p0343_test_c_line02_f004_ct.npy output/ink/reversed.tif --device cpu --reverse
 ```
 
 `predict.py` also accepts multipage TIFF and `--device cuda`. The output is a
-float32 TIFF in [0, 1]. `--reverse` runs the reversed-depth control.
+float32 TIFF in [0, 1]. `--reverse` reverses the layers after the turn mask
+has been applied. To repeat the measurement in the talk, select the human
+ink label (value 1) and average each map over those same pixels.
+
+```python
+import numpy as np
+import tifffile
+
+labels = np.load("models/main_p30m/holdouts/windows/p0343_test_c_line02_f004_lab.npy")
+ink = labels == 1
+for name in ("example", "reversed"):
+    probability = tifffile.imread(f"output/ink/{name}.tif")
+    print(name, ink.sum(), round(float(probability[ink].mean()), 3))
+```
+
+To inspect the prediction over the CT, open this window in the annotator.
+[Workstation example](../../docs/WORKSTATION.md#open-a-render-in-the-annotator)
 
 ## Evaluate the checkpoint
 

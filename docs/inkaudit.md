@@ -1,5 +1,12 @@
 # Trace an ink prediction back to training strokes
 
+When we adapt an ink model to a scroll, a reviewer supplies brush strokes
+marking examples of ink and background. This additional training is called
+*fine-tuning*. Sometimes it raises the ink score on bare papyrus. We can
+select the affected pixels and replay the fine-tune to see when the score
+changed. The audit estimates which training strokes contributed and lets us
+repeat the run with a suspected stroke removed.
+
 Open a fine-tuned annotator workspace in the native `inkaudit` viewer. Select a
 run and a line. In **Mark & explain**, paint a false positive where the ink map
 lights up background, or a false negative where it misses ink. **Explain**
