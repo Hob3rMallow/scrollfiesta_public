@@ -50,6 +50,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tifxyz_snap", "tifxyz_snap.
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vcr_gpu", "vcr_gpu.vcxproj", "{5F19EAAF-1FCB-4DC4-874C-AD7DD9547501}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "sheet_decouple", "sheet_decouple.vcxproj", "{7D2C5A41-9E8B-4C13-B6F0-3A5E2D9C1F84}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -147,6 +149,9 @@ Global
 		{5F19EAAF-1FCB-4DC4-874C-AD7DD9547501}.Debug|x64.ActiveCfg = Release|x64
 		{5F19EAAF-1FCB-4DC4-874C-AD7DD9547501}.Release|x64.ActiveCfg = Release|x64
 		{5F19EAAF-1FCB-4DC4-874C-AD7DD9547501}.Release|x64.Build.0 = Release|x64
+		{7D2C5A41-9E8B-4C13-B6F0-3A5E2D9C1F84}.Debug|x64.ActiveCfg = Release|x64
+		{7D2C5A41-9E8B-4C13-B6F0-3A5E2D9C1F84}.Release|x64.ActiveCfg = Release|x64
+		{7D2C5A41-9E8B-4C13-B6F0-3A5E2D9C1F84}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,161 @@
+{
+  "out": "output/annotator_closeups/cu20261009T081311Z/submission_out",
+  "name": "pherc0211_20250821151803_cu20261009T081311Z",
+  "volume": {
+    "scroll": "PHerc0211",
+    "volume_id": "20250821151803",
+    "s3": "s3://vesuvius-challenge-open-data/PHerc0211/volumes/20250821151803-9.362um-1.2m-113keV-masked.zarr",
+    "raw_local": "data/PHerc0211/raw.zarr",
+    "voxel_um": 9.362,
+    "z_top_to_bottom": true
+  },
+  "closeup": {
+    "passes_dir": "output/annotator_closeups/cu20261009T081311Z",
+    "dir_prefix": "grow",
+    "stem": "pherc0211_fix2_cu20261009T081311Z_closeup_grow",
+    "job_dir": "output/pherc0211_21cube_20261004"
+  },
+  "tools": {
+    "vmesh_tifxyz": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+    "vc_render": "output/ink_vcrender_20260929/bin/vc_render/vc_render_tifxyz.exe",
+    "ink_closeup": "output/engines/ink_closeup_20261011_all_pieces/ink_closeup.exe"
+  },
+  "render": {
+    "num_slices": 21,
+    "slice_step": 1,
+    "flip_normals": true,
+    "cache_gb": 24,
+    "threads": 32,
+    "ct_composite": [
+      -2,
+      2
+    ]
+  },
+  "models": [
+    {
+      "tag": "G12k",
+      "path": "output/ink_challenger_20261002/train/G12k/model.pth",
+      "label": "G12k, the strip's base model (the fix2 sheet's published maps)",
+      "role": "agreement"
+    },
+    {
+      "tag": "ft-r45",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r45/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "r45: the newest PHerc0211 fine-tune"
+    },
+    {
+      "tag": "ft-r48",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r48/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r48: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r49",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r49/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r49: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r50",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r50/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r50: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r51",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r51/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r51: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r52",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r52/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r52: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r53",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r53/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r53: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r54",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r54/PHerc0211/fold_all/model.pth",
+      "role": "agreement",
+      "label": "ft-r54: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    },
+    {
+      "tag": "ft-r55",
+      "path": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r55/PHerc0211/fold_all/model.pth",
+      "role": "final",
+      "label": "ft-r55: the hold-out fine-tune (G12k + the fix2 labels with this candidate held out) -- the submission map"
+    }
+  ],
+  "reverse_controls": [
+    "G12k",
+    "ft-r55"
+  ],
+  "claim": {
+    "max_cm2": 4.0,
+    "target_cm2": 3.9601,
+    "min_letters": 10,
+    "height_mm": 19.9,
+    "square": false,
+    "min_cover": 0.98,
+    "variants": [
+      {
+        "name": "user",
+        "height_mm": 21.73,
+        "window_xyxy_canvas": [
+          389,
+          218,
+          2335,
+          2539
+        ]
+      }
+    ]
+  },
+  "overlap": {
+    "labels_dir": "output/ink_vcrender_20260929/annotate_vcrender/finetune/r55",
+    "workspace": "output/ink_vcrender_20260929/annotate_vcrender",
+    "sheet_blocks_report": "output/ink_vcrender_20260929/boxes/PHerc0211_21cube_fix2/pherc0211_21cube_fix2_layers_report.json"
+  },
+  "package": {
+    "dir": "first_letters_submissions/pherc0211_20261010",
+    "segment": "pherc0211_20250821151803_cand5_claim",
+    "pad_px": 384,
+    "primary_window": "user",
+    "window_names": {
+      "user": "A"
+    },
+    "display_threshold": 0.592,
+    "model_description": "G12k (reader-v2 continued on its own teacher maps; never trained on a human label of PHerc0211) fine-tuned r55 on the annotations of the PHerc0211 fix2 sheet with the candidate rectangle (+128 px) held out of training",
+    "archive": {
+      "name": "PHerc0211_FirstLetters_20261010",
+      "pdf": "PHerc0211_FirstLetters_submission.pdf",
+      "pdf_source": "output/first_letters_pherc0211_submission_20261009/report.pdf"
+    }
+  },
+  "frozen_exporter": {
+    "path": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+    "sha256": "7ef67a3389f223a10ff6ad934287e220716797c2a196859b7024c112f61392d5"
+  },
+  "historical_tools": {
+    "vmesh_tifxyz": {
+      "path": "output/engines/tifxyz_20261011_canvas/vmesh_tifxyz.exe",
+      "sha256": "7ef67a3389f223a10ff6ad934287e220716797c2a196859b7024c112f61392d5"
+    },
+    "vc_render": {
+      "path": "output/ink_vcrender_20260929/bin/vc_render/vc_render_tifxyz.exe",
+      "sha256": "c9fabe6bab28355dda277d6f31cca10b2748cf7fd7c7230998346afdebbf250f"
+    },
+    "ink_closeup": {
+      "path": "output/engines/ink_closeup_20261011_all_pieces/ink_closeup.exe",
+      "sha256": "fc5e381344b79d8d3a9300eeb4133aa56ce9664b4bd16d50fbc487156fc47645"
+    }
+  },
+  "source_config_sha256": "92e0ae7424b5ad70a3dd515e2370c1c5ed0c00766cc6e68fb5b74659ebf8e11f",
+  "recorded_claim": "examples/first_letters/pherc0211_20261010/claim.json"
+}

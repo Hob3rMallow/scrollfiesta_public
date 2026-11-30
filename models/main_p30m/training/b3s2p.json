@@ -1,0 +1,85 @@
+{
+  "experiment": "output/ink-training",
+  "corpus": "models/main_p30m/training/corpus_v2.json",
+  "template": "models/main_p30m/training/architecture.json",
+  "seed": 42,
+  "batch": 64,
+  "lr": 0.01,
+  "momentum": 0.99,
+  "nesterov": true,
+  "weight_decay": 3e-05,
+  "grad_clip": 1.0,
+  "amp": "fp16",
+  "patch": 128,
+  "depth": 17,
+  "keep": 21,
+  "z_jitter": 2,
+  "augmentation": "default",
+  "turn_mask": {
+    "HALF": 10,
+    "CREST_LO": -4,
+    "CREST_HI": 3,
+    "TROUGH_REACH": 9,
+    "RISE_REACH": 8,
+    "MIN_GAP": 25.0,
+    "MIN_GAP_OUT": 60.0,
+    "MIN_RISE": 25.0,
+    "MIN_RISE_FRAC": 0.5,
+    "KEEP_IN": 3,
+    "OUT_TROUGH_MIN": 5,
+    "NOISE": 4.0,
+    "CAP_IN": 6,
+    "CAP_OUT": 8,
+    "MODE": "cap2",
+    "NOISE_KIND": "rng"
+  },
+  "workers": 60,
+  "prefetch": 4,
+  "save_every": 1000,
+  "ckpt_every": 5000,
+  "log_every": 50,
+  "compile": true,
+  "init": "output/ink-training/train/b3s1p/model.pth",
+  "steps": 12000,
+  "warmup": 300,
+  "counts": {
+    "0139": 21,
+    "1667": 16,
+    "Paris4": 8,
+    "0009B": 19
+  },
+  "source_by_scroll": {
+    "0139": [
+      "ink9um",
+      "human0139",
+      "pseudo9"
+    ],
+    "1667": [
+      "ink9um",
+      "pseudo9"
+    ],
+    "Paris4": [
+      "ink9um"
+    ],
+    "0009B": [
+      "teacher"
+    ]
+  },
+  "exclude_items": [
+    "a_pherc0139-w017",
+    "a_pherc0139-w028",
+    "a_pherc0139-w029",
+    "a_pherc1667-w028",
+    "a_pherc1667-w029",
+    "z_pherc0139-w016"
+  ],
+  "require_items": [
+    "z_pherc0139-w017",
+    "z_pherc0139-w028",
+    "z_pherc0139-w029",
+    "z_pherc1667-w028",
+    "z_pherc1667-w029"
+  ],
+  "label_shift": "models/main_p30m/training/label_shifts_v2.json",
+  "reverse_neg_frac": 0.25
+}

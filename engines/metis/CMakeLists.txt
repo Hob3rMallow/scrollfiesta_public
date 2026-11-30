@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.24)
+project(scrollfiesta_ordering LANGUAGES C)
+include(../cmake/VesMetis.cmake)
+set_target_properties(ves_metis PROPERTIES OUTPUT_NAME metis)
+set_target_properties(ves_gklib PROPERTIES OUTPUT_NAME gklib)

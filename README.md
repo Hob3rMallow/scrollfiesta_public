@@ -1,50 +1,118 @@
 # ScrollFiesta
 
-ScrollFiesta is a C/C++ research pipeline for turning segmented CT surface
-predictions into registered scroll meshes, textured unrolls, and review
-artifacts.
+The Herculaneum scrolls preserve writing inside rolls of carbonized papyrus
+too fragile to open. Given a three-dimensional X-ray computed tomography
+(CT) scan of a roll, we want to recover a flat image of the writing on one
+face of the sheet. Consider two successive turns, the lengths of papyrus
+that pass around the roll one revolution apart. Where they press together,
+a reconstruction can run along one turn and continue along the next. When
+flattened, the result can look like a single page even though it puts marks
+from different parts of the scroll next to each other.
 
-This repository is the **geometry** half of the work. It takes a completed
-surface-probability volume as its input and does not produce or repair one.
-Building that volume — cross-resolution distillation of a native-fine predictor
-into the coarse model, and additive completion of short dropouts in the
-prediction — lives in the companion **Socratic Method** project at
-<https://github.com/Hob3rMallow/socratic_method>.
+ScrollFiesta follows the sheet in three dimensions and keeps the location
+in the original scan of each pixel on the flattened page. This lets us ask
+two questions about a possible stroke. Does the surface under it follow the
+same turn of the scroll? Does the ink prediction persist when we test the
+reader on an area we kept out of training? In November we release the
+complete reconstruction pipeline, our trained ink reader and its evaluation
+data, and the annotator, ink audit tools and job scheduler we use to answer
+those questions.
 
-The supported end-to-end path is:
+## Reconstructing one turn
+
+We begin with a *surface prediction*, a 3D grid estimating where the papyrus
+lies. At a contact, one connected region in the grid can contain parts of two
+turns. We compare the directions of the pieces entering the contact and
+their order in the roll before deciding which pieces continue one another.
+We build each piece as a mesh of triangles, join pieces across scan blocks
+and flatten the resulting sheet. At each pixel of the flat image we then
+sample the original CT at 21 positions perpendicular to the sheet. The
+middle image follows its surface. The other 20 show the same locations at
+successive depths on either side. [Separating touching turns](docs/DECOUPLE.md) · [Assembling the sheet](docs/SHEET_ASSEMBLY.md)
+
+## Detecting and testing a possible stroke
+
+Our ink reader takes these 21 images and estimates the probability of ink at
+each surface pixel. Nearby papyrus can enter the depth samples, so we first
+use the CT intensity along each column to suppress material from the next
+turn. The network learns which local changes through depth accompany ink
+and how those changes fit together across the page. We can test whether
+depth order matters by reversing the images while keeping the trained
+model and the pixels we score fixed. On one PHerc0343 window we reserved
+for evaluation, mean ink probability on 42,055 hand-marked ink pixels fell
+from **0.647 to 0.123**. The release includes this window and its labels so
+you can repeat the experiment. [Ink model, evaluation data and commands](models/main_p30m/README.md)
+
+The **annotator** is the desktop application in which we compare a prediction
+with the CT. If a possible letter ends at the edge of a reconstructed patch,
+we can build a *close-up*. This fits a new continuous surface through nearby
+patches and samples the CT again, recovering material the first image may
+have missed. We can then mark a *candidate*, an area of possible writing
+whose position and physical size we want another reader to inspect. On a
+sheet with 3D geometry, we can exclude that area while adapting the model
+to annotations elsewhere on the scroll, then score the candidate again.
+[Annotator and candidate workflow](docs/WORKSTATION.md) · [Close-up example](docs/CLOSEUPS.md)
+
+The **ink audit** addresses a different question. If adapting the reader made
+it call background ink, which training annotation might explain the change?
+We mark the error, replay the training steps and rank the strokes by their
+estimated influence there. We can then repeat the training with one stroke
+removed and measure the change at the same pixels. [Recorded PHerc0211 audit](docs/inkaudit.md)
+
+## Repeating a reconstruction
+
+The **orchestrator** is the scheduler that runs these jobs. A job records the
+program and resources it needs. A worker's JSON entry specifies how to reach
+it over SSH, where its matching checkout lives and where to find its compiled
+programs. We include the reconstruction scripts, scan coordinates, numerical
+settings and program versions for our PHerc0343, PHerc0306B and PHerc0211
+runs. To reconstruct one of these regions from CT, supply the original scan
+and the companion Socratic Method surface predictor. The ink experiment
+above uses just the released model and data. [Reference scrolls](docs/REFERENCE_SCROLLS.md) · [Running jobs](docs/WORKSTATION.md#schedule-local-and-remote-jobs) · [Surface predictor](https://github.com/Hob3rMallow/socratic_method)
+
+## Native geometry tools
+
+The original unrolling tools run in this order.
 
 ```text
 grid_pipeline -> scroll_whole -> scroll_unroll
 ```
 
-An optional atlas branch continues through `atlas_overlap_fix` and
-`atlas_ribbon_fit`. The default path runs on CPU; the per-cube MLS projection
-also has an optional CubeCL CUDA/HIP backend.
+An optional branch lays the patches out in a flat atlas using
+`atlas_overlap_fix` and `atlas_ribbon_fit`. The default path runs on CPU.
+The per-cube moving least squares projection also has a CubeCL CUDA/HIP backend.
 
-Since September 2026 the per-cube meshes can also be assembled directly into
-flattened, CT-textured sheets by the native sheet assembler:
+To assemble the per-cube meshes directly into flat sheets and sample the CT,
+use the native sheet assembler.
 
 ```text
 grid_pipeline -> sheet_assemble -> sheet_strip / sheet_layers / vmesh_tifxyz
 ```
 
-`sheet_assemble` flattens every chart, joins charts across cube seams, places
-them in one winding-aware parameter domain, repairs overlap and distortion,
-audits the result against the source meshes, and bakes and scores the sheet.
-See [docs/SHEET_ASSEMBLY.md](docs/SHEET_ASSEMBLY.md).
+`sheet_assemble` flattens each mesh patch, called a *chart*, and places it
+according to its turn around the scroll. It repairs gaps at cube boundaries,
+checks for overlap and measures distortion against the original triangles.
+[Native assembly stages](docs/SHEET_ASSEMBLY.md)
 
-Since October 2026 any region of an assembled sheet can be rebuilt as a
-**close-up**: one continuous, isometric surface. It can grow past its box into
-material the assembly left out, by adopting nearby charts and bridging gaps
-along the prediction. It can then be aligned with the papyrus fibres and
-rendered as a surface volume for ink detection:
+`ink_closeup` rebuilds a selected region. The fibre tools can align the
+result to the papyrus fibres before the renderer samples the scan.
 
 ```text
 sheet_assemble -> ink_closeup -> closeup_repair / fiber_flatten / vmesh_fiber_rigid
                -> vcr_gpu (surface volume) -> sheet_strip --closeup-window
 ```
 
-See [docs/CLOSEUPS.md](docs/CLOSEUPS.md).
+[Close-up tools and settings](docs/CLOSEUPS.md)
+
+To separate touching turns before meshing, run `sheet_decouple` on the
+prediction. A grid wider than 12 cubes per axis is processed in tiles. The
+stitch step reconciles the sheet labels at tile boundaries.
+
+```text
+sheet_decouple [-> sheet_decouple --stitch] -> grid_pipeline -> sheet_assemble -> ...
+```
+
+[Untangling and stitching](docs/DECOUPLE.md)
 
 This repository is under active development. The public C API is versioned,
 but pipeline outputs and experimental command-line options may still change.
@@ -143,6 +211,7 @@ toolchain and is what CI exercises.
 
 | Executable | Purpose |
 |---|---|
+| `sheet_decouple` | Untangle touching wraps in a prediction grid before meshing; paint each sheet its own colour; `--stitch` carries the colours across tile faces (November 2026). |
 | `cube_mesh` | Mesh one 128³ prediction cube. |
 | `grid_pipeline` | Mesh a prediction grid in parallel and write resumable per-cube output. |
 | `grid_weld` | Directly weld already-meshed cubes when a flat weld is useful. |

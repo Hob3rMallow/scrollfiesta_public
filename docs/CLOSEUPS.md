@@ -30,9 +30,9 @@ grid_pipeline ──> sheet_assemble ──> sheet_assemble --review ──> ink
                                                                      + --reuv, vmesh_fiber_rigid
 ```
 
-Close-ups read the outputs of [`sheet_assemble`](SHEET_ASSEMBLY.md). Ink
-detection is not part of this repository; the rendered layers are the input an
-ink model expects.
+Close-ups read the outputs of [`sheet_assemble`](SHEET_ASSEMBLY.md).
+Surface-aligned coarse CT layers at the model's supported spacing can be
+scored with the released [ScrollFiesta ink reader](../models/main_p30m/README.md).
 
 ## Inputs
 
@@ -249,8 +249,10 @@ round(255 p)`, `nx = round(127 d_x + 128)` and `ny = round(127 d_y + 128)` for
 the unit fibre direction `d`, folded to `d_z ≥ 0`. This is the encoding of the
 scroll prize's published fibre fields. `fiber_volume` also expects an
 `inference_identity.json` at the field's root, copied into the outputs as
-provenance. The development tree produces fields with villa's 3-D fibre model
-(`scrollprize/lasagna-fiber`); that inference is not part of this repository.
+provenance. To produce your own fields, configure the external villa
+`scrollprize/lasagna-fiber` runtime and checkpoint in
+`configs/annotator/fibers.local.json`. The
+[inference driver](../scripts/first_letters/fiber_field_infer.py) describes the input volume and chunk selection.
 
 ## Repair, snap, render and place
 

@@ -9,6 +9,7 @@ build/
 # descend into an excluded directory, so the re-include has to happen here;
 # deps/taucs/.gitignore then keeps the genuine build output out.
 !deps/taucs/build/
+!vendor/villa-ink-runtime/vesuvius/models/build/
 /build-*/
 # sheet_strip/sheet_reading/sheet_layers/vmesh_tifxyz/grid_carve keep MSBuild's
 # default $(Platform)\$(Configuration) output directory.
@@ -163,3 +164,8 @@ submission_update/*.synctex.gz
 # final-relaxed review artifacts. All probe, ablation, worker, and duplicated
 # per-cube output remains ignored.
 !output/canonical_best/**
+
+# Per-checkout hardware, credentials-free SSH aliases, paths and engine registrations
+/configs/**/*.local.json
+/configs/*.local.json
+/selftest/

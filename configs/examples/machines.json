@@ -1,0 +1,39 @@
+{
+  "machines": {
+    "worker": {
+      "ssh": "compute-box",
+      "root": "scrollfiesta",
+      "bin_dir": "install/bin",
+      "python": "python3",
+      "slot": "worker_jobs"
+    },
+    "gpu-worker": {
+      "ssh": "gpu-box",
+      "root": "scrollfiesta",
+      "bin_dir": "/opt/scrollfiesta/bin",
+      "python": "python/.venv/bin/python",
+      "arch": "aarch64",
+      "slot": "gpu_jobs",
+      "gpus": [
+        {
+          "name": "gpu0",
+          "index": 0,
+          "memory_gb": 250
+        }
+      ],
+      "lease_s": 43200,
+      "cpu_numa_node": 0,
+      "gpu_numa_node": 1,
+      "env": {
+        "RV2A_GPU": "0",
+        "OMP_NUM_THREADS": "4"
+      },
+      "map_workers": 4,
+      "slot_capacity": 4,
+      "map_gpu_mem_gb": 40,
+      "map_gpu_fraction": 0.16,
+      "train_min_free_gb": 24,
+      "map_min_free_gb": 12
+    }
+  }
+}

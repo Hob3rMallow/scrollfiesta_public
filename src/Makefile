@@ -210,6 +210,15 @@ grid_pipeline: tools/grid_pipeline.o common/ves_platform.o common/arena.o \
                common/except.o common/tiff_io.o extract/pred_reject.o common/mesh_bin.o
 	$(CC) $(CFLAGS) $(BUILD_FLAGS) $^ -o $@ $(LDFLAGS)
 
+# The untangler (== sheet_decouple.exe): decouples touching wraps in a
+# cubes_PRED grid before meshing; writes sheet colours + sheet_colours.json.
+DECOUPLE_OBJ = decouple/dc_fields.o decouple/dc_tangle.o decouple/dc_window.o decouple/dc_stack.o \
+               decouple/dc_match.o decouple/dc_solve.o decouple/dc_layers.o decouple/dc_paint.o \
+               decouple/dc_ledger.o decouple/dc_tiles.o decouple/dc_stitch.o common/edt3d.o
+sheet_decouple: tools/sheet_decouple.o $(DECOUPLE_OBJ) common/eig3.o common/pca.o common/union_find.o \
+                common/ves_platform.o common/arena.o common/except.o common/tiff_io.o
+	$(CC) $(CFLAGS) $(BUILD_FLAGS) $^ -o $@ $(LDFLAGS)
+
 # Register and place per-cube charts in one scroll coordinate frame.
 scroll_whole: tools/scroll_whole.o whole/cube_schedule.o whole/axis_warp.o whole/shaft_warp.o \
               whole/placed_cube.o whole/cube_register.o whole/group_graph.o \
@@ -344,6 +353,6 @@ weld_recoarsen_test: ../scripts/remesh/weld_recoarsen_test.c remesh/weld_cleanup
 
 clean:
 	rm -f common/*.o extract/*.o split/*.o remesh/*.o holefill/*.o pipeline/*.o \
-	      flatten/*.o whole/*.o unroll/*.o tools/*.o *.o cube_mesh grid_weld \
+	      flatten/*.o whole/*.o unroll/*.o decouple/*.o tools/*.o *.o cube_mesh grid_weld sheet_decouple \
 	      grid_pipeline scroll_whole welded_winding_lift obj_bake_raw \
 	      obj_reorient topology_audit test_common dev_cut_test depth_peel_test sheet_reweld_test

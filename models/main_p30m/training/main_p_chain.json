@@ -1,0 +1,26 @@
+{
+  "log_dir": "output/ink-training/logs",
+  "pack": "models/main_p30m/holdouts",
+  "steps": [
+    {
+      "train": "models/main_p30m/training/b3s1p.json",
+      "tag": "b3s1p"
+    },
+    {
+      "train": "models/main_p30m/training/b3s2p.json",
+      "tag": "b3s2p"
+    },
+    {
+      "train": "models/main_p30m/training/main_p.json",
+      "tag": "main_p"
+    },
+    {
+      "accept": {
+        "out": "output/ink-training/evaluation",
+        "models": {
+          "main_p30m": "output/ink-training/train/main_p/model.pth"
+        }
+      }
+    }
+  ]
+}

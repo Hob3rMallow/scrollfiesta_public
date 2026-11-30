@@ -1,0 +1,29 @@
+{
+  "updated": "2026-11-15",
+  "in_contention": [
+    "PHerc0125",
+    "PHerc0175A",
+    "PHerc0175B",
+    "PHerc0191",
+    "PHerc0257",
+    "PHerc0268",
+    "PHerc0358",
+    "PHerc0483A",
+    "PHerc0483B",
+    "PHerc0490A",
+    "PHerc0490B",
+    "PHerc0800",
+    "PHerc0813",
+    "PHerc0826",
+    "PHerc0846A",
+    "PHerc0846B",
+    "PHerc1203",
+    "PHerc1218",
+    "PHerc1545"
+  ],
+  "won": {
+    "PHerc0343": "2026-10-08",
+    "PHerc0306B": "2026-11-02",
+    "PHerc0211": "2026-11-14"
+  }
+}

@@ -33,6 +33,19 @@ the audit checks that they do.
 - **An axis table** (optional): `z,y,x` rows along the umbilicus.
   `scroll_axis_track` derives one from a mesh pile. The supplied
   [`configs/axis.csv`](../configs/axis.csv) contains the PHerc0139 reference.
+  Four helpers in `python/scripts` help get a good table, also for a scroll
+  that is tilted or off centre in its scan:
+  - `axis_table_smooth.py` smooths the tracker's table, fills the slabs it
+    abstained on, and reports every row that disagrees with the curve.
+  - `axis_extend_ct_void.py` extends a table past the tracker's last lock
+    from the CT itself, where the umbilicus shows as a dark void ringed by
+    bright wraps.
+  - `umbilicus_frame_sections.py` renders sections perpendicular to the
+    curve, and their polar unwraps, to check a table by eye: about the right
+    centre the wraps come out horizontal.
+  - `axis_frame_compare.py` measures how far the umbilicus tilts from the
+    scanner's z, and whether the wraps line up better in a frame
+    perpendicular to it than in z-slices.
 
 ## Reference configuration
 

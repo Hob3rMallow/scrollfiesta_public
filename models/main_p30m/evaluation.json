@@ -1,0 +1,89 @@
+{
+  "parts": [
+    "E1",
+    "E2",
+    "E4"
+  ],
+  "model": {
+    "evaluated_training_checkpoint_sha256": "ca4a2064eeaff35b1d8c3d9fb138bbb5a0693c755d73e398277c29737790bb31",
+    "ckpt": "models/main_p30m/model.pth",
+    "sha256": "4f576a3b267d88f77373d8fef00910bb2ea8e60f00c7359b3da896c7ba8106d6",
+    "info": "{'state_key': 'model', 'unexpected_keys': 0}",
+    "turn_mask": {
+      "schema": "turn-mask-v2",
+      "module": "scripts/ink/turnmask.py",
+      "kc": 10,
+      "depth": 21,
+      "params": {
+        "HALF": 10,
+        "CREST_LO": -4,
+        "CREST_HI": 3,
+        "TROUGH_REACH": 9,
+        "RISE_REACH": 8,
+        "MIN_GAP": 25.0,
+        "MIN_GAP_OUT": 60.0,
+        "MIN_RISE": 25.0,
+        "MIN_RISE_FRAC": 0.5,
+        "KEEP_IN": 3,
+        "OUT_TROUGH_MIN": 5,
+        "NOISE": 4.0,
+        "CAP_IN": 6,
+        "CAP_OUT": 8,
+        "SURF_IN": 0,
+        "SURF_OUT": 0,
+        "MODE": "cap2",
+        "NOISE_KIND": "rng"
+      },
+      "order": "mask the full depth-layer stack (surface = layer kc) before any z-window is cut; reverse after masking; a view that is already masked is never masked again"
+    },
+    "E2": {
+      "PHerc0211_ring": {
+        "ap": 0.46837587832199445,
+        "auc": 0.7741430893674669,
+        "ink_px": 2473620,
+        "bg_px": 9655702
+      },
+      "PHerc0211_painted": {
+        "ap": 0.5001933458017976,
+        "auc": 0.7520121151171135,
+        "ink_px": 2473620,
+        "bg_px": 7268819
+      },
+      "PHerc0343_ring": {
+        "ap": 0.7301564876146031,
+        "auc": 0.9399093336950289,
+        "ink_px": 587957,
+        "bg_px": 2870757
+      },
+      "PHerc0343_painted": {
+        "ap": 0.8027483916561792,
+        "auc": 0.952681109020304,
+        "ink_px": 587957,
+        "bg_px": 2331217
+      }
+    },
+    "E1": {
+      "0841": {
+        "ap": 0.7190115495624101,
+        "auc": 0.8507612827486549
+      },
+      "pooled": {
+        "ap": 0.7656838407986706,
+        "auc": 0.878391899278191
+      },
+      "0009B": {
+        "ap": 0.879713974386926,
+        "auc": 0.9306998877751488
+      },
+      "0500P2h": {
+        "ap": 0.7614476755822659,
+        "auc": 0.8903441251457694
+      }
+    },
+    "E4": {
+      "auc78_w047": 0.9307435276670739,
+      "blank_flag_w053": 0.05171870978540014
+    },
+    "seconds": 143.2
+  }
+}

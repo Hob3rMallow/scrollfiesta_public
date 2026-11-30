@@ -1,0 +1,11 @@
+# Install alongside the editable scrollunwrap package. PyTorch and torchvision can
+# also be installed first with the wheels for the host's accelerator.
+torch>=2.10
+torchvision>=0.25
+timm>=1.0.20
+einops>=0.8.1
+huggingface-hub>=0.35
+PyYAML>=6.0.2
+Pillow
+scikit-learn
+scikit-image

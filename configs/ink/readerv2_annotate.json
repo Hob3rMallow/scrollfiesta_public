@@ -1,0 +1,14 @@
+{
+  "workspace": "output/annotator/workspace",
+  "experiment": "output/annotator",
+  "ink_outs": "output/annotator/ink",
+  "publish_label": "main_p30m",
+  "model": {
+    "checkpoint": "models/main_p30m/model.pth",
+    "sha256": "4f576a3b267d88f77373d8fef00910bb2ea8e60f00c7359b3da896c7ba8106d6",
+    "label": "main_p30m"
+  },
+  "model_by_scroll": {},
+  "regions": [],
+  "sheets": []
+}

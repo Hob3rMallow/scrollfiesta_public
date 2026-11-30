@@ -168,7 +168,84 @@ static size_t cs_find(const int32_t *ids, size_t n, int32_t id)
 
 static double cs_uv(const unsigned char *uv, int f64, size_t k)
 {
-    return f64 ? ((const double *)uv)[k] : (double)((const float *)uv)[k];
+    /* UV64 can start on a four-byte boundary after an odd number of vertices. */
+    if (f64) {
+        double value;
+        memcpy(&value, uv+k*sizeof value, sizeof value);
+        return value;
+    }
+    float value;
+    memcpy(&value, uv+k*sizeof value, sizeof value);
+    return value;
+}
+
+static CsIndex cs_index_header(const MeshBinHeader *h)
+{
+    CsIndex header = {{'V','C','S','I','D','X','0','1'}, h->nv, h->nf, h->file_bytes, CS_BLOCK};
+    return header;
+}
+
+static void cs_centroid(const unsigned char *uv, int f64, const int32_t *face, int32_t first,
+                        double *u, double *v)
+{
+    *u = 0; *v = 0;
+    for (size_t k = 0; k < 3; k++) {
+        size_t q = (size_t)(face[k]-first)*2;
+        *u += cs_uv(uv, f64, q)/3; *v += cs_uv(uv, f64, q+1)/3;
+    }
+}
+
+static void cs_extend(CsBounds *b, double u, double v)
+{
+    b->lo[0] = fmin(b->lo[0], u); b->lo[1] = fmin(b->lo[1], v);
+    b->hi[0] = fmax(b->hi[0], u); b->hi[1] = fmax(b->hi[1], v);
+}
+
+/* Only face indices and UV pages are touched. Stream one record per 256
+ * consecutive faces, including an empty bound for an all-nonfinite block. */
+int CloseupSeed_index(const char *mesh, const char *index)
+{
+    MeshBinHeader h;
+    CsMap mm = {0};
+    FILE *out = NULL;
+    char tmp[4096];
+    int rc = -1;
+    if (MeshBin_header(mesh, &h) || !(h.flags & MESH_BIN_HAS_UV) || !h.nf ||
+        h.nv > INT32_MAX || snprintf(tmp, sizeof tmp, "%s.%d.tmp", index, ves_getpid()) >= (int)sizeof tmp)
+        return -1;
+    if (cs_open(&mm, mesh) || mm.bytes != h.file_bytes) goto done;
+    const unsigned char *data = cs_view(&mm, 0, mm.bytes);
+    if (!data) goto done;
+    const unsigned char *uv = data+h.uv_offset;
+    const int32_t *faces = (const int32_t *)(data+h.faces_offset);
+    int f64 = (h.flags & MESH_BIN_UV_F64) != 0;
+    CsIndex header = cs_index_header(&h);
+    out = fopen(tmp, "wb");
+    if (!out) goto done;
+    if (fwrite(&header, sizeof header, 1, out) != 1) goto done;
+    for (uint64_t start = 0; start < h.nf; start += CS_BLOCK) {
+        uint64_t end = start+CS_BLOCK < h.nf ? start+CS_BLOCK : h.nf;
+        CsBounds b = {{INFINITY, INFINITY}, {-INFINITY, -INFINITY}};
+        for (uint64_t t = start; t < end; t++) {
+            const int32_t *face = faces+3*t;
+            for (int k = 0; k < 3; k++)
+                if (face[k] < 0 || (uint64_t)face[k] >= h.nv) goto done;
+            double u, v;
+            cs_centroid(uv, f64, face, 0, &u, &v);
+            if (isfinite(u) && isfinite(v)) cs_extend(&b, u, v);
+        }
+        if (fwrite(&b, sizeof b, 1, out) != 1) goto done;
+        if (end % (64*CS_BATCH) == 0)
+            fprintf(stderr, "[orch] status Close-up index: %llu/%llu faces\n",
+                    (unsigned long long)end, (unsigned long long)h.nf);
+    }
+    rc = fclose(out); out = NULL;
+    if (!rc) rc = cs_replace(tmp, index);
+done:
+    if (out) fclose(out);
+    if (rc) remove(tmp);
+    cs_close(&mm);
+    return rc;
 }
 
 static int cs_meets(const CsBounds *b, const double box[4])
@@ -245,7 +322,7 @@ int CloseupSeed_write(const char *manifest)
     bounds = malloc(nb*sizeof *bounds); batch = malloc((size_t)CS_BATCH*3*sizeof *batch);
     if (!bounds || !batch || cs_open(&mm, mesh)) goto done;
     f64 = (h.flags&MESH_BIN_UV_F64) != 0;
-    memcpy(ih.magic, "VCSIDX01", 8); ih.nv = h.nv; ih.nf = h.nf; ih.bytes = h.file_bytes; ih.block = CS_BLOCK;
+    ih = cs_index_header(&h);
     fi = cs_is_file(cache) ? fopen(cache, "rb") : NULL;
     if (fi) {
         CsIndex got;
@@ -278,16 +355,10 @@ int CloseupSeed_write(const char *manifest)
             if (!cached && (start+t)%CS_BLOCK == 0) {
                 b->lo[0] = b->lo[1] = INFINITY; b->hi[0] = b->hi[1] = -INFINITY;
             }
-            double u = 0, v = 0;
-            for (size_t k = 0; k < 3; k++) {
-                size_t q = (size_t)(batch[t*3+k]-vmin)*2;
-                u += cs_uv(uv, f64, q)/3; v += cs_uv(uv, f64, q+1)/3;
-            }
+            double u, v;
+            cs_centroid(uv, f64, batch+t*3, vmin, &u, &v);
             if (!isfinite(u) || !isfinite(v)) continue;
-            if (!cached) {
-                b->lo[0] = fmin(b->lo[0], u); b->lo[1] = fmin(b->lo[1], v);
-                b->hi[0] = fmax(b->hi[0], u); b->hi[1] = fmax(b->hi[1], v);
-            }
+            if (!cached) cs_extend(b, u, v);
             if (u < box[0] || u >= box[2] || v < box[1] || v >= box[3]) continue;
             if (nf == cap) {
                 size_t nc = cap ? cap*2 : 65536;
@@ -414,6 +485,19 @@ int CloseupSeed_selftest(void)
         int32_t read_owners[6]; f = fopen(path, "rb");
         if (!f || fread(read_owners, 4, 6, f) != 6 || memcmp(read_owners, owners, sizeof read_owners)) fails++;
         if (f) fclose(f);
+        if (pass == 0 && !fails) {
+            /* The next crop receives an eagerly built index in the exact
+             * format the first crop wrote on a cold start. */
+            unsigned char cold[sizeof(CsIndex)+sizeof(CsBounds)], eager[sizeof cold];
+            f = fopen(cache, "rb");
+            if (!f || fread(cold, 1, sizeof cold, f) != sizeof cold || fgetc(f) != EOF) fails++;
+            if (f) fclose(f);
+            if (CloseupSeed_index(mesh, cache)) fails++;
+            f = fopen(cache, "rb");
+            if (!f || fread(eager, 1, sizeof eager, f) != sizeof eager || fgetc(f) != EOF ||
+                memcmp(eager, cold, sizeof cold)) fails++;
+            if (f) fclose(f);
+        }
     }
     /* (2026-10-24) a lost index-cache race must not refuse the seed: a directory sits where the cache goes, so the
      * replace fails; the seed is still written and the temp does not linger */

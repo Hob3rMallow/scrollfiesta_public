@@ -1,0 +1,278 @@
+{
+  "cube_mesh_20261103_bk_v2_vmesh_colourcc": {
+    "target": "cube_mesh",
+    "directory": "mesher",
+    "project": "cube_mesh.vcxproj",
+    "revision": "cddca96"
+  },
+  "grid_pipeline_20261103_record_cbf368b": {
+    "target": "grid_pipeline",
+    "directory": "grid",
+    "project": "grid_pipeline.vcxproj",
+    "revision": "cbf368be"
+  },
+  "grid_weld_20261103_record_cbf368b": {
+    "target": "grid_weld",
+    "directory": "weld",
+    "project": "grid_weld.vcxproj",
+    "revision": "cbf368be"
+  },
+  "grid_carve_20261106_record_040d12f": {
+    "target": "grid_carve",
+    "directory": "carve",
+    "project": "grid_carve.vcxproj",
+    "revision": "040d12f1"
+  },
+  "obj_bake_raw_20261103_record_cbf368b": {
+    "target": "obj_bake_raw",
+    "directory": "bake",
+    "project": "obj_bake_raw.vcxproj",
+    "revision": "cbf368be"
+  },
+  "vmesh_tifxyz_20261119_overlap_9f556ded": {
+    "target": "vmesh_tifxyz",
+    "directory": "tifxyz",
+    "project": "vmesh_tifxyz.vcxproj",
+    "revision": "frozen overlap export source, 9f556ded"
+  },
+  "sheet_layers_20261106_colour": {
+    "target": "sheet_layers",
+    "directory": "sheet_layers",
+    "project": "sheet_layers.vcxproj",
+    "revision": "b86b4a0b"
+  },
+  "sheet_layers_20261104_render_order": {
+    "target": "sheet_layers",
+    "directory": "sheet_layers_blocks",
+    "project": "sheet_layers.vcxproj",
+    "revision": "449065d6"
+  },
+  "sheet_strip_20261103_record_cbf368b": {
+    "target": "sheet_strip",
+    "directory": "sheet_strip",
+    "project": "sheet_strip.vcxproj",
+    "revision": "cbf368be"
+  },
+  "sheet_reading_20261103_record_cbf368b": {
+    "target": "sheet_reading",
+    "directory": "sheet_reading",
+    "project": "sheet_reading.vcxproj",
+    "revision": "cbf368be"
+  },
+  "sheet_assemble_20261004_asm_ribbon_reading": {
+    "target": "sheet_assemble",
+    "directory": "asm_ribbon_reading",
+    "project": "sheet_assemble.vcxproj",
+    "revision": "feb217d2 with the October 4 reading-orientation changes from d69f2c18",
+    "provenance_note": "Reconstructed from the pre-build tree and the reading-orientation changes identified in the frozen executable. Its original PDB and complete source receipt are unavailable."
+  },
+  "sheet_assemble_20261106_record_b7cc3a6": {
+    "target": "sheet_assemble",
+    "directory": "asm_inventory_bottom_up",
+    "project": "sheet_assemble.vcxproj",
+    "revision": "b7cc3a6b"
+  },
+  "sheet_assemble_20261123_slab_grow_join": {
+    "target": "sheet_assemble",
+    "directory": "asm_ribbon",
+    "project": "sheet_assemble.vcxproj",
+    "revision": "37ad737a + LQA27 + slab grow-join",
+    "platform_overlays": {
+      "linux-aarch64": "linux-aarch64"
+    },
+    "linux_aarch64_revision": "37ad737a + LQA25 + slab grow-join",
+    "linux_aarch64_record_sha256": "4aaa70327cdb091e308ccdf40ab413e6ea3df843534ceb2f09c83a8ab6b6021f",
+    "grow_join_patch_sha256": "89d6e37b716491e867659b209862680722b3f13e94914c43fe383d530d21ab42"
+  },
+  "sheet_assemble_20261006_subregion2": {
+    "target": "sheet_assemble",
+    "directory": "asm_subregion",
+    "project": "sheet_assemble.vcxproj",
+    "revision": "3269323"
+  },
+  "ink_closeup_20261106_layer_gate_b662206": {
+    "target": "ink_closeup",
+    "directory": "ink_closeup",
+    "project": "ink_closeup.vcxproj",
+    "revision": "b6622068"
+  },
+  "vc_render": {
+    "target": "vc_render_tifxyz",
+    "source": "https://github.com/ScrollPrize/villa/tree/6e53201ac026f7ed9dd82db6af3f9fa64466b322/volume-cartographer",
+    "archive": "engines/vc_render/volume-cartographer.tar.gz",
+    "revision": "6e53201ac026f7ed9dd82db6af3f9fa64466b322",
+    "archive_sha256": "75ed6651c6da31d27ef94dac03d7b85ce37896fc3ac482cf359b173673fe5354"
+  },
+  "inkaudit_20261103_record_cbf368b": {
+    "target": "inkaudit",
+    "source": "src/inkaudit"
+  },
+  "orchestrator_20261117_archived_after": {
+    "target": "orchestrator",
+    "source": "src/orchestrator"
+  },
+  "sheet_strip_texture_20260929": {
+    "target": "sheet_strip",
+    "directory": "sheet_strip_texture",
+    "project": "sheet_strip.vcxproj",
+    "revision": "505aab79 with source versions verified against the original PDB",
+    "source_checksums": "engines/sheet_strip_texture/source-checksums.json"
+  },
+  "wrap_index_20261103_record_cbf368b": {
+    "target": "wrap_index",
+    "directory": "wrap_index",
+    "project": "wrap_index.vcxproj",
+    "revision": "cbf368be"
+  },
+  "f0_repair_20261105_emptyskip": {
+    "target": "pred_fixup",
+    "directory": "f0_fixer",
+    "project": "pred_fixup.vcxproj",
+    "revision": "f3c40746"
+  },
+  "spiral_cache_20261103_record_cbf368b": {
+    "target": "spiral_cache",
+    "directory": "spiral_cache",
+    "project": "spiral_cache.vcxproj",
+    "revision": "cbf368be"
+  },
+  "spiral_inspector_20261103_record_cbf368b": {
+    "target": "spiral_inspector",
+    "directory": "spiral_inspector",
+    "project": "spiral_inspector.vcxproj",
+    "revision": "cbf368be"
+  },
+  "holder_wall_20261014b": {
+    "target": "holder_wall",
+    "directory": "holder_wall",
+    "project": "holder_wall.vcxproj",
+    "revision": "20261014b SOURCES.sha256"
+  },
+  "fiber_flatten_20261103_record_cbf368b": {
+    "target": "fiber_flatten",
+    "directory": "fiber_flatten",
+    "project": "fiber_flatten.vcxproj",
+    "revision": "cbf368be"
+  },
+  "pred_fold_20261016": {
+    "target": "pred_fold",
+    "directory": "pred_fold",
+    "project": "pred_fold.vcxproj",
+    "revision": "pred_fold_20261016/SOURCE"
+  },
+  "main_p": {
+    "target": "model",
+    "source": "models/main_p30m"
+  },
+  "quadribbon_20261103_record_cbf368b": {
+    "target": "quadribbon",
+    "directory": "quadribbon_repair",
+    "project": "quadribbon.vcxproj",
+    "revision": "cbf368be"
+  },
+  "assembly_cover_pack_20261103_record_cbf368b": {
+    "target": "assembly_cover_pack",
+    "directory": "assembly_cover_pack",
+    "project": "assembly_cover_pack.vcxproj",
+    "revision": "cbf368be"
+  },
+  "assembly_surface_import_20261103_record_cbf368b": {
+    "target": "assembly_surface_import",
+    "directory": "assembly_surface_import",
+    "project": "assembly_surface_import.vcxproj",
+    "revision": "cbf368be"
+  },
+  "assembly_preview_v1": {
+    "target": "assembly_preview",
+    "directory": "assembly_preview",
+    "project": "assembly_preview.vcxproj",
+    "revision": "frozen preview source, v1"
+  },
+  "f0_prob_zarr_20261103_record_cbf368b": {
+    "target": "f0_prob_zarr",
+    "directory": "f0_prob_zarr",
+    "project": "f0_prob_zarr.vcxproj",
+    "revision": "cbf368be"
+  },
+  "closeup_strip_turn_20261103_record_cbf368b": {
+    "target": "closeup_strip_turn",
+    "directory": "closeup_strip_turn",
+    "project": "closeup_strip_turn.vcxproj",
+    "revision": "cbf368be"
+  },
+  "closeup_seed_20261026_targeted_v3": {
+    "target": "closeup_seed",
+    "directory": "closeup_seed",
+    "project": "ink_closeup.vcxproj",
+    "revision": "frozen targeted seed source, v3"
+  },
+  "vmesh_to_obj_20261103_record_cbf368b": {
+    "target": "vmesh_to_obj",
+    "directory": "vmesh_to_obj",
+    "project": "vmesh_to_obj.vcxproj",
+    "revision": "cbf368be"
+  },
+  "sheet_layers_20261103_record_cbf368b": {
+    "target": "sheet_layers",
+    "directory": "annotator_pack",
+    "project": "sheet_layers.vcxproj",
+    "revision": "cbf368be"
+  },
+  "sheet_decouple_20261105_record_f3c4074": {
+    "target": "sheet_decouple",
+    "directory": "decoupler",
+    "project": "sheet_decouple.vcxproj",
+    "revision": "f3c40746"
+  },
+  "label_snap_20261104_72404361": {
+    "target": "label_snap",
+    "directory": "label_snap",
+    "project": "label_snap.vcxproj",
+    "revision": "58fe787d"
+  },
+  "closeup_join_20261106_remainder_aa15e94": {
+    "target": "closeup_join",
+    "directory": "closeup_join",
+    "project": "closeup_join.vcxproj",
+    "revision": "aa15e943"
+  },
+  "closeup_ridgegrow_20261118_seatlate_728e1adf": {
+    "target": "closeup_ridgegrow",
+    "directory": "closeup_ridgegrow",
+    "project": "closeup_ridgegrow.vcxproj",
+    "revision": "frozen late seating source, 728e1adf"
+  },
+  "pred_ridge_20261110_fable_d6d5e5d7": {
+    "target": "pred_ridge",
+    "directory": "pred_ridge",
+    "project": "pred_ridge.vcxproj",
+    "revision": "frozen source, d6d5e5d7"
+  },
+  "sheet_cut_20261110_af67802c": {
+    "target": "sheet_cut",
+    "directory": "sheet_cut",
+    "project": "sheet_cut.vcxproj",
+    "revision": "9bdf789c"
+  },
+  "tifxyz_snap_20261118_sheet_b553cd9f": {
+    "target": "tifxyz_snap",
+    "directory": "tifxyz_snap",
+    "project": "tifxyz_snap.vcxproj",
+    "revision": "frozen November 18 sheet-scale snap"
+  },
+  "closeup_place_20261122_config_lock_wait_b19f39e6": {
+    "target": "sheet_strip",
+    "directory": "closeup_place",
+    "project": "sheet_strip.vcxproj",
+    "revision": "e52b2e90 + CONFIG_LOCK_WAIT"
+  },
+  "annotator_20261124_fiber_status_e654ef2c": {
+    "target": "annotator",
+    "source": "src/annotator"
+  },
+  "closeup_seed_index_20261123_8cef92643d34": {
+    "target": "closeup_seed_index",
+    "source": "src/tools/closeup_seed_index.c",
+    "cmake_output": "."
+  }
+}

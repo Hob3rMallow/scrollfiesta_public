@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7C2E9A41-5B8D-4F1E-9A63-2D4B8E6F1C37}</ProjectGuid>
+    <RootNamespace>orchestrator</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\Release\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\orchestrator_$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel><Optimization>MaxSpeed</Optimization>
+      <PreprocessorDefinitions>NDEBUG;_CRT_SECURE_NO_WARNINGS;WIN32;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(SolutionDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ConformanceMode>true</ConformanceMode><LanguageStandard>stdcpp17</LanguageStandard>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary><MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>ws2_32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\tools\orchestrator.cpp" />
+    <ClCompile Include="src\orchestrator\orch_cli.cpp" />
+    <ClCompile Include="src\orchestrator\orch_core.cpp" />
+    <ClCompile Include="src\orchestrator\orch_dashboard.cpp" />
+    <ClCompile Include="src\orchestrator\orch_http.cpp" />
+    <ClCompile Include="src\orchestrator\orch_json.cpp" />
+    <ClCompile Include="src\orchestrator\orch_machine.cpp" />
+    <ClCompile Include="src\orchestrator\orch_memory.cpp" />
+    <ClCompile Include="src\orchestrator\orch_proc.cpp" />
+    <ClCompile Include="src\orchestrator\orch_store.cpp" />
+    <ClCompile Include="src\orchestrator\orch_sys.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\orchestrator\orch_cli.h" />
+    <ClInclude Include="src\orchestrator\orch_core.h" />
+    <ClInclude Include="src\orchestrator\orch_dashboard.h" />
+    <ClInclude Include="src\orchestrator\orch_http.h" />
+    <ClInclude Include="src\orchestrator\orch_json.h" />
+    <ClInclude Include="src\orchestrator\orch_machine.h" />
+    <ClInclude Include="src\orchestrator\orch_memory.h" />
+    <ClInclude Include="src\orchestrator\orch_proc.h" />
+    <ClInclude Include="src\orchestrator\orch_store.h" />
+    <ClInclude Include="src\orchestrator\orch_sys.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

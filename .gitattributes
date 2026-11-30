@@ -7,3 +7,11 @@ output/canonical_best/**/*.png filter=lfs diff=lfs merge=lfs -text
 # Keep checksum-covered evidence text identical on every platform.
 submission_update/release/* text eol=lf
 submission_update/gallery/results.json text eol=lf
+models/main_p30m/*.pth filter=lfs diff=lfs merge=lfs -text
+models/main_p30m/holdouts/**/*.npy filter=lfs diff=lfs merge=lfs -text
+models/main_p30m/holdouts/**/*.npz filter=lfs diff=lfs merge=lfs -text
+scripts/orchestrator/*.sh text eol=lf
+scripts/ink/*.sh text eol=lf
+
+# Preserve the bytes identified by the original compiler debug records.
+engines/sheet_strip_texture/src/** -text

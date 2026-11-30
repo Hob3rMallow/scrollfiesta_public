@@ -1,0 +1,16 @@
+src/annotator/ann_io.cpp
+src/annotator/ann_io.h
+src/common/spiral_cache_format.h
+src/inspector/si_app.cpp
+src/inspector/si_app.h
+src/inspector/si_busted.cpp
+src/inspector/si_busted.h
+src/inspector/si_data.cpp
+src/inspector/si_data.h
+src/inspector/si_render.cpp
+src/inspector/si_render.h
+src/inspector/si_turnmask.cpp
+src/inspector/si_turnmask.h
+src/orchestrator/orch_json.cpp
+src/orchestrator/orch_json.h
+src/tools/spiral_inspector.cpp

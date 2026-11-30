@@ -37,6 +37,28 @@ build\Release\scroll_unroll.exe output\run_placed output\run_unroll `
   --raw GRID\cubes_RAW --steps 12345 --id run
 ```
 
+## The scroll's axis
+
+`scroll_axis_track` derives the umbilicus table from the meshes. Where it
+abstains, as in a crumpled end of the scroll, `axis_extend_ct_void.py` extends
+the table from the CT, and `umbilicus_frame_sections.py` shows whether the
+table follows the umbilicus: sections perpendicular to it, and their polar
+unwraps, where the wraps run horizontally when the centre is right.
+
+```powershell
+py -m uv run --project python python/scripts/axis_extend_ct_void.py `
+  --axis-table configs/axis.csv --raw-zarr <zarr> --z0 6688 --z1 7040 `
+  --out output/axis_extended.csv
+py -m uv run --project python python/scripts/umbilicus_frame_sections.py `
+  --axis-table output/axis_extended.csv --raw-zarr <zarr> `
+  --out output/umbilicus_sections --z0 4384 --z1 7040 --step 64
+```
+
+`axis_table_smooth.py` smooths a tracker table and fills its abstained slabs;
+`axis_frame_compare.py` measures the umbilicus's tilt and whether a frame
+perpendicular to it suits the wraps better than z-slices. See
+[docs/SHEET_ASSEMBLY.md](../docs/SHEET_ASSEMBLY.md).
+
 ## Optional streamed ROI runner
 
 `scrollunwrap run` streams an OME-Zarr prediction ROI, calls the ScrollFiesta

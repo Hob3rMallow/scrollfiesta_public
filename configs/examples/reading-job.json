@@ -1,0 +1,6 @@
+{
+  "name": "Check the sheet reader",
+  "argv": ["sheet_reading", "--selftest"],
+  "resources": { "mem_gb": 1, "threads": 1 },
+  "place": { "engines": ["sheet_reading"] }
+}

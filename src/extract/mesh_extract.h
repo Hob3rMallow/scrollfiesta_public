@@ -35,6 +35,18 @@ int cc_label_3d(Arena_T arena, const uint8_t *vol,
                 int32_t *labels,
                 CompInfo **out_comps, int32_t *out_n_comps);
 
+/* The same labelling, joining two foreground voxels only when their SHEET
+ * COLOURS agree (colours[v], the raw cube values of a sheet_decouple grid; NULL
+ * = plain connectivity). Touching sheets carry different colours, so the
+ * components are the decoupled sheets. (sheet_decouple, 2026-11-02) */
+int cc_label_3d_colour(Arena_T arena, const uint8_t *vol, const uint8_t *colours,
+                       int D, int H, int W,
+                       int32_t *labels,
+                       CompInfo **out_comps, int32_t *out_n_comps);
+
+/* Unit test of cc_label_3d_colour (pipeline_selftest); 0 = pass. */
+int MeshExtract_colour_selftest(void);
+
 /*
  * MeshExtract_run -- Step 0 entry point.
  *

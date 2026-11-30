@@ -2301,6 +2301,10 @@
 #define TIFF_OUTPUT_STRIP_BYTES (8u * 1024u * 1024u)
 #define TIFF_DEFLATE_BUFFER_BYTES (128u * 1024u * 1024u)
 #define TIFF_DEFLATE_LEVEL 1
+/* TIFF files up to this many bytes (a load's file, a save's pixels) move between disk and memory outside the libtiff
+ * lock (2026-11-04, tiff_io.c): libtiff stays serialized and reads/writes the same bytes; parallel loaders overlap
+ * their disk transfers. A 128^3 cube is 2 MiB. */
+#define TIFF_MEMIO_MAX_BYTES (64u * 1024u * 1024u)
 
 /* raw_sample's resident RAW store (2026-10-25): the chunks one process reads from a raw zarr stay in memory for every
  * later cube table over the same zarr, up to this many GB; past it, chunks load into the table's arena as before.  The
@@ -2824,5 +2828,109 @@
  * in the cores on cand5 (tifxyz_snap --window, 2026-10-10). */
 #define TXR_WINDOW_COLS 8192
 #define TXR_WINDOW_HALO 256
+
+/* ====================================================================
+ * sheet_decouple (src/decouple/, 2026-11-02): search-based decoupling of
+ * touching wraps in the prediction grid, between the prediction and the
+ * mesh stage. REGIME: PHerc0358 at the 9 um cube grid (band thickness t_med ~4.5
+ * vox, wrap pitch ~13 vox); every reach below is in voxels and must be
+ * re-validated at another resolution or on an uncrushed scroll (the
+ * WR_MAX_SAMPLES lesson). DC_EVIDENCE_REACH_VOX must stay below the
+ * circumference of the smallest readable turn (a full turn shorter than
+ * 2 x reach reads as a potential conflict).
+ * ==================================================================== */
+#define DC_WINDOW_CORE_CUBES        8       /* tiled run: core cubes per axis per window */
+#define DC_WINDOW_HALO_CUBES        1       /* context cubes around a core */
+#define DC_WINDOW_SINGLE_MAX_CUBES  12      /* a grid up to this many cubes per axis is ONE window (no stitching) */
+#define DC_NORMAL_RADIUS_VOX        5       /* local PCA at medial voxels over the GEODESIC ball (foreground connected to the centre within the radius): a neighbouring wrap across a gap never enters; a diameter under the pitch */
+#define DC_NORMAL_MIN_PTS           12      /* fewer foreground voxels in the ball: no normal */
+#define DC_NORMAL_RADIUS_RIM_VOX    7       /* a medial voxel whose ball is cut (a rim, under DC_NONPLANAR_MIN_FILL full) is refitted at this radius: the half ball's in-plane variance then beats the band's thickness variance */
+#define DC_NORMAL_FILL_RADIUS_VOX   5       /* a medial voxel still without a plane takes the mean normal of the planar medial voxels within this */
+#define DC_NONPLANAR_MIN_FILL       0.6     /* the non-planar (junction) flag needs a ball at least this full (pi r^2 t voxels): a rim's half ball is not a fork */
+#define DC_JUNCTION_PLANARITY_MIN   0.45    /* lambda_min / lambda_mid above this, in a full ball, flags a fork or crossing (a band reads ~0.3, a 45-degree fork ~0.6, a fold of radius 10 ~0.35) */
+#define DC_MEDIAL_MIN_D2            4       /* a medial voxel needs squared EDT >= this (distance 2): the d2 = 1 plateaus along a band's rim are not medial */
+#define DC_PLANARITY_MAX            0.7     /* lambda_min / lambda_mid above this: the normal is not trusted (a half ball at a band end reads ~0.57; a junction or a merged band reads >= 1) */
+#define DC_MERGE_RATIO              1.6     /* MERGED where the inscribed sphere exceeds this x t_med / 2 */
+#define DC_THICK_DILATE_EXTRA       1       /* merged set = deep voxels dilated by t_med/2 + this */
+#define DC_JUNCTION_METHOD          0       /* 0: 2-D skeleton branch points (crossing number >= 3) per slice in three directions with slice support; 1: clusters of non-planar medial voxels (3-D PCA) -- measured 2026-11-02: cannot tell a 45-degree fork (0.58) from a fold of radius 8 (0.5), kept for reference */
+#define DC_JUNCTION_CLUSTER_RADIUS  4       /* method 1: a non-planar medial voxel counts with this many ... */
+#define DC_JUNCTION_MIN_CLUSTER     12      /* ... non-planar medial neighbours within that radius (a fork is a line; noise is a point) */
+#define DC_BRIDGE_STRIDE            2       /* contact bridges: every n-th medial voxel probes along its normal */
+#define DC_BRIDGE_MAX_D_VOX         16      /* a layer met within this along the normal (after a gap) is tested for a bridge */
+#define DC_BRIDGE_PATH_FACTOR       4.0     /* the bridge must be reachable within this x the normal distance in hops through the foreground (hops overestimate a diagonal path by up to sqrt 3) ... */
+#define DC_BRIDGE_NORMAL_COS        0.5     /* ... over voxels whose normal stays within 60 degrees of the probe's (a fold's apex turns 90 degrees: never a bridge) */
+#define DC_BRIDGE_COARSE            1       /* > 1: probe coarse to fine -- every this-many-th probe first, the rest only near the bridges those found (1: every probe, one pass) */
+#define DC_BRIDGE_REFINE_VOX        32      /* ... the rest probe within this of a coarse probe that found a bridge (in 16^3-voxel blocks) */
+#define DC_JUNCTION_SPUR_PX         8       /* 2-D skeleton spurs shorter than this are pruned before junctions count */
+#define DC_JUNCTION_SUPPORT_SLICES  3       /* a junction needs support in this many consecutive slices */
+#define DC_JUNCTION_SUPPORT_PX      3       /* ... within this in-plane distance */
+#define DC_JUNCTION_NORMAL_MAX      0.5     /* |n . slice axis| above this: the sheet lies in the slice, no junction read */
+#define DC_JUNCTION_DILATE_EXTRA    2       /* junction set = junction voxels dilated by t_med/2 + this */
+#define DC_TANGLE_DILATE_VOX        2       /* the collar between a region and its clean segments */
+#define DC_SEG_MIN_VOX              150     /* smaller clean components are returned to the tangled set */
+#define DC_SKIN_MAX_VOX             2000    /* a segment this small that reaches < DC_PORT_MIN_REACH_VOX from every region it touches is skin */
+#define DC_PORT_MIN_CONTACT         3       /* 6-adjacent contact voxels for a port */
+#define DC_PORT_MIN_REACH_VOX       8       /* the segment must reach this far beyond the region's box */
+#define DC_PORT_FIT_RADIUS_VOX      12      /* the port frame is fitted on the segment's medial voxels within this of the contact */
+#define DC_SIDE_GAP_DEG             60      /* ports more than this apart in azimuth about the region normal are on different sides */
+#define DC_OBLIQUE_DEG              60      /* a port whose normal is further than this from the region normal is oblique */
+#define DC_REGION_MAX_PORTS         6       /* beyond this a region takes the greedy matching (too_complex) */
+#define DC_REGION_MAX_MATCHINGS     256
+#define DC_SCORE_W_TANGENT          0.4
+#define DC_SCORE_W_NORMAL           0.2
+#define DC_SCORE_W_OFFSET           0.3
+#define DC_SCORE_W_THICK            0.1
+#define DC_SCORE_OFFSET_SIGMA_VOX   2.5
+#define DC_SCORE_MIN                0.0     /* a port pair scoring below this is not a candidate edge */
+#define DC_END_PENALTY              0.5     /* per unmatched port (not for ports cut by unknown data) */
+#define DC_VIOLATION_PENALTY        10.0    /* per conflicting node of the layer-potential graph */
+#define DC_SOFT_VIOLATION_WEIGHT    0.25
+#define DC_STACK_PROBE_MIN_VOX      3       /* probes along the normal start here (as the assembler's layer probe) */
+#define DC_STACK_PROBE_MAX_PITCHES  1.5
+#define DC_PITCH_FALLBACK_VOX       13.0
+#define DC_STACK_NORMAL_COS         0.6
+#define DC_STACK_MIN_HITS           5
+#define DC_STACK_SAMPLE_STRIDE      4       /* every n-th medial voxel launches probes */
+#define DC_STACK_SIGN_AGREE         0.8     /* majority needed for a hard pair's sign and order */
+#define DC_EVIDENCE_REACH_VOX       64      /* measured 2026-11-02 on C4 at 256: the walks crossed whole networked segments and every pairing read 50+ conflicts; the order evidence of a fork is local */
+#define DC_EXACT_MAX_STATES         4096
+#define DC_SLS_MOVES_PER_REGION     50
+#define DC_SLS_RESTARTS             4
+#define DC_SLS_T0                   1.0
+#define DC_SLS_T1                   0.01
+#define DC_SEED                     0x5EED0358u
+#define DC_END_STUB_VOX             4       /* an ending port keeps this much of the region as its stub */
+#define DC_CONTACT_SPLIT_DEG        45      /* adjacent contact voxels whose normals differ by more than this start separate contacts
+                                             * (the skin pass only since the shell ports; measured 2026-11-02: parallel bands keep one normal) */
+#define DC_PORT_SHELL_IN_VOX        4       /* a PORT is one branch of the sheet around a region: a 26-connected piece of the segment     */
+#define DC_PORT_SHELL_OUT_VOX       6       /* voxels this many hops (in .. out) out from the region; at the region they all touch       */
+#define DC_END_MOAT_VOX             2       /* beyond the stub of an ending port in a region with lanes, this much of the region is
+                                             * erased: the ended arm is cut from the lane even when both are one sheet (the arms of a
+                                             * fork are mostly one clean segment, measured C4 2026-11-02), so the mesher cannot join through */
+#define DC_ERASE_UNMATCHED_LANE     0       /* 1: erase an ending sheet's lane inside a merged region; 0: it goes to the continuing sheets */
+#define DC_ENDED_REGION_GAP         1       /* 1: in a region without lanes whose ending ports belong to two or more sheets, every port keeps
+                                             * its DC_END_STUB_VOX stub and the rest is erased, so ended sheets never meet edge to edge (the
+                                             * assembler joined such ends as a skip: C4 v1d, 2026-11-02); 0: the nearest port takes it all */
+#define DC_ENDED_MERGED_LANES       0       /* 1: in a MERGED (thick) region where two or more sheets end, each ending port keeps its own
+                                             * layer of the band to the region's end (lanes by the ports' stacking coordinates, through-
+                                             * thickness), so the material stays and the ends are stacked, not face to face; 0: the gap.
+                                             * MEASURED C4 2026-11-02 (v1g vs v1f): lanes 2435 pieces / top-19 39.0% / fused 71 against
+                                             * the gap's 2264 / 40.5% / 67 (base 2392 / 37.9% / 76); the largest piece flat in all -> 0 */
+#define DC_ENDED_LANE_MIN_SEP       0.6     /* x t_med: port lanes of different sheets closer than this in s are the same layer -> the gap */
+#define DC_LAYERS_ENABLE            1       /* cut the clean segments into layers (dc_layers: a multicut of the patch graph) */
+#define DC_LAYERS_W_INTRA           1.0     /* attraction of an intra edge per voxel face shared across the cell face */
+#define DC_LAYERS_REPULSE           5.0     /* repulsion of a hard stacked pair per probe hit (C4 probe 2026-11-02: 1 / 5 / 20 / 100 ->
+                                             * intra cut 1.0 / 1.4 / 3.1 / 6.2%, stacks left inside a sheet 2345 / 1925 / 1095 / 67) */
+#define DC_MAX_COLOURS              255
+#define DC_TILE_CLASS_COLOURS       31      /* a tiled run's colours per tile parity class (8 classes x 31 <= 255): neighbouring tiles
+                                             * never share a colour value, so the mesher's halo cannot join two tiles' sheets */
+/* The stitch (dc_stitch, 2026-11-03): one colour per sheet across TILE faces. The 10^3 A/B (PHerc0358, 8^3-cube tiles vs
+ * the single window) lost the largest piece 2.126M -> 1.502M and gained 1,282 cube-face breaks: the disjoint colour classes
+ * split every sheet at a tile face. */
+#define DC_STITCH_MIN_OVERLAP_FRAC  0.5     /* two components across a tile face are one sheet when each is the other's best partner
+                                             * and their face-adjacent voxel pairs cover at least this of the smaller one's cross-section
+                                             * on that face (a sheet passing straight through covers ~1; a touch at an edge, little) */
+#define DC_STITCH_CONTACT_VOX       2       /* components of DIFFERENT colours within this (Chebyshev, voxels) are in contact: never one
+                                             * sheet, always different colours (the paint's reach: 26-adjacency + stacked within 2 vox) */
 
 #endif

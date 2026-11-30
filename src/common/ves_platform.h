@@ -175,6 +175,29 @@ static inline int ves_cpu_count(void)
 }
 
 /* ================================================================
+ * Process CPU time: ves_process_cpu_sec()
+ *
+ * User + kernel CPU seconds of every thread of this process so far; with ves_clock_sec() it gives the cores a stage
+ * kept busy (cpu / wall).  0 when the platform cannot tell.
+ * ================================================================ */
+
+static inline double ves_process_cpu_sec(void)
+{
+#ifdef _WIN32
+    FILETIME c, e, k, u;
+    if (!GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u)) return 0.0;
+    ULARGE_INTEGER kk, uu;
+    kk.LowPart = k.dwLowDateTime; kk.HighPart = k.dwHighDateTime;
+    uu.LowPart = u.dwLowDateTime; uu.HighPart = u.dwHighDateTime;
+    return (double)(kk.QuadPart + uu.QuadPart) * 1e-7;
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) != 0) return 0.0;
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+#endif
+}
+
+/* ================================================================
  * PID: ves_getpid()
  * ================================================================ */
 
@@ -208,6 +231,28 @@ static inline int ves_mkdir(const char *path)
     return mkdir(path, 0755);
 #endif
 }
+
+/* 1 when `path` names an existing file (not a directory). Unlike fopen it opens nothing (no handle, no scan on open). */
+static inline int ves_file_exists(const char *path)
+{
+#ifdef _WIN32
+    DWORD attr = GetFileAttributesA(path);
+    return attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat st;
+    return stat(path, &st) == 0 && !S_ISDIR(st.st_mode);
+#endif
+}
+
+/* a hint that the cache line at p will be read soon (no effect on results; never faults) */
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+#include <xmmintrin.h>
+static inline void ves_prefetch(const void *p) { _mm_prefetch((const char *)p, _MM_HINT_T0); }
+#elif defined(__GNUC__) || defined(__clang__)
+static inline void ves_prefetch(const void *p) { __builtin_prefetch(p); }
+#else
+static inline void ves_prefetch(const void *p) { (void)p; }
+#endif
 
 static inline int ves_rmdir(const char *path)
 {

@@ -1,0 +1,60 @@
+{
+  "id": "pherc0343_c32_z09984",
+  "scroll": "PHerc0343",
+  "voxel_um": 8.64,
+  "raw_url": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0343/volumes/20250521140437-8.640um-1.2m-116keV-masked.zarr",
+  "volume_shape_l0": [
+    17998,
+    8595,
+    8595
+  ],
+  "box_l0_zyx": [
+    9984,
+    14080,
+    1792,
+    5888,
+    2944,
+    7040
+  ],
+  "axis_seed_yx": [
+    3849.8,
+    4975.0
+  ],
+  "max_axis_offset_vox": 100,
+  "generated_from": "configs/region_jobs/fl_c32/pherc0343_c32_z09984.json",
+  "source_config_sha256": "92f7434ceb95b67d78923c6f156408286dd1b67bdfc5c11863a2c63ccd0710ec",
+  "engine_pins": "engines.json",
+  "assembly_template": "assembly_template.json",
+  "input_prediction": {
+    "layout": "cubes_PRED",
+    "recipe": "decoupled-stitched",
+    "surface_checkpoint_sha256": "54db9a59cb602ff08e3dda0acc1195ad980ab05fb660332d32fb436a0d49a175",
+    "repair_wrapper_sha256": "e7e7604010c0b55e36c980786ed27af658089ab53de18e28f270ace1b4921300",
+    "surface_recipe": "surface_recipe.json"
+  },
+  "resources": {
+    "mesh_workers": 12,
+    "mesh_threads_per_cube": 1,
+    "inventory_threads": 24,
+    "asm_workers": 24
+  },
+  "assembly": {
+    "inventory_tool": "asm_inventory_bottom_up",
+    "asm_tool": "asm_inventory_bottom_up",
+    "ribbon_tool": "asm_ribbon",
+    "asm_seconds": 18000,
+    "asm_min_area": 0,
+    "min_piece_area": 0,
+    "asm_checkpoint_only": true,
+    "ribbon_export_only": true
+  },
+  "priors": {
+    "axis": "pherc0343_c32_z09984.axis.csv",
+    "umbilicus_yx_mid": [
+      3705.8,
+      4985.2
+    ],
+    "wrap_pitch": 14.0
+  },
+  "z_top_to_bottom": false
+}

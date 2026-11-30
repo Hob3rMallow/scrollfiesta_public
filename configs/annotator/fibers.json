@@ -1,0 +1,6 @@
+{
+  "_doc": "Set runtime to the villa fibre model checkout and checkpoint to its weights in fibers.local.json for fibre alignment. Set dependencies if the runtime needs an additional Python package directory.",
+  "runtime": "",
+  "dependencies": "",
+  "checkpoint": ""
+}
