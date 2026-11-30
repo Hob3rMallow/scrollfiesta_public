@@ -4,11 +4,14 @@
 /* ================================================================
  * OpenMP runtime entry points, declared rather than included.
  *
- * No translation unit under src/ may include <omp.h> -- CI enforces
- * it with a grep. The reason is concrete: an embedding consumer can
- * compile this code against its own omp.h shim on the include path,
- * and at least one of those shims is C++-only, so pulling the real
- * header turns into a "cannot find cstddef" failure in a C build.
+ * No translation unit the CMake build compiles may include <omp.h>
+ * -- CI enforces it with a grep. The reason is concrete: an embedding
+ * consumer can compile this code against its own omp.h shim on the
+ * include path, and at least one of those shims is C++-only, so
+ * pulling the real header turns into a "cannot find cstddef" failure
+ * in a C build. Engine-only sources, compiled solely by their pinned
+ * recipes (engines/<engine>/sources.txt) against the real runtime, keep
+ * their recorded includes; .github/omp-engine-only.txt lists them.
  *
  * `#pragma omp` directives need no declaration at all; only the
  * handful of runtime calls below do. Their signatures are fixed by
