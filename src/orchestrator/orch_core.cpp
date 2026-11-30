@@ -5814,10 +5814,15 @@ static int lifecycle_selftest(const std::string &self_exe)
         rep.set("progress", Json::number(0.25));
         bool by_id = o.report(sl, 0, rep, err) == sl;
         uint32_t shim = (uint32_t)o.job_json(sl, found).i64("shim_pid");
-        ProcTable t;
-        proc_table(t);
         uint32_t child = 0;
-        for (const auto &pp : t.pid_parent) if (pp.second == shim && pp.first != shim) child = pp.first;
+        /* "running" comes once the shim starts, and the shim forks the command after that (slowly under a
+         * sanitizer): wait for the command to appear, up to 5 s */
+        for (int k = 0; k < 250 && !child; k++) {
+            ProcTable t;
+            proc_table(t);
+            for (const auto &pp : t.pid_parent) if (pp.second == shim && pp.first != shim) child = pp.first;
+            if (!child) sys_sleep(0.02);
+        }
         Json rep2 = Json::object();
         rep2.set("text", Json::string("by pid"));
         bool by_pid = child && o.report(0, child, rep2, err) == sl;           /* a process of the job, not its id */
