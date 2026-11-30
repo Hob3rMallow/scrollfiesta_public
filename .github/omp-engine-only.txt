@@ -1,0 +1,26 @@
+# Engine-only sources that include <omp.h> directly.
+#
+# CI's "no library TU includes <omp.h>" step (.github/workflows/ci.yml) skips these files. The CMake build compiles
+# none of them, so no embedding consumer ever sees them; each is compiled only by its pinned engine recipes
+# (engines/*/sources.txt, through engines/build.py) against the real OpenMP runtime, and keeps the source its engine
+# of record was built from. The step checks that every entry is still listed by an engine recipe and still absent from
+# CMakeLists.txt; a file that moves into the CMake build must switch to src/common/ves_omp.h instead.
+src/assemble/asm_layer_winding.c
+src/assemble/asm_threads.h
+src/common/annotator_pack.c
+src/common/region_priors.c
+src/common/sheet_merge.c
+src/fixup/slab_split.c
+src/flatten/cut_surface.c
+src/flatten/label_snap_seg.c
+src/flatten/sheet_cut.c
+src/flatten/sheet_lay.c
+src/tools/closeup_ridgegrow_tool.c
+src/tools/f0_prob_zarr.c
+src/tools/holder_wall_tool.c
+src/tools/label_snap_tool.c
+src/tools/pred_fixup.c
+src/tools/pred_fold.c
+src/tools/pred_ridge.c
+src/tools/sheet_cut_tool.c
+src/tools/spiral_cache.c
