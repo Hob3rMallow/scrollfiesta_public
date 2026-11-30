@@ -63,6 +63,11 @@ if(SCROLLFIESTA_BUILD_TESTS)
     add_test(NAME orchestrator_selftest COMMAND orchestrator selftest)
     add_test(NAME annotator_selftest COMMAND annotator --selftest)
     add_test(NAME inkaudit_selftest COMMAND inkaudit --selftest)
+    # As for the sheet tools (../../CMakeLists.txt): under the sanitizer CI job these whole-tool suites fail on memory
+    # errors, not on process-lifetime allocations still held at exit, such as the orchestrator's state-directory lock.
+    # The job shims and test children the orchestrator's suite starts inherit the setting.
+    set_tests_properties(orchestrator_selftest annotator_selftest inkaudit_selftest PROPERTIES
+        ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
 endif()
 if(SCROLLFIESTA_INSTALL)
     install(TARGETS orchestrator annotator inkaudit RUNTIME DESTINATION bin)
