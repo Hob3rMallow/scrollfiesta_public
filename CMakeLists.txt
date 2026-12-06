@@ -538,6 +538,16 @@ if(SCROLLFIESTA_BUILD_TOOLS)
             target_compile_definitions(${tool} PRIVATE _GNU_SOURCE)
         endif()
     endforeach()
+    # grid_pipeline runs its cubes in a '#pragma omp parallel for' loop (--max-concurrent).
+    # Without the OpenMP flag on this target the pragma is ignored and cubes run one at a time.
+    if(SCROLLFIESTA_OPENMP)
+        if(MSVC)
+            target_compile_options(grid_pipeline PRIVATE /openmp)
+        else()
+            target_compile_options(grid_pipeline PRIVATE ${SF_OMP_COMPILE})
+            target_link_options(grid_pipeline PRIVATE ${SF_OMP_LINK})
+        endif()
+    endif()
 
     # Supported whole-scroll path. These source lists mirror the corresponding
     # MSVC projects and deliberately replace the retired scroll_unwrap /
