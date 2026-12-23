@@ -225,12 +225,48 @@ static int cp_art_write(Cp *cp, const char *path, const Pv *v)
     return cp_write_json_atomic(cp, path, cp_json_safe(cp->arena, v), 0, 1);
 }
 
+/* (2026-11-25) publish_region waits for its turn at explorations/workspace.lock, without a limit, as
+ * annotator_artifacts.publish_region does since 11-25 (its 30 s default failed close-up cu20261124T041203Z_bd4ffb's
+ * stage after its sheet-volume append; the user, 11-20: "close-ups should not fail waiting on the lock"). The lock's
+ * holders only merge workspace.json and take no other lock while they hold it, so the wait cannot close a cycle. While
+ * it waits the job claims CP_WAIT_CLAIM_GB and says so on its status line every 30 s. CP_PUBLISH_LOCK_WAIT_S is in
+ * closeup_place_records.inc, beside CP_CONFIG_LOCK_WAIT_S (its selftest reads it). */
+typedef struct CpPubWait { Cp *cp; double t0, next; int waited; CpWaitClaim claim; } CpPubWait;
+
+static void cp_publish_on_wait(void *ctx)
+{
+    CpPubWait *w = (CpPubWait *)ctx;
+    double now = ves_clock_sec();
+    if (!w->waited) {
+        w->waited = 1;
+        w->t0 = w->next = now;
+        cp_wait_lower(w->cp, &w->claim);
+    }
+    if (now >= w->next) {
+        char note[200];
+        snprintf(note, sizeof note, "Waiting for its turn at workspace.lock (%d s)", (int)(now - w->t0));
+        cp_report(note);
+        w->next = now + 30;
+    }
+}
+
 /* publish_region(workspace, region): the region (re)listed last in workspace.json, under explorations/workspace.lock */
 static int cp_publish_region(Cp *cp, const char *ws, Pv *region)
 {
     Arena_T a = cp->arena;
     CpLock lk;
-    int rc = cp_lock(cp, cp_pj(a, cp_pj(a, ws, "explorations"), "workspace.lock"), 30, 0, &lk);
+    CpPubWait pw;
+    memset(&pw, 0, sizeof pw);
+    pw.cp = cp;
+    pw.claim = cp_wait_claim("it waits for workspace.lock");
+    int rc = cp_lock_wait(cp, cp_pj(a, cp_pj(a, ws, "explorations"), "workspace.lock"), CP_PUBLISH_LOCK_WAIT_S, 0, &lk,
+                          cp_publish_on_wait, &pw);
+    cp_wait_restore(cp, &pw.claim);
+    if (pw.waited) {
+        char note[200];
+        snprintf(note, sizeof note, "Got its turn at workspace.lock after %d s", (int)(ves_clock_sec() - pw.t0));
+        cp_report(note);
+    }
     if (rc) return rc;
     int miss = 0;
     char *wsj = cp_pj(a, ws, "workspace.json");

@@ -2553,13 +2553,12 @@
  * widen) and the user's call ("the widen has never worked well"); an A/B must show a gain before it returns. */
 #define ASM_REPAIR_HIERARCHY_WIDEN_ON_STALL 0
 #define ASM_REPAIR_HIERARCHY_CONTACT_PROGRESS 1.0e-3 /* retained working iterate: meaningful overlap-area reduction at unchanged source/cut/obligation counts; never an admission tolerance */
-/* (2026-11-03, engines of record) the contact-area tie-break above orders the hierarchy's working iterates when this is 1
- * (VES_ASSEMBLY_CONTACT_PROGRESS_PREFERENCE=0|1 overrides it; 0 = the unified engine's u6 order: complete, larger certified
- * parent, fewer conflicts, no residual magnitude breaking a tie). ON since the A/B on the PHerc1203 core crop (29217's
- * settings): its first pass fuses more wraps (24 fused walls vs 7), but after the fused-wall cut both have 0 and one duplicated
- * surface, and ON tears 4.55% fewer seams (1,931 vs 2,023) with a 0.48% larger largest piece; the CT bakes show the gaps
- * pushed out a little, no errors. The user: "I vote for keeping it." */
-#define ASM_REPAIR_HIERARCHY_CONTACT_PROGRESS_PREFERENCE 1
+/* (2026-11-03, engines of record) the contact-area tie-break above orders the hierarchy's working iterates only when this is
+ * 1 (VES_ASSEMBLY_CONTACT_PROGRESS_PREFERENCE=0|1 overrides it). OFF: the unified engine's qualified order (u6: complete, larger
+ * certified parent, fewer conflicts; no residual magnitude breaks a tie, so a deadline-bounded solve cannot replace an
+ * equally good earlier state). On, the 1203 core crop changes throughout (torn seams 2020 -> 1928) with no bake A/B and no
+ * determinism re-test yet: a candidate until those are measured. */
+#define ASM_REPAIR_HIERARCHY_CONTACT_PROGRESS_PREFERENCE 0
 #define ASM_REPAIR_HIERARCHY_WIDEN_FIRST_SHARE 0.5
 #define ASM_REPAIR_COMPONENT_FRAME_GAP 65536.0
 /* Dimensionless singular-value comparison allowance. Packing subtracts large
@@ -2569,16 +2568,6 @@
 /* User-directed four-voxel seam policy (2026-09-21): shared by admission,
  * repair constraints and the independent audit. Raster pitch is not this bound. */
 #define ASM_SEAM_TOLERANCE_VOX 4.0
-/* (2026-11-03, bottom-up speed lane, vesuvius-c-4c) A join restoration's seam closure stalls when ASM_CLOSURE_STALL_RUN
- * consecutive accepted iterations each cut a closure violation still above ASM_SEAM_TOLERANCE_VOX by less than the
- * fraction ASM_CLOSURE_STALL_RATIO (apr_closure_stalled; opts.closure_stall). The closure violation is the worst
- * witness residual's excess over the seam tolerance (apr_closure_violation), so a run counts only while the worst
- * residual is above about twice the tolerance. On the PHerc1203 core crop's 157 traced closures (29115, 29227, 31251)
- * it stops 78 of 133 that ended partial and none of the 24 that qualified; the one qualified closure that slowed did
- * so at an excess of 0.46 vox, below that floor, and then closed. A stopped closure ends partial, and a partial
- * restoration is never adopted. The default is ASM_REPAIR_CLOSURE_STALL (with the give-up). */
-#define ASM_CLOSURE_STALL_RATIO 1e-3
-#define ASM_CLOSURE_STALL_RUN 2
 /* The LAYER ASSEMBLY (sheet_assemble --layer-assembly-case, asm_repair_layers.inc, 2026-10-20): charts are grouped
  * along the inventory's seam relations (original cuts, relate's joins, then SHORT and WEAK evidence), refusing any
  * union that would put two charts the layer probes found STACKED into one group, and each group is flattened
@@ -3860,12 +3849,6 @@
  * (29227 vs 29115: 257/257 such restorations, 1.62x faster) and on C4 (no case). VES_ASSEMBLY_RESTORE_GIVE_UP=0 is the A/B
  * control; =1 forces it on. */
 #define ASM_REPAIR_RESTORE_GIVE_UP 1
-/* (2026-11-03, after engines-of-record-20261103; vesuvius-c-4c's closure stall, default ON like the give-up) A join
- * restoration's seam closure ends when it stalls above the seam tolerance (ASM_CLOSURE_STALL_RATIO, ASM_CLOSURE_STALL_RUN).
- * Measured on the engine of record's own PHerc1203 core crop and C4 before it became the default (the changelog). Under
- * VES_ASSEMBLY_WORK_ALLOWANCE the work a stopped closure saves stays with its target (shared with the re-flatten), so an
- * allowance run may differ. VES_ASSEMBLY_CLOSURE_STALL=0 is the A/B control; =1 forces it on. */
-#define ASM_REPAIR_CLOSURE_STALL 1
 
 /* (2026-11-02, hybrid re-flatten, vesuvius-c-bd; docs/hybrid-bottom-up-reflatten-2026-11-02.md) In the join phase's
  * escalation round, a seam-dominated plan whose correction ladder left conflicts is re-flattened by the layer assembly's
@@ -4329,12 +4312,6 @@
 #define ASM_REPAIR_STOP_FILE "STOP"
 #define ASM_REPAIR_STOP_CHECKPOINT "hierarchy_state_stopped.asr"
 #define ASM_REPAIR_STOP_POLL_SEC 2.0
-/* (2026-11-03) a FINISHED bottom-up run (converged, not stopped, not a checkpoint-only or batch-preparing run) removes its
- * pre-join checkpoint hierarchy_state.asr once its results are written. The file is as large as proposal.asr (1.9 GB of a
- * PHerc1203 core crop run's 5.2 GB) and only resumes an unfinished run or replays the join phase. The user, on 144 GB of
- * crop runs on G:: "that is insane. Please make crops take less size." 1 keeps it (VES_ASSEMBLY_KEEP_STATE=0|1 overrides
- * it, e.g. for join-phase replays). */
-#define ASM_REPAIR_KEEP_STATE 0
 
 /* uv_extend (src/flatten/uv_extend.h, 2026-10-06): a good flattening (the base) grown onto an adjacent 3-D
  * surface by bounded-distortion incremental layout (Sorkine et al. 2002).  First regime: PHerc0211 squares

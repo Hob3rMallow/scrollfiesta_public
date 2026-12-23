@@ -47,7 +47,7 @@ def engines(build=False):
                         run([shutil.which("pwsh") or "powershell", "-NoProfile", "-File", "build-deps.ps1"])
                 for role in missing:
                     print("Building", role, flush=True)
-                    run([sys.executable, "engines/build.py", role, "--register"])
+                    run([sys.executable, "engines/build.py", role, "--engine", records[role]["engine"], "--register"])
             except subprocess.CalledProcessError:
                 raise ValueError(f"Geometry build failed. See {log} and docs/FIRST_MESH.md.") from None
         return engines()

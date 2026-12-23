@@ -89,6 +89,7 @@ src/flatten/closeup_fiber_test.inc
 src/flatten/closeup_fiber_volume.c
 src/flatten/closeup_fiber_volume.h
 src/flatten/closeup_fiber_volume_test.inc
+src/flatten/closeup_fit_cuda.inc
 src/flatten/closeup_import.c
 src/flatten/closeup_import.h
 src/flatten/closeup_infill.inc
@@ -121,6 +122,7 @@ src/flatten/closeup_seed.c
 src/flatten/closeup_seed.h
 src/flatten/closeup_surface.c
 src/flatten/closeup_surface.h
+src/flatten/cuda/fit_abi.h
 src/flatten/fiber_frame.c
 src/flatten/fiber_frame.h
 src/flatten/fiber_frame_branch_audit.inc

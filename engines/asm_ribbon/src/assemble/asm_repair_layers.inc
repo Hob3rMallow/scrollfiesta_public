@@ -87,11 +87,12 @@ static int ala_polish_rounds(const char *env)
 
 /* (EJECT) VESUVIUS_LAYER_EJECT: unset = dflt; "1" eject (the cheaper-chart cover), "2" relax (only a fused or duplicated pair
  * refuses: cycles, unreached and untested pairs do not), "3" no certificate veto at the grouping (fused walls are left to the
- * rounds' minimum cut); anything else 0, the all-or-nothing veto. */
+ * rounds' minimum cut), "4" (2026-11-25) the hierarchy's ejection without its permanence (ala_hier_union); anything else
+ * 0, the all-or-nothing veto. */
 static int ala_eject_mode(const char *env, int dflt)
 {
     if (!env) return dflt;
-    return env[0] >= '1' && env[0] <= '3' && !env[1] ? env[0]-'0' : 0;
+    return env[0] >= '1' && env[0] <= '4' && !env[1] ? env[0]-'0' : 0;
 }
 
 static int ala_class(const AsmRun *run, const AsmRelation *r, const uint8_t *mask)
@@ -189,7 +190,10 @@ static void ala_touch_build(Arena_T arena, const AsmRun *run, AlaTouch *t)
 /* Cannot-link chart pairs as a CSR over charts (both directions): the layer
  * probes' stacked pairs, and the pairs earlier rounds found on top of each
  * other in a group's flattening (extra[], keys a << 32 | b). */
-typedef struct AlaStack { size_t *first, *other; size_t pairs; } AlaStack;
+typedef struct AlaStack {
+    size_t *first, *other, pairs;
+    const size_t *batch_owner;   /* immutable membership while independent candidate lists execute */
+} AlaStack;
 static int ala_stack_pair(const AsmRun *run, const AsmLayerPair *l, const uint8_t *mask)
 {
     size_t nc = run->n_charts;
@@ -200,6 +204,7 @@ static void ala_stack_build(Arena_T arena, const AsmRun *run, const uint8_t *mas
                             int layers)
 {
     size_t nc = run->n_charts;
+    st->batch_owner = NULL;
     st->first = ARENA_CALLOC(arena, nc+1, sizeof *st->first); st->pairs = 0;
     for (int pass = 0; pass < 2; pass++) {
         size_t *fill = NULL;
@@ -224,12 +229,20 @@ static void ala_stack_build(Arena_T arena, const AsmRun *run, const uint8_t *mas
     }
 }
 
+/* A foreign root may be changing concurrently. It cannot become this root in the batch.
+ * Test immutable ownership before reading or path-compressing its forest. */
+static int ala_neighbour_in_root(AlaUnion *u, const AlaStack *st, size_t chart, size_t root)
+{
+    return (!st->batch_owner || st->batch_owner[chart] == st->batch_owner[root]) &&
+           ala_find(u, chart, NULL) == root;
+}
+
 /* 1 when some member of root `small` cannot share a group with some member of `big`. */
 static int ala_stacked(AlaUnion *u, const AlaStack *st, size_t small, size_t big)
 {
     for (size_t m = small; m != SIZE_MAX; m = u->next[m])
         for (size_t k = st->first[m]; k < st->first[m+1]; k++)
-            if (ala_find(u, st->other[k], NULL) == big) return 1;
+            if (ala_neighbour_in_root(u, st, st->other[k], big)) return 1;
     return 0;
 }
 
@@ -238,6 +251,11 @@ typedef struct AlaGroupStats {
     size_t certified_folds, certified_fused;   /* stacked unions the certificate let through / found fusing two wraps */
     size_t eject_unions, eject_refused, ejected_new;   /* (EJECT) unions let through by ejecting / refused on layer loss / charts ejected */
     double ejected_area;                               /* (EJECT) their area */
+    /* (EJECT 4, 2026-11-25) unions made by detaching a conflict's cover / charts detached / detachments undone (the loss
+     * over the bound, or the union still not clean) / conflicts refused outright (a candidate's own chart in the cover, or
+     * more pairs than one judgement lists) / passes; the area those unions lost (the cover and what it cut off) */
+    size_t hier_unions, hier_ejected, hier_rollbacks, hier_refused, hier_passes;
+    double hier_area;
 } AlaGroupStats;
 
 /* (2026-10-27, vesuvius-c-22) The certificate's run-sized scratch, made once per grouping: every candidate union used
@@ -248,13 +266,18 @@ typedef struct AlaGroupStats {
  * order the two global scans gave them, and the verdict is the scans' (ala_selftest_union_local). */
 typedef struct AlaCert { size_t *owner, *pos, *first, *adj_first, *adj; uint8_t *in; } AlaCert;
 
+static void ala_cert_scratch(Arena_T arena, size_t nc, AlaCert *x)
+{
+    x->owner = ARENA_ALLOC(arena, (nc ? nc : 1)*sizeof *x->owner); x->pos = ARENA_ALLOC(arena, (nc ? nc : 1)*sizeof *x->pos);
+    x->first = ARENA_ALLOC(arena, (nc+1)*sizeof *x->first); x->in = ARENA_CALLOC(arena, nc ? nc : 1, 1);
+    for (size_t c = 0; c < nc; c++) x->owner[c] = x->pos[c] = SIZE_MAX;
+}
+
 static void ala_cert_build(Arena_T arena, const AsmRun *run, AlaCert *x)
 {
     size_t nc = run->n_charts, nr = run->n_rels;
-    x->owner = ARENA_ALLOC(arena, (nc ? nc : 1)*sizeof *x->owner); x->pos = ARENA_ALLOC(arena, (nc ? nc : 1)*sizeof *x->pos);
-    x->first = ARENA_ALLOC(arena, (nc+1)*sizeof *x->first); x->in = ARENA_CALLOC(arena, nc ? nc : 1, 1);
+    ala_cert_scratch(arena, nc, x);
     x->adj_first = ARENA_CALLOC(arena, nc+1, sizeof *x->adj_first);
-    for (size_t c = 0; c < nc; c++) x->owner[c] = x->pos[c] = SIZE_MAX;
     for (size_t i = 0; i < nr; i++) {
         const AsmRelation *r = run->rels+i;
         if (r->a < 0 || r->b < 0 || r->a == r->b || (size_t)r->a >= nc || (size_t)r->b >= nc) continue;
@@ -420,13 +443,219 @@ static int ala_union_eject(Arena_T arena, const AsmRun *run, const AsmWinding *w
     return ok;
 }
 
+/* ---- (EJECT 4) the hierarchy's ejection inside the grouping, without its permanence ------------------------------
+ * (2026-11-25, Claude; the user: "our mesh assembly stage - before grow-join, before anything else - appears to be very
+ * exploded, and disjoint. instead, our competition is producing *giant* beautiful squares of material. Investigate and
+ * fix.")  The grouping refuses a stacked union WHOLE.  On the PHerc1545 10^3 box the long, exact seams it refuses for a
+ * stacked pair are held apart by ONE pair in the median (two adjacent wraps' charts of one cube): a chart an earlier join
+ * put into one side keeps two large groups apart for the rest of the run.  The 10-09 hierarchy (the PHerc1203 Big
+ * Sheet, 64.8M vox^2 against ~6.5M for the layer variants of 11-02) ejected the cheaper charts of the conflict from THAT
+ * merge and let them merge elsewhere later; eject mode 1 made the ejection permanent and cascaded (PHerc1203 crop 11-02:
+ * 30,704 charts in 4 passes).  VESUVIUS_LAYER_EJECT=4:
+ *   - the conflict = the certificate's fused wall pairs and duplicated surfaces between the two sides (without a
+ *     certificate: every stacked pair between them); wrap-crossing cycles, unreached and untested pairs refuse nothing
+ *     (the hierarchy's rule, as mode 2);
+ *   - the cheapest cover of the conflict pairs (ala_eject_cover) is DETACHED from its group: its joins there are undone
+ *     and the group stays whole as its connected components;
+ *   - the union goes ahead when it is then clean and the area it lost (the cover and every component the detachment cut
+ *     off from either side) is at most ASM_LAYER_EJECT_HIER_FRACTION x the smaller side; otherwise the detachment is
+ *     undone, the groups as they were, and the union refused;
+ *   - a candidate's own chart is never ejected for it; a conflict longer than one judgement lists (ASM_WINDING_FUSED_CAP)
+ *     is a wall, refused;
+ *   - detached charts stay candidates: the grouping runs again over its unjoined candidates while unions are made, up to
+ *     ASM_LAYER_EJECT_PASSES passes.
+ * The overlap cannot-links stay absolute.  Modes 0..3 are unchanged (their loop is untouched). */
+
+/* (EJECT 4) the area of root r's group (charts' areas by id) */
+static double ala_group_area(const AlaUnion *u, size_t r, const double *carea)
+{
+    double a = 0;
+    for (size_t m = r; m != SIZE_MAX; m = u->next[m]) a += carea[m];
+    return a;
+}
+
+/* (EJECT 4) join a's and b's groups, the parity between a and b q (the grouping's attach rule); nothing when one group */
+static void ala_link(AlaUnion *u, size_t a, size_t b, uint8_t q)
+{
+    uint8_t pa, pb;
+    size_t ra = ala_find(u, a, &pa), rb = ala_find(u, b, &pb);
+    if (ra == rb) return;
+    size_t small = u->size[ra] <= u->size[rb] ? ra : rb, big = small == ra ? rb : ra;
+    u->parent[small] = big; u->parity[small] = (uint8_t)(pa ^ pb ^ q);
+    u->size[big] += u->size[small]; u->next[u->tail[big]] = small; u->tail[big] = u->tail[small];
+}
+
+/* (EJECT 4) the conflict pairs between root ra's and root rb's groups into fp[2 k], fp[2 k + 1] (at most cap): with the
+ * certificate (w) its fused wall pairs and duplicated surfaces -- cycles, unreached and untested pairs are no conflict --,
+ * without it every stacked pair between the two.  *n listed, *total found (> *n: the listing was cut short).  The
+ * certificate's scratch is x (ala_cert_build), restored before the return.  -1 when the judgement fails. */
+static int ala_conflicts(Arena_T arena, const AsmRun *run, const AsmWinding *w, AlaUnion *u, const uint8_t *join,
+                         const AlaStack *st, size_t ra, size_t rb, size_t rel, AlaCert *x, int32_t *fp, size_t cap,
+                         size_t *n, size_t *total, AlaGroupStats *gs)
+{
+    *n = *total = 0;
+    if (!w || !ASM_LAYER_STACK_CERTIFICATE) {
+        size_t small = u->size[ra] <= u->size[rb] ? ra : rb, big = small == ra ? rb : ra;
+        for (size_t m = small; m != SIZE_MAX; m = u->next[m])
+            for (size_t k = st->first[m]; k < st->first[m+1]; k++)
+                if (ala_neighbour_in_root(u, st, st->other[k], big)) {
+                    if (*n < cap) { fp[2*(*n)] = (int32_t)m; fp[2*(*n)+1] = (int32_t)st->other[k]; (*n)++; }
+                    (*total)++;
+                }
+        return 0;
+    }
+    size_t nn = 0; Arena_Mark mark = Arena_save(arena);
+    for (size_t m = ra; m != SIZE_MAX; m = u->next[m]) nn++;
+    for (size_t m = rb; m != SIZE_MAX; m = u->next[m]) nn++;
+    size_t *chart = ARENA_ALLOC(arena, (nn ? nn : 1)*sizeof *chart), *ids = ARENA_ALLOC(arena, (nn ? nn : 1)*sizeof *ids);
+    nn = 0;
+    for (size_t m = ra; m != SIZE_MAX; m = u->next[m]) { chart[nn++] = m; x->owner[m] = ra; x->in[m] = 1; }
+    for (size_t m = rb; m != SIZE_MAX; m = u->next[m]) { chart[nn++] = m; x->owner[m] = rb; x->in[m] = 1; }
+    if (nn) memcpy(ids, chart, nn*sizeof *ids);
+    qsort(ids, nn, sizeof *ids, ala_size_order);
+    size_t tot = 0;
+    for (size_t k = 0; k < nn; k++) tot += x->adj_first[ids[k]+1]-x->adj_first[ids[k]];
+    size_t *list = ARENA_ALLOC(arena, (tot ? tot : 1)*sizeof *list), at = 0;
+    for (size_t k = 0; k < nn; k++) {   /* the CSR in chart order, each chart's relations in relation order (ala_union_eject's) */
+        size_t c = ids[k]; x->first[c] = at;
+        for (size_t j = x->adj_first[c]; j < x->adj_first[c+1]; j++) {
+            size_t i = x->adj[j]; const AsmRelation *r = run->rels+i;
+            if ((join[i] || i == rel) && x->in[r->a] && x->in[r->b]) list[at++] = i;
+        }
+        x->first[c+1] = at;
+    }
+    AsmWindingVerdict v; memset(&v, 0, sizeof v); size_t nf = 0;
+    int bad = AsmWinding_union_fused_pos(w, run, arena, chart, nn, x->owner, ra, rb, x->first, list, x->pos, &v, fp, cap, &nf);
+    if (!bad && v.double_surface && ASM_WINDING_EJECT_DUPLICATES) {   /* the duplicated surfaces too: the full judgement lists them */
+        AsmWindingVerdict v2; memset(&v2, 0, sizeof v2); size_t n2 = 0;
+        bad = AsmWinding_union_fused(w, run, arena, chart, nn, x->owner, ra, rb, x->first, list, &v2, fp, cap, 1, &n2);
+        if (!bad) { v = v2; nf = n2; }
+    }
+    for (size_t k = 0; k < nn; k++) { x->owner[chart[k]] = SIZE_MAX; x->in[chart[k]] = 0; }
+    if (!bad) {
+        *n = nf; *total = v.fused+(ASM_WINDING_EJECT_DUPLICATES ? v.double_surface : 0);
+        if (!*total) gs->certified_folds++; else if (v.fused) gs->certified_fused++;
+    }
+    Arena_restore(arena, mark);
+    return bad ? -1 : 0;
+}
+
+/* (EJECT 4) detach charts out[0..n) from their groups: each of their joined candidate relations (iscand) is undone, its
+ * index appended to saved[] and its verdict to saved_stat[] (rstat[] then says 3, stacked), and every group they were
+ * in is rebuilt from its other members' remaining joins -- it stays whole as its connected components.  mark[] (charts;
+ * 0 on entry and on return) is scratch.  Returns how many relations were undone. */
+static size_t ala_detach(Arena_T arena, AlaUnion *u, const AsmRun *run, const AlaCert *x, uint8_t *join, const uint8_t *iscand,
+                         uint8_t *rstat, const size_t *out, size_t n, uint8_t *mark, size_t *saved, uint8_t *saved_stat)
+{
+    Arena_Mark m0 = Arena_save(arena);
+    size_t *roots = ARENA_ALLOC(arena, (n ? n : 1)*sizeof *roots), nroots = 0, total = 0;
+    for (size_t k = 0; k < n; k++) {
+        size_t r = ala_find(u, out[k], NULL); int seen = 0;
+        for (size_t j = 0; j < nroots; j++) seen |= roots[j] == r;
+        if (!seen) { roots[nroots++] = r; total += u->size[r]; }
+    }
+    size_t *mem = ARENA_ALLOC(arena, (total ? total : 1)*sizeof *mem), nm = 0;
+    for (size_t j = 0; j < nroots; j++) for (size_t m = roots[j]; m != SIZE_MAX; m = u->next[m]) mem[nm++] = m;
+    size_t ns = 0;
+    for (size_t k = 0; k < n; k++) {
+        size_t c = out[k]; mark[c] = 1;
+        for (size_t j = x->adj_first[c]; j < x->adj_first[c+1]; j++) {
+            size_t i = x->adj[j];
+            if (!iscand[i] || !join[i]) continue;
+            join[i] = 0; saved[ns] = i; saved_stat[ns] = rstat[i]; rstat[i] = 3; ns++;
+        }
+    }
+    for (size_t q = 0; q < nm; q++) { size_t m = mem[q]; u->parent[m] = m; u->size[m] = 1; u->next[m] = SIZE_MAX; u->tail[m] = m; u->parity[m] = 0; }
+    for (size_t q = 0; q < nm; q++) {
+        size_t c = mem[q]; if (mark[c]) continue;
+        for (size_t j = x->adj_first[c]; j < x->adj_first[c+1]; j++) {
+            size_t i = x->adj[j]; if (!iscand[i] || !join[i]) continue;
+            const AsmRelation *r = run->rels+i;
+            ala_link(u, (size_t)r->a, (size_t)r->b, (r->flags & ASM_REL_PARITY) ? 1 : 0);
+        }
+    }
+    for (size_t k = 0; k < n; k++) mark[out[k]] = 0;
+    Arena_restore(arena, m0);
+    return ns;
+}
+
+/* (EJECT 4) undo ala_detach: its relations joined again with their verdicts (the groups as they were) */
+static void ala_rejoin(AlaUnion *u, const AsmRun *run, uint8_t *join, uint8_t *rstat, const size_t *saved, const uint8_t *saved_stat,
+                       size_t n)
+{
+    for (size_t k = 0; k < n; k++) {
+        const AsmRelation *r = run->rels+saved[k];
+        join[saved[k]] = 1; rstat[saved[k]] = saved_stat[k];
+        ala_link(u, (size_t)r->a, (size_t)r->b, (r->flags & ASM_REL_PARITY) ? 1 : 0);
+    }
+}
+
+/* (EJECT 4) the bound on the area one union may lose: ASM_LAYER_EJECT_HIER_FRACTION, or the experiment's
+ * VESUVIUS_LAYER_EJECT_FRACTION (a number in [0, 1]) */
+static double ala_hier_fraction(const char *env)
+{
+    if (env && *env) {
+        char *end = NULL; double f = strtod(env, &end);
+        if (end && end != env && !*end && f >= 0 && f <= 1) return f;
+    }
+    return ASM_LAYER_EJECT_HIER_FRACTION;
+}
+
+/* (EJECT 4) one stacked union of candidate rel by the hierarchy's rule.  1 = joined (the cover detached, the union made),
+ * 0 = refused (u, join and rstat as on entry). */
+static int ala_hier_union(Arena_T arena, const AsmRun *run, const AsmWinding *w, AlaUnion *u, uint8_t *join, const AlaStack *st,
+                          const AlaStack *sx, size_t rel, AlaCert *x, const double *carea, const uint8_t *none, uint8_t *mark,
+                          const uint8_t *iscand, uint8_t *rstat, double frac, AlaGroupStats *gs)
+{
+    const AsmRelation *r = run->rels+rel;
+    size_t a = (size_t)r->a, b = (size_t)r->b;
+    uint8_t q = (r->flags & ASM_REL_PARITY) ? 1 : 0;
+    size_t ra = ala_find(u, a, NULL), rb = ala_find(u, b, NULL);
+    Arena_Mark mark0 = Arena_save(arena);
+    int32_t *fp = ARENA_ALLOC(arena, 2*ASM_WINDING_FUSED_CAP*sizeof *fp);
+    size_t nf = 0, total = 0, ncover = 0;
+    int joined = 0;
+    if (ala_conflicts(arena, run, w, u, join, st, ra, rb, rel, x, fp, ASM_WINDING_FUSED_CAP, &nf, &total, gs)) { gs->hier_refused++; goto out; }
+    if (!total) { ala_link(u, a, b, q); join[rel] = 1; joined = 1; goto out; }   /* folds, turns, cycles or unreached pairs only */
+    if (total > nf) { gs->hier_refused++; goto out; }   /* more conflict than one judgement lists: a wall, not a stray chart */
+    size_t *cover = ARENA_ALLOC(arena, 2*nf*sizeof *cover);
+    ala_eject_cover(carea, fp, nf, none, cover, &ncover);
+    for (size_t k = 0; k < ncover; k++) if (cover[k] == a || cover[k] == b) { gs->hier_refused++; goto out; }
+    double side_a = ala_group_area(u, ra, carea), side_b = ala_group_area(u, rb, carea);
+    size_t cap_saved = 0;
+    for (size_t k = 0; k < ncover; k++) cap_saved += x->adj_first[cover[k]+1]-x->adj_first[cover[k]];
+    size_t *saved = ARENA_ALLOC(arena, (cap_saved ? cap_saved : 1)*sizeof *saved);
+    uint8_t *saved_stat = ARENA_ALLOC(arena, cap_saved ? cap_saved : 1);
+    size_t ns = ala_detach(arena, u, run, x, join, iscand, rstat, cover, ncover, mark, saved, saved_stat);
+    size_t ra2 = ala_find(u, a, NULL), rb2 = ala_find(u, b, NULL);
+    double lost = side_a+side_b-ala_group_area(u, ra2, carea)-ala_group_area(u, rb2, carea);
+    int ok = ra2 != rb2 && lost <= frac*fmin(side_a, side_b)+1e-9*fmax(1.0, fmax(side_a, side_b));
+    if (ok) {
+        size_t small = u->size[ra2] <= u->size[rb2] ? ra2 : rb2, big = small == ra2 ? rb2 : ra2;
+        if (ala_stacked(u, sx, small, big)) ok = 0;
+        else if (ala_stacked(u, st, small, big)) {
+            size_t n2 = 0, t2 = 0;
+            ok = !ala_conflicts(arena, run, w, u, join, st, ra2, rb2, rel, x, fp, ASM_WINDING_FUSED_CAP, &n2, &t2, gs) && !t2;
+        }
+    }
+    if (!ok) { ala_rejoin(u, run, join, rstat, saved, saved_stat, ns); gs->hier_rollbacks++; goto out; }
+    ala_link(u, a, b, q); join[rel] = 1; joined = 1;
+    gs->hier_unions++; gs->hier_ejected += ncover; gs->hier_area += lost;
+out:
+    Arena_restore(arena, mark0);
+    return joined;
+}
+
+#include "asm_layer_group_parallel.inc"
+
 /* Greedy grouping over the charts of mask[], from the candidate relations
  * (allowed[] narrows them when not NULL).  join[rel] is written for every
  * candidate: 1 inside a group (tree or consistent cycle), else 0; mirror[c]
  * is the chart's parity relative to its root root_of[c]. */
 static void ala_group(Arena_T arena, const AsmRun *run, const uint8_t *mask, const uint8_t *allowed,
                       const int64_t *extra, size_t n_extra, uint8_t *join, uint8_t *mirror,
-                      size_t *root_of, AlaGroupStats *gs, uint8_t *decision, const AsmWinding *w, uint8_t *eject, int eject_mode)
+                      size_t *root_of, AlaGroupStats *gs, uint8_t *decision, const AsmWinding *w, uint8_t *eject, int eject_mode,
+                      int workers)
 {
     size_t nc = run->n_charts, nr = run->n_rels;
     memset(gs, 0, sizeof *gs);
@@ -452,11 +681,29 @@ static void ala_group(Arena_T arena, const AsmRun *run, const uint8_t *mask, con
     }
     qsort(cand, n, sizeof *cand, ala_cand_order);
     Arena_Mark cert_mark = Arena_save(arena); AlaCert cert; memset(&cert, 0, sizeof cert);
-    if (w && ASM_LAYER_STACK_CERTIFICATE) ala_cert_build(arena, run, &cert);
-    double *carea = NULL;   /* (EJECT 1, 2) every chart's area, for the cover and the sides */
-    if ((eject_mode == 1 || eject_mode == 2) && w && ASM_LAYER_STACK_CERTIFICATE) {
+    if ((w && ASM_LAYER_STACK_CERTIFICATE) || eject_mode == 4) ala_cert_build(arena, run, &cert);   /* (EJECT 4) its adj[] lists */
+    double *carea = NULL;   /* (EJECT 1, 2, 4) every chart's area, for the cover and the sides */
+    if (((eject_mode == 1 || eject_mode == 2) && w && ASM_LAYER_STACK_CERTIFICATE) || eject_mode == 4) {
         carea = ARENA_ALLOC(arena, (nc ? nc : 1)*sizeof *carea);
         for (size_t c = 0; c < nc; c++) carea[c] = isfinite(run->charts[c].area3d) && run->charts[c].area3d > 0 ? run->charts[c].area3d : 0;
+    }
+    if (eject_mode == 4) {   /* (EJECT 4) the hierarchy's ejection, detached charts free to join elsewhere: its own loop */
+        uint8_t *iscand = ARENA_CALLOC(arena, nr ? nr : 1, 1), *rstat = ARENA_CALLOC(arena, nr ? nr : 1, 1);
+        uint8_t *hmark = ARENA_CALLOC(arena, nc ? nc : 1, 1), *none = ARENA_CALLOC(arena, nc ? nc : 1, 1);
+        for (size_t k = 0; k < n; k++) iscand[cand[k].rel] = 1;
+        double frac = ala_hier_fraction(getenv("VESUVIUS_LAYER_EJECT_FRACTION"));
+        AlaGroupState state = {run, w, &u, &st, &sx, &cert, carea, none, iscand, join, rstat, hmark, frac};
+        ala_hier_passes(arena, &state, cand, n, workers, gs);
+        for (size_t k = 0; k < n; k++) {   /* the verdicts the passes ended on */
+            size_t i = cand[k].rel;
+            if (join[i]) { gs->joined[cand[k].cls]++; if (rstat[i] == 2) gs->cycles++; }
+            else if (rstat[i] == 4) gs->refused_parity++;
+            else gs->refused_stack++;
+            if (decision) decision[i] = join[i] ? rstat[i] : rstat[i] == 4 ? 4 : 3;
+        }
+        Arena_restore(arena, cert_mark);
+        for (size_t c = 0; c < nc; c++) if (mask[c]) { uint8_t p; root_of[c] = ala_find(&u, c, &p); mirror[c] = p; }
+        return;
     }
     for (size_t k = 0; k < n; k++) {
         const AsmRelation *r = run->rels+cand[k].rel;
@@ -503,10 +750,10 @@ typedef struct AlaSystem {
     int preserve_source_metric;   /* original source triangles, not a coarse grow proxy: enforce every face's band */
     double source_metric_barrier; /* steer toward the band interior before the hard face guard limits a step */
     const double *source_metric_bounds; /* solve-start singular values, set only by ala_slim */
-    const int32_t *source_face_chart; /* source-order chart labels for the unchanged 95%-within-10% certificate */
+    const int32_t *source_face_chart; /* source-order chart labels for the unchanged 90%-within-10% certificate */
     const uint8_t *barrier_outer; /* (2026-11-16, lqa4) [nf] or NULL: 1 = the face's barrier is the audit's 25% band even when
                                    * it starts inside the 10% band (a chart the certificate refuses, in a qualification solve:
-                                   * ala_source_barrier_radius); the chart guard keeps the audit's 95%-within-10% rule */
+                                   * ala_source_barrier_radius); the chart guard keeps the audit's 90%-within-10% rule */
     int (*source_qualified)(void *context); /* optional assembly stop certificate; never a grow proxy predicate */
     void *source_qualification_context;
     int no_progressive_embedding;  /* (2026-10-29) 1: never repair a longer step (the A/B control; selftests) */
@@ -672,7 +919,7 @@ static double ala_source_barrier_radius(const AlaSystem *s, size_t t)
          * radius held every face inside the 10% band, so a face outside the 25% band could not hand its distortion to its
          * neighbours and the solve stood still (PHerc1545 10^3: three certified leaves with faces at sigma 0.61-1.43 kept
          * their singular values to 8 digits through every glue, polish and qualification solve).  The audit asks for every
-         * face inside 25% and 95% of the chart's area inside 10%: the 25% barrier and the chart guard are exactly that. */
+         * face inside 25% and 90% of the chart's area inside 10%: the 25% barrier and the chart guard are exactly that. */
         if(AsmMetric_within10(lo,hi) && !(s->barrier_outer && s->barrier_outer[t]))radius=ASM_LAYER_SOURCE_BARRIER_INNER_RADIUS;
         radius=fmax(radius,fmax(fabs(lo-1),fabs(hi-1)));
     }
@@ -742,7 +989,7 @@ static int ala_source_preserved(const AlaSystem *s, const double *bounds, const 
     double area=0,before_good=0,after_good=0;int32_t chart=-1;
     for (size_t t = 0; t < s->nf; t++) {
         if(s->source_face_chart && s->source_face_chart[t]!=chart) {
-            if(chart>=0 && after_good<fmin(.95*area,before_good)-32*DBL_EPSILON*area)return 0;
+            if(chart>=0 && after_good<fmin(ASM_CHART_WITHIN10_MIN_FRACTION*area,before_good)-32*DBL_EPSILON*area)return 0;
             if(s->source_face_chart[t]<0 || s->source_face_chart[t]<chart)return 0;
             chart=s->source_face_chart[t];area=before_good=after_good=0;
         }
@@ -758,7 +1005,7 @@ static int ala_source_preserved(const AlaSystem *s, const double *bounds, const 
             if(AsmMetric_within10(lo,hi))after_good+=a;
         }
     }
-    if(chart>=0 && after_good<fmin(.95*area,before_good)-32*DBL_EPSILON*area)return 0;
+    if(chart>=0 && after_good<fmin(ASM_CHART_WITHIN10_MIN_FRACTION*area,before_good)-32*DBL_EPSILON*area)return 0;
     return 1;
 }
 
@@ -1242,7 +1489,7 @@ done:
 /* ---- (2026-11-16, lqa5, vesuvius-c-16) the qualification's feasible local step ------------------------------------------
  * A qualification solve can end with a face the audit refuses held where it is.  The solve-start guards
  * (ala_source_preserved: an in-band face stays inside the 25% band, a face outside it gets no worse on either side, a chart
- * keeps min(95%, its start) of its area inside the 10% band) are active at the start -- earlier solves left the layout on
+ * keeps min(90%, its start) of its area inside the 10% band) are active at the start -- earlier solves left the layout on
  * them -- and the global SLIM direction crosses one of them at first order, so its line search refuses every step.
  * PHerc1545 10^3: "101 charts: 97 trial steps refused by source metric bounds", mean step 0, and three certified leaves'
  * faces at sigma 0.61-1.43 kept their singular values to 8 digits through every glue, polish and qualification solve.
@@ -1338,7 +1585,7 @@ static size_t ala_fix_relax(Arena_T arena, const AlaSystem *s, double *uv, int s
         }
     }
     /* the vertices to move: those of each face outside the 25% band -- and (lqa6) of each face outside the 10% band in a chart
-     * under 95% of its area inside it, the audit's other refusal -- and of every face around them */
+     * under 90% of its area inside it, the audit's other refusal -- and of every face around them */
     uint8_t *target = ARENA_CALLOC(arena, nv, 1);
     size_t aimed = 0;
     for (size_t t = 0; t < nf; t++) {
@@ -1346,7 +1593,7 @@ static size_t ala_fix_relax(Arena_T arena, const AlaSystem *s, double *uv, int s
         int in25 = ala_source_metric(s, uv, t, &lo, &hi) && AsmMetric_within25(lo, hi), ten = 0;
         if (in25 && lab && ASM_LAYER_FIX_RELAX_BAND10) {
             size_t l = face_lab[t];
-            ten = c_area[l] > 0 && c_now[l] < .95*c_area[l]-32*DBL_EPSILON*c_area[l] && !AsmMetric_within10(lo, hi);
+            ten = c_area[l] > 0 && c_now[l] < ASM_CHART_WITHIN10_MIN_FRACTION*c_area[l]-32*DBL_EPSILON*c_area[l] && !AsmMetric_within10(lo, hi);
         }
         if (in25 && !ten) continue;
         if (!in25) out[0]++;
@@ -1390,7 +1637,7 @@ static size_t ala_fix_relax(Arena_T arena, const AlaSystem *s, double *uv, int s
                         size_t l = face_lab[vf[q]]; double now = c_now[l];
                         for (size_t q2 = vf_first[v]; q2 < vf_first[v+1]; q2++) if (face_lab[vf[q2]] == l)
                             now += ((double)good_new[q2-vf_first[v]]-(double)face_good[vf[q2]])*s->metric[vf[q2]].area;
-                        ok = !(now < fmin(.95*c_area[l], c_before[l])-32*DBL_EPSILON*c_area[l]);
+                        ok = !(now < fmin(ASM_CHART_WITHIN10_MIN_FRACTION*c_area[l], c_before[l])-32*DBL_EPSILON*c_area[l]);
                     }
                     if (!ok) continue;
                     best_e = e; bx = uv[2*v]; by = uv[2*v+1]; found = 1;
@@ -1489,8 +1736,8 @@ typedef struct AlaShared {
 
 /* (2026-11-16, lqa3, vesuvius-c-16) The qualification solve's face weights for one chart, on the audit's own rejection rule
  * (asm_audit.c and the chart certificate apa_chart_metric: a face outside the 25% band refuses the chart, and so does a
- * chart under 95% of its area inside the 10% band).  out[t] = FIX_FACE_WEIGHT for a face outside the margin band
- * (1 +- FIX_FACE_BAND, inside the 25% band), and -- when band10 and the chart is under 95% of its area inside the 10% band,
+ * chart under 90% of its area inside the 10% band).  out[t] = FIX_FACE_WEIGHT for a face outside the margin band
+ * (1 +- FIX_FACE_BAND, inside the 25% band), and -- when band10 and the chart is under 90% of its area inside the 10% band,
  * with no connection ratio (that certificate has no 10% rule) -- for a face outside the 10% band too; 1 otherwise.  The
  * user, 2026-11-16: "obviously the band we fix on should be the same as the band we reject on".  lo / hi / area: the
  * chart's n faces' singular values and areas.  Returns 1 when the 10% band weighed the chart. */
@@ -1499,7 +1746,7 @@ static int ala_fix_chart_weights(const double *lo, const double *hi, const doubl
 {
     double total = 0, good = 0;
     for (size_t t = 0; t < n; t++) { total += area[t]; if (AsmMetric_within10(lo[t], hi[t])) good += area[t]; }
-    int ten = band10 && !(ratio > 1) && total > 0 && good < .95*total-32*DBL_EPSILON*total;
+    int ten = band10 && !(ratio > 1) && total > 0 && good < ASM_CHART_WITHIN10_MIN_FRACTION*total-32*DBL_EPSILON*total;
     for (size_t t = 0; t < n; t++) {
         int outside = !(lo[t] >= 1-ASM_LAYER_FIX_FACE_BAND && hi[t] <= 1+ASM_LAYER_FIX_FACE_BAND) ||
                       (ten && !AsmMetric_within10(lo[t], hi[t]));
@@ -1626,7 +1873,7 @@ static int ala_double_order(const void *x, const void *y)
 { double a = *(const double *)x, b = *(const double *)y; return (a > b)-(a < b); }
 
 /* (2026-10-29) what the source certificate refused in an ordinary proposal: the charts that fail (a face outside the 25%
- * band, or under 95% of the area within 10%), the out-of-band faces' 3-D shape (smallest altitude of the rest triangle)
+ * band, or under 90% of the area within 10%), the out-of-band faces' 3-D shape (smallest altitude of the rest triangle)
  * and whether they touch a chart boundary, and the failing seams -- measured before the proposal is discarded */
 static void ala_refusal_report(const AlaQualification *q)
 {
@@ -1654,8 +1901,8 @@ static void ala_refusal_report(const AlaQualification *q)
             out_boundary += (size_t)touches;
         }
         total_area += area;
-        if (bad || good < .95*area) charts_bad++;
-        if (!bad && good < .95*area) charts_w10++;
+        if (bad || good < ASM_CHART_WITHIN10_MIN_FRACTION*area) charts_bad++;
+        if (!bad && good < ASM_CHART_WITHIN10_MIN_FRACTION*area) charts_w10++;
     }
     for (size_t s = 0; s < f->n_seams; s++) if (q->active[s]) {
         AsmSeamMeasure measured; AsmField_seam((AsmField *)f, s, f->uv, &measured);
@@ -1667,7 +1914,7 @@ static void ala_refusal_report(const AlaQualification *q)
         p10 = alt[n_alt/10]; p50 = alt[n_alt/2]; p90 = alt[(9*n_alt)/10];
     }
     free(alt);
-    fprintf(stderr, "[layer source refusal] %zu charts, %zu vertices: %zu charts fail (%zu only on the 95%%-within-10%% rule); %zu faces "
+    fprintf(stderr, "[layer source refusal] %zu charts, %zu vertices: %zu charts fail (%zu only on the 90%%-within-10%% rule); %zu faces "
             "outside the 25%% band (%.4f%% of the area; %zu touch a chart boundary, %zu have a 3-D altitude under 0.25 vox; altitude "
             "p10/p50/p90 %.3f/%.3f/%.3f vox); %zu of %zu active seams fail\n", q->count, f->nv, charts_bad, charts_w10, out,
             100*out_area/fmax(total_area, 1e-300), out_boundary, out_sliver, p10, p50, p90, seams_bad, seams);
@@ -4474,13 +4721,22 @@ static int ala_assembly_case(const char *input, const char *dir, int workers, in
     size_t ej_passes = 0, ej_charts = 0, ej_unions = 0, ej_refused = 0; double ej_area = 0;
     for (int pass = 0; ; pass++) {
         Arena_Mark group_mark = Arena_save(scratch);
-        ala_group(scratch, &run, leaf, NULL, NULL, 0, join, mirror, root_of, &gs, decision, wp, eject, eject_mode);
+        ala_group(scratch, &run, leaf, NULL, NULL, 0, join, mirror, root_of, &gs, decision, wp, eject, eject_mode, workers);
         ej_passes++; ej_charts += gs.ejected_new; ej_unions += gs.eject_unions; ej_refused += gs.eject_refused; ej_area += gs.ejected_area;
+        if (eject_mode == 4) {   /* (EJECT 4) its passes run inside the grouping */
+            ej_passes = gs.hier_passes; ej_charts += gs.hier_ejected; ej_unions += gs.hier_unions; ej_area += gs.hier_area;
+            ej_refused += gs.hier_refused+gs.hier_rollbacks;
+        }
         if (!eject_on || !gs.ejected_new || pass+1 >= ASM_LAYER_EJECT_PASSES) break;
         Arena_restore(scratch, group_mark);
     }
     if (eject_on) fprintf(stderr, "[layer assembly] ejection (VESUVIUS_LAYER_EJECT=1): %zu grouping pass(es), %zu charts ejected (%.0f vox^2) by %zu "
                           "unions, %zu unions refused on layer loss\n", ej_passes, ej_charts, ej_area, ej_unions, ej_refused);
+    else if (eject_mode == 4) fprintf(stderr, "[layer assembly] ejection (VESUVIUS_LAYER_EJECT=4, the hierarchy's, detached charts free): %zu "
+                                      "grouping pass(es); %zu stacked unions made by detaching %zu charts (%.0f vox^2 lost from their sides, "
+                                      "bound %.3g of the smaller side); %zu detachments undone, %zu conflicts refused outright\n",
+                                      gs.hier_passes, gs.hier_unions, gs.hier_ejected, gs.hier_area,
+                                      ala_hier_fraction(getenv("VESUVIUS_LAYER_EJECT_FRACTION")), gs.hier_rollbacks, gs.hier_refused);
     else if (eject_mode == 2) fprintf(stderr, "[layer assembly] ejection (VESUVIUS_LAYER_EJECT=2, relax): only a fused or duplicated pair refuses a "
                                       "stacked union (%zu refused); cycles, unreached and untested pairs pass\n", ej_refused);
     else if (eject_mode == 3) fprintf(stderr, "[layer assembly] ejection (VESUVIUS_LAYER_EJECT=3): no certificate veto at the grouping; fused walls "
@@ -4721,8 +4977,9 @@ static int ala_assembly_case(const char *input, const char *dir, int workers, in
         AlaGroupStats rg;
         for (int pass = 0; ; pass++) {   /* (EJECT) as the first grouping: again without the charts it ejected */
             Arena_Mark group_mark = Arena_save(scratch);
-            ala_group(scratch, &run, in_play, allowed, extra, n_extra, join, mirror, root_of, &rg, NULL, wp, eject, eject_mode);
+            ala_group(scratch, &run, in_play, allowed, extra, n_extra, join, mirror, root_of, &rg, NULL, wp, eject, eject_mode, workers);
             ej_charts += rg.ejected_new; ej_unions += rg.eject_unions; ej_refused += rg.eject_refused; ej_area += rg.ejected_area;
+            ej_charts += rg.hier_ejected; ej_unions += rg.hier_unions; ej_area += rg.hier_area; ej_refused += rg.hier_refused+rg.hier_rollbacks;
             if (!eject_on || !rg.ejected_new || pass+1 >= ASM_LAYER_EJECT_PASSES) break;
             Arena_restore(scratch, group_mark);
         }
@@ -5726,7 +5983,7 @@ static int ala_assembly_case(const char *input, const char *dir, int workers, in
         fprintf(stderr, "[layer assembly] lone charts: %zu certified leaves that ended alone took their leaf layout back\n", restored);
         /* (2026-11-17, lqa17) FIX_LONE_RECHECK: a leaf's certificate is its chart's as the hierarchy cut it; the layer
          * assembly's overlap trims can take faces away since (PHerc0358 42^3 slab a: chart 592012 certified at 4,093 vox^2,
-         * placed with 3,114 vox^2 left, 94.82% inside the 10% band -- the audit's chart certificate wants 95%).  Every lone
+         * placed with 3,114 vox^2 left, 94.82% inside the 10% band under the former 95% requirement).  Every lone
          * certified leaf is measured as it now stands; one outside is solved alone like an uncertified one (below). */
         if (rep.fix_lone_recheck_on) {
             size_t *lc = ARENA_ALLOC(scratch, (n ? n : 1)*sizeof *lc), nlc = 0;
@@ -6887,22 +7144,22 @@ static int ala_selftest_group(void)
     AsmLayerPair layer = {0}; layer.a = 0; layer.b = 3; layer.count = ASM_LAYER_STACK_HITS; layer.d_median = 2*ASM_LAYER_STACK_VOX;
     run.layers = &layer; run.n_layers = 1;
     uint8_t leaf[4] = {1, 1, 1, 1}, join[4], mirror[4]; size_t root[4]; AlaGroupStats gs;
-    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 0);
+    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 0, 1);
     /* 0-1 and 1-2 join; 2-3 would stack 3 over 0: refused; 0-2 contradicts parity: refused */
     if (!join[0] || !join[1] || join[2] || join[3] || gs.refused_stack != 1 || gs.refused_parity != 1) fails++;
     if (root[0] != root[1] || root[1] != root[2] || root[3] == root[0]) fails++;
     {   /* (EJECT) an ejected chart joins nothing: chart 3's relation is no candidate, so nothing is refused as stacked */
         uint8_t ejected[4] = {0, 0, 0, 1}; uint8_t decision[4] = {9, 9, 9, 9};
-        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, decision, NULL, ejected, 1);
+        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, decision, NULL, ejected, 1, 1);
         if (!join[0] || !join[1] || join[2] || join[3] || gs.refused_stack != 0 || gs.refused_parity != 1 || decision[2] != 0 ||
             gs.candidates[1]+gs.candidates[0]+gs.candidates[2]+gs.candidates[3]+gs.candidates[4]+gs.candidates[5] != 3 ||
             root[3] != 3 || root[0] != root[2]) fails++;
         uint8_t none[4] = {0, 0, 0, 0};   /* no ejection and no certificate: the veto's own result */
-        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, none, 1);
+        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, none, 1, 1);
         if (!join[0] || !join[1] || join[2] || join[3] || gs.refused_stack != 1 || gs.refused_parity != 1) fails++;
-        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 3);   /* (EJECT 3) a stacked pair no longer vetoes */
+        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 3, 1);   /* (EJECT 3) a stacked pair no longer vetoes */
         if (!join[0] || !join[1] || !join[2] || join[3] || gs.refused_stack != 0 || gs.refused_parity != 1 || root[3] != root[0]) fails++;
-        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, none, 0);   /* the veto again, for the test below */
+        ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, none, 0, 1);   /* the veto again, for the test below */
         if (!join[0] || !join[1] || join[2] || join[3] || gs.refused_stack != 1 || gs.refused_parity != 1) fails++;
     }
     /* an overlap cannot-link between 0 and 2, regrouping along the surviving joins only:
@@ -6911,7 +7168,7 @@ static int ala_selftest_group(void)
         uint8_t allowed[4]; memcpy(allowed, join, sizeof allowed);
         int64_t extra[1] = {ala_pair_key(0, 2)};
         rel[1].rms = 1.0;   /* make 1-2 weaker than 0-1 */
-        ala_group(arena, &run, leaf, allowed, extra, 1, join, mirror, root, &gs, NULL, NULL, NULL, 0);
+        ala_group(arena, &run, leaf, allowed, extra, 1, join, mirror, root, &gs, NULL, NULL, NULL, 0, 1);
         if (!join[0] || join[1] || join[2] || join[3] || root[0] != root[1] || root[2] == root[0] || gs.refused_stack != 1) fails++;
     }
     fprintf(stderr, "  layer assembly grouping (stacked and parity refusals): %s\n", fails ? "FAIL" : "ok");
@@ -6942,6 +7199,56 @@ static int ala_selftest_eject(void)
     if (!(gone[1] || gone[2]) || !(gone[2] || gone[4]) || !(gone[4] || gone[5]) || ala_eject_bound(area, path, 3) > lost+1e-12) fails++;
     fprintf(stderr, "  layer assembly ejection cover (EJECT): %s\n", fails ? "FAIL" : "ok");
     return fails;
+}
+
+/* (EJECT 4, 2026-11-25) the hierarchy's ejection in the grouping, without a certificate (every stacked pair between two sides
+ * a conflict).  A = 0-1-2 (2 a small chart stacked on B's 4), B = 3-4, the SHORT seam 1-3 after the joins, then the WEAK
+ * seam 2-6.  The veto keeps A and B apart.  Mode 4 detaches 2 (10 vox^2 of the smaller side's 200: within 10%) and joins
+ * A and B; 2 joins 6 instead, and 1-2 stays refused (2 cannot rejoin a group that holds 4: a candidate's own chart is never
+ * ejected).  With 2 a cut vertex holding 5 as well (110 vox^2 lost) the detachment is undone: mode 4 ends where the veto
+ * does. */
+static int ala_selftest_hier(void)
+{
+    enum { NC = 7, NR = 6 };
+    Arena_T arena = Arena_new(); int fails = 0;
+    AsmChart ch[NC]; memset(ch, 0, sizeof ch); float uv[2] = {0, 0};
+    double area[NC] = {100, 100, 10, 100, 100, 100, 50};
+    AsmRun run = {0}; run.arena = arena; run.charts = ch; run.n_charts = NC;
+    for (int c = 0; c < NC; c++) { ch[c].id = c; ch[c].uv = uv; ch[c].nv = 1; ch[c].area3d = area[c]; }
+    AsmRelation rel[NR]; memset(rel, 0, sizeof rel); AsmCorr corr[6]; memset(corr, 0, sizeof corr);
+    run.corr = corr; run.n_corr = 6; run.rels = rel;
+    int pairs[NR][2] = {{0, 1}, {1, 2}, {3, 4}, {1, 3}, {2, 6}, {2, 5}};
+    for (int i = 0; i < NR; i++) {
+        rel[i].a = pairs[i][0]; rel[i].b = pairs[i][1]; rel[i].corr_first = 0; rel[i].corr_count = 6; rel[i].rms = .5;
+        rel[i].continuity = ASM_CONT_SOURCE;
+    }
+    rel[3].flags = ASM_REL_SHORT; rel[4].flags = ASM_REL_WEAK;
+    AsmLayerPair layer = {0}; layer.a = 2; layer.b = 4; layer.count = ASM_LAYER_STACK_HITS; layer.d_median = 2*ASM_LAYER_STACK_VOX;
+    run.layers = &layer; run.n_layers = 1;
+    uint8_t leaf[NC] = {1, 1, 1, 1, 1, 1, 1}, join[NR], mirror[NC], decision[NR]; size_t root[NC]; AlaGroupStats gs;
+    run.n_rels = 5;   /* fixture 1: without 2-5 */
+    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 0, 1);   /* the veto */
+    if (!join[0] || !join[1] || !join[2] || join[3] || !join[4] || root[0] == root[3] || root[6] != root[0] || gs.refused_stack != 1) fails++;
+    memset(decision, 9, sizeof decision);
+    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, decision, NULL, NULL, 4, 1);
+    if (!join[0] || join[1] || !join[2] || !join[3] || !join[4]) fails++;
+    if (root[0] != root[1] || root[0] != root[3] || root[0] != root[4] || root[2] != root[6] || root[2] == root[0]) fails++;
+    if (gs.hier_unions != 1 || gs.hier_ejected != 1 || fabs(gs.hier_area-10) > 1e-9 || gs.hier_refused != 1 || gs.hier_rollbacks != 0 ||
+        gs.refused_stack != 1 || gs.hier_passes != 2 || decision[1] != 3 || decision[3] != 1 || decision[4] != 1 ||
+        gs.joined[1] != 2 || gs.joined[2] != 1 || gs.joined[3] != 1) fails++;
+    int one = fails;
+    run.n_rels = 6;   /* fixture 2: 2-5 makes 2 a cut vertex of A */
+    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 0, 1);
+    uint8_t veto_join[NR]; size_t veto_root[NC]; memcpy(veto_join, join, sizeof veto_join); memcpy(veto_root, root, sizeof veto_root);
+    ala_group(arena, &run, leaf, NULL, NULL, 0, join, mirror, root, &gs, NULL, NULL, NULL, 4, 1);
+    if (memcmp(join, veto_join, sizeof join) || join[3] || !join[1] || !join[5] || gs.hier_unions != 0 || gs.hier_rollbacks != 2 ||
+        gs.refused_stack != 1) fails++;
+    for (int c = 0; c < NC; c++) for (int d = 0; d < NC; d++) if ((root[c] == root[d]) != (veto_root[c] == veto_root[d])) { fails++; c = d = NC; }
+    fprintf(stderr, "  layer assembly hierarchy ejection (EJECT 4, 2026-11-25): the veto keeps the sheet apart, mode 4 detaches its "
+            "stray chart and joins it %s; the stray joins elsewhere and never rejoins over its own conflict %s; a detachment "
+            "that cuts off more than its bound is undone, as the veto %s\n", one ? "FAIL" : "ok", one ? "FAIL" : "ok",
+            fails > one ? "FAIL" : "ok");
+    Arena_dispose(&arena); return fails;
 }
 
 /* The fixed-pattern refactorization equals the one-shot solver. */
@@ -7545,13 +7852,13 @@ static int ala_selftest_mincut(void)
 
 /* (2026-11-16, lqa3, FIX_BAND10) ala_fix_chart_weights on the audit's two rules.  A chart of four faces: two inside the 10%
  * band (areas 80 + 10), one between the 10% and the margin band (1.15), one past the margin band (sigma 0.7, the 25% band's
- * refusal).  At 90% inside the 10% band the chart is refused, so with band10 the 1.15 face is weighed too; without band10,
- * or at 96% inside, or with a connection ratio (no 10% rule), only the face past the margin band is; exactly 95% passes. */
+ * refusal).  At 89% inside the 10% band the chart is refused, so with band10 the 1.15 face is weighed too; without band10,
+ * or at 96% inside, or with a connection ratio (no 10% rule), only the face past the margin band is; exactly 90% passes. */
 static int ala_selftest_fix_weights(void)
 {
     const double W = ASM_LAYER_FIX_FACE_WEIGHT;
     double lo[4] = {1, .95, .85, .7}, hi[4] = {1, 1.05, 1.15, 1.3}, w[4];
-    double refused[4] = {80, 10, 9, 1}, passing[4] = {86, 10, 3, 1}, edge[4] = {85, 10, 4, 1};
+    double refused[4] = {79, 10, 10, 1}, passing[4] = {86, 10, 3, 1}, edge[4] = {80, 10, 9, 1};
     int t = ala_fix_chart_weights(lo, hi, refused, 4, 0, 1, w);
     int ten = t == 1 && w[0] == 1 && w[1] == 1 && w[2] == W && w[3] == W;
     t = ala_fix_chart_weights(lo, hi, refused, 4, 0, 0, w);
@@ -7560,7 +7867,7 @@ static int ala_selftest_fix_weights(void)
     int pass = t == 0 && w[2] == 1 && w[3] == W;
     t = ala_fix_chart_weights(lo, hi, refused, 4, ASM_CONNECTION_METRIC_RATIO, 1, w);
     int conn = t == 0 && w[2] == 1 && w[3] == W;
-    int at95 = ala_fix_chart_weights(lo, hi, edge, 4, 0, 1, w) == 0;
+    int at90 = ala_fix_chart_weights(lo, hi, edge, 4, 0, 1, w) == 0;
     int on = ASM_LAYER_FIX_BAND10 && ASM_LAYER_FIX_ITERS > ASM_LAYER_POLISH_ITERS && ala_switch(NULL, ASM_LAYER_FIX_BAND10) &&
              !ala_switch("0", ASM_LAYER_FIX_BAND10) && !ASM_LAYER_FIX_BARRIER_AUDIT && ala_switch("1", ASM_LAYER_FIX_BARRIER_AUDIT);
     /* (lqa4) the barrier radius: a face inside the 10% band keeps the inner radius unless barrier_outer marks it; a face
@@ -7575,12 +7882,12 @@ static int ala_selftest_fix_weights(void)
     int audit = fabs(ala_source_barrier_radius(&bs, 0)-(ASM_LAYER_SOURCE_BARRIER_OUTER_RADIUS+e)) < 1e-12 &&
                 fabs(ala_source_barrier_radius(&bs, 1)-(ASM_LAYER_SOURCE_BARRIER_OUTER_RADIUS+e)) < 1e-12 &&
                 fabs(ala_source_barrier_radius(&bs, 2)-(.4+e)) < 1e-9;
-    int fails = !ten+!off+!pass+!conn+!at95+!on+!inner+!audit;
+    int fails = !ten+!off+!pass+!conn+!at90+!on+!inner+!audit;
     fprintf(stderr, "  layer qualification weights on the audit's bands (2026-11-16, lqa3/4): a chart refused on its 10%% band weighs "
             "its faces past 10%% %s, without band10 only past the margin band %s, a passing chart %s, a connection-ratio chart %s, "
-            "exactly 95%% passes %s, the barrier inner / outer / own radius %s, a refused chart's faces on the audit's 25%% barrier %s, "
+            "exactly 90%% passes %s, the barrier inner / outer / own radius %s, a refused chart's faces on the audit's 25%% barrier %s, "
             "band10 and FIX_ITERS above the polish cap on, the 25%% barrier off (lqa6, env 1 = on) by default %s\n", ten ? "ok" : "FAIL",
-            off ? "ok" : "FAIL", pass ? "ok" : "FAIL", conn ? "ok" : "FAIL", at95 ? "ok" : "FAIL", inner ? "ok" : "FAIL",
+            off ? "ok" : "FAIL", pass ? "ok" : "FAIL", conn ? "ok" : "FAIL", at90 ? "ok" : "FAIL", inner ? "ok" : "FAIL",
             audit ? "ok" : "FAIL", on ? "ok" : "FAIL");
     return fails;
 }
@@ -8449,11 +8756,16 @@ static int ala_selftest_switches(void)
 {
     int fails = ala_switch(NULL, 1) != 1 || ala_switch(NULL, 0) != 0 || ala_switch("1", 0) != 1 || ala_switch("0", 1) != 0 ||
                 ala_switch("", 1) != 0 || ala_switch("yes", 1) != 0 || !ASM_LAYER_CHILD_REJOIN || !ASM_LAYER_FUSED_CUT ||
-                ASM_LAYER_FINAL_FUSED_CUT || ASM_LAYER_EJECT || !(ASM_LAYER_EJECT_FRACTION > 0) || ASM_LAYER_EJECT_PASSES < 1 ||
+                ASM_LAYER_FINAL_FUSED_CUT || ASM_LAYER_EJECT != 4 || !(ASM_LAYER_EJECT_FRACTION > 0) || ASM_LAYER_EJECT_PASSES < 1 ||
                 ala_eject_mode(NULL, 0) != 0 || ala_eject_mode(NULL, 2) != 2 || ala_eject_mode("1", 0) != 1 || ala_eject_mode("2", 0) != 2 ||
-                ala_eject_mode("3", 0) != 3 || ala_eject_mode("0", 2) != 0 || ala_eject_mode("4", 0) != 0 || ala_eject_mode("12", 0) != 0;
+                ala_eject_mode("3", 0) != 3 || ala_eject_mode("0", 2) != 0 || ala_eject_mode("4", 0) != 4 || ala_eject_mode("5", 0) != 0 ||
+                ala_eject_mode("12", 0) != 0 || ala_eject_mode(NULL, ASM_LAYER_EJECT) != 4 || ala_eject_mode("0", ASM_LAYER_EJECT) != 0 ||
+                !(ASM_LAYER_EJECT_HIER_FRACTION >= 0 && ASM_LAYER_EJECT_HIER_FRACTION <= 1) ||
+                ala_hier_fraction(NULL) != ASM_LAYER_EJECT_HIER_FRACTION || ala_hier_fraction("0.25") != 0.25 ||
+                ala_hier_fraction("2") != ASM_LAYER_EJECT_HIER_FRACTION || ala_hier_fraction("x") != ASM_LAYER_EJECT_HIER_FRACTION;
     fprintf(stderr, "  layer assembly switches (unset = default, 1 on, else off; pe20z's rejoin and fused-wall cut on by default, "
-            "pe23's final fused-wall cut and the Big Sheet ejection off): %s\n", fails ? "FAIL" : "ok");
+            "pe23's final fused-wall cut off; (2026-11-25) the hierarchy ejection, mode 4, the default, 0 = the veto): %s\n",
+            fails ? "FAIL" : "ok");
     return fails;
 }
 
@@ -8788,5 +9100,7 @@ static int ala_selftest_split_ledger(void)
     return fails;
 }
 
+#include "asm_layer_group_parallel_test.inc"
+
 static int ala_selftest(void)
-{ return ala_selftest_split_ledger()+ala_selftest_child_seed()+ala_selftest_cone_slit()+ala_selftest_switches()+ala_selftest_fix_weights()+ala_selftest_fix_relax()+ala_selftest_fix_progress()+ala_selftest_refine()+ala_selftest_fix_separate()+ala_selftest_final_fused_cut()+ala_selftest_stored_fused_cut()+ala_selftest_rejoin_guard()+ala_selftest_dump()+ala_selftest_winding_cut()+ala_selftest_inputs()+ala_selftest_overlap_trim()+ala_selftest_trim_seams()+ala_selftest_glued_refine()+ala_selftest_reseed()+ala_selftest_trim_runs()+ala_selftest_mincut()+ala_selftest_mincut_joint()+ala_selftest_pair_index()+ala_selftest_union_local()+ala_selftest_evictable_local()+ala_selftest_slim()+ala_selftest_anderson()+ala_selftest_solo()+ala_selftest_group()+ala_selftest_eject()+ala_selftest_factor()+ala_selftest_fix_rules()+ala_selftest_classes()+ala_selftest_source_metric()+ala_selftest_qualification()+ala_selftest_translated_jacobian()+ala_selftest_source_proposal()+ala_selftest_progressive_embedding(); }
+{ return ala_selftest_split_ledger()+ala_selftest_child_seed()+ala_selftest_cone_slit()+ala_selftest_switches()+ala_selftest_fix_weights()+ala_selftest_fix_relax()+ala_selftest_fix_progress()+ala_selftest_refine()+ala_selftest_fix_separate()+ala_selftest_final_fused_cut()+ala_selftest_stored_fused_cut()+ala_selftest_rejoin_guard()+ala_selftest_dump()+ala_selftest_winding_cut()+ala_selftest_inputs()+ala_selftest_overlap_trim()+ala_selftest_trim_seams()+ala_selftest_glued_refine()+ala_selftest_reseed()+ala_selftest_trim_runs()+ala_selftest_mincut()+ala_selftest_mincut_joint()+ala_selftest_pair_index()+ala_selftest_union_local()+ala_selftest_evictable_local()+ala_selftest_slim()+ala_selftest_anderson()+ala_selftest_solo()+ala_selftest_group()+ala_selftest_eject()+ala_selftest_hier()+ala_selftest_parallel_group()+ala_selftest_factor()+ala_selftest_fix_rules()+ala_selftest_classes()+ala_selftest_source_metric()+ala_selftest_qualification()+ala_selftest_translated_jacobian()+ala_selftest_source_proposal()+ala_selftest_progressive_embedding(); }

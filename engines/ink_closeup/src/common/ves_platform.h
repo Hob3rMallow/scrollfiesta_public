@@ -466,6 +466,14 @@ static inline const char *ves_path_basename(const char *path)
  * ================================================================ */
 
 int ves_ensure_parent_dir(const char *filepath);
+/* ves_flush_file(): the file's data on the disk (FlushFileBuffers / fsync) -- call it before renaming a just-written file
+ * into place, so a power cut leaves the old or the new file, never one full of zero bytes (2026-11-06).
+ * Returns 0 on success, -1 on failure (a missing file or a directory). */
+int ves_flush_file(const char *path);
+
+/* ves_flush_fp(): fflush + the same, for a FILE still open (an in-place or appended write). 0 on success, -1 on failure. */
+int ves_flush_fp(FILE *fp);
+
 
 /* ================================================================
  * Subprocess execution: ves_run_subprocess()

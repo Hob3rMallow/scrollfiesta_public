@@ -90,9 +90,82 @@ static int anp_rounding_selftest(void)
     return failures;
 }
 
+/* (v22d) the witness rounding bound.  A seam whose witnesses extrapolate across sliver trim faces (aff_trim's weights,
+ * the inverse of the face times its gap) is moved rigidly by anp_frame and a slot shift onto a ~1.5e7 vox layout, as the
+ * winding ribbon of a 42^3 slab is.  Weights in the hundreds stay inside the v22c bound (measured: 0 of 200 moves with
+ * weights up to ~3e3), so each seam carries one near-degenerate face (height 1e-5..6e-5 vox, weights ~1e4..3e5): the
+ * PHerc0175A slab 01 seam's +6.9e-6 needs about that.  The v22c bound must refuse some of these pure rounding moves, the
+ * witness bound none, and no energy change may exceed the witness bound; a vertex moved 1 vox along a moderate witness's
+ * residual after the move must still be refused. */
+static uint64_t anp_test_rng(uint64_t *s){*s^=*s<<13;*s^=*s>>7;*s^=*s<<17;return *s;}
+static double anp_test_unit(uint64_t *s){return (double)(anp_test_rng(s)>>11)*(1.0/9007199254740992.0);}
+static int anp_witness_rounding_selftest(void)
+{
+    enum {NW=24,NV=8*NW,TRIALS=200};
+    static AsmWitness wit[NW];static double uv[2*NV],moved[2*NV];
+    int failures=0,real_refused=0;size_t refused_v22c=0,refused_v22d=0;double worst=0,worst_weight=0;
+    uint64_t seed=0x9E3779B97F4A7C15ull;
+    for(int trial=0;trial<=TRIALS;trial++){
+        AsmFieldSeam seam;AsmField field;
+        memset(wit,0,sizeof wit);memset(&seam,0,sizeof seam);memset(&field,0,sizeof field);
+        seam.count=NW;seam.complete=seam.parity=seam.source_run=1;seam.required=1;
+        field.seams=&seam;field.n_seams=1;field.witness=wit;field.n_witness=NW;
+        const double bx=1.2e7+1e5*anp_test_unit(&seed),by=3.4e6+1e5*anp_test_unit(&seed);
+        for(int k=0;k<NW;k++){
+            AsmWitness *w=wit+k;w->valid=1;w->weight=.5+anp_test_unit(&seed);
+            for(int d=0;d<2;d++){
+                /* p0,p1,p2: a sliver trim face (height h); p3: the other side's vertex, across the gap g, off by <= .3 */
+                int v0=8*k+4*d;
+                double th=6.283185307179586*anp_test_unit(&seed),c=cos(th),s=sin(th);
+                double h=k==0 && d==0?1e-5+5e-5*anp_test_unit(&seed):.002+.008*anp_test_unit(&seed),g=1+2*anp_test_unit(&seed);
+                double p0[2]={bx+100*anp_test_unit(&seed),by+100*anp_test_unit(&seed)};
+                double e1[2]={c,s},e2[2]={.5*c-h*s,.5*s+h*c},gap[2]={-g*s,g*c};
+                double det=e1[0]*e2[1]-e1[1]*e2[0];
+                double a=(gap[0]*e2[1]-gap[1]*e2[0])/det,b=(e1[0]*gap[1]-e1[1]*gap[0])/det;
+                double off[2]={.6*anp_test_unit(&seed)-.3,.6*anp_test_unit(&seed)-.3};
+                uv[2*v0]=p0[0];uv[2*v0+1]=p0[1];
+                uv[2*(v0+1)]=p0[0]+e1[0];uv[2*(v0+1)+1]=p0[1]+e1[1];
+                uv[2*(v0+2)]=p0[0]+e2[0];uv[2*(v0+2)+1]=p0[1]+e2[1];
+                uv[2*(v0+3)]=p0[0]+gap[0]+off[0];uv[2*(v0+3)+1]=p0[1]+gap[1]+off[1];
+                for(int j=0;j<4;j++)w->vertex[d][j]=v0+j;
+                w->coefficient[d][0]=1-a-b;w->coefficient[d][1]=a;w->coefficient[d][2]=b;
+                w->coefficient[d][3]=-(w->coefficient[d][0]+w->coefficient[d][1]+w->coefficient[d][2]);
+                worst_weight=fmax(worst_weight,fabs(1-a-b)+fabs(a)+fabs(b));
+            }
+        }
+        AnpRegion r;memset(&r,0,sizeof r);
+        double th=6.283185307179586*anp_test_unit(&seed);
+        r.cosine=cos(th);r.sine=sin(th);r.mirror=(int)(anp_test_rng(&seed)&1);r.origin[0]=bx;r.origin[1]=by;
+        const double shift[2]={1.4e7+1e6*anp_test_unit(&seed),2e5*anp_test_unit(&seed)};
+        double extent=0;
+        for(int v=0;v<NV;v++){
+            double p[2];anp_frame(&r,uv+2*v,p);
+            moved[2*v]=p[0]+shift[0];moved[2*v+1]=p[1]+shift[1];
+            extent=fmax(extent,fmax(fmax(fabs(uv[2*v]),fabs(uv[2*v+1])),fmax(fabs(moved[2*v]),fabs(moved[2*v+1]))));
+        }
+        if(trial==TRIALS){   /* a real move: witness 1's far vertex (row 0) 1 vox along its residual after the move */
+            double res[2];AsmField_residual(wit+1,0,moved,res);double n=hypot(res[0],res[1]);size_t tip=(size_t)wit[1].vertex[0][3];
+            if(n>0){moved[2*tip]-=res[0]/n;moved[2*tip+1]-=res[1]/n;}
+        }
+        AsmSeamMeasure old,next;AsmField_seam(&field,0,uv,&old);AsmField_seam(&field,0,moved,&next);
+        double bound=anp_seam_witness_tolerance(&field,0,uv,extent,&old);
+        int v22c=anp_seam_regressed(&old,&next,1,1,extent),v22d=v22c && anp_seam_regressed_within(&old,&next,1,1,bound);
+        if(trial<TRIALS){
+            double ratio=fabs(next.energy-old.energy)/bound;worst=fmax(worst,ratio);
+            refused_v22c+=(size_t)v22c;refused_v22d+=(size_t)v22d;
+            if(!old.pass || !next.pass || !(ratio<=1))failures++;
+        }else real_refused=v22d;
+    }
+    int okay=!failures && refused_v22c>0 && !refused_v22d && real_refused;
+    fprintf(stderr,"  region pack witness rounding (v22d): %d rigid moves at extent ~1.5e7 (weights up to %.0f): v22c refused %zu, "
+                   "the witness bound %zu, worst |dE|/bound %.3g; a 1 vox real move refused %d: %s\n",
+            TRIALS,worst_weight,refused_v22c,refused_v22d,worst,real_refused,okay?"ok":"FAIL");
+    return !okay;
+}
+
 static int anp_selftest(void)
 {
-    enum {N=9,NV=N*N,NF=2*(N-1)*(N-1),NC=5};int failures=anp_ribbon_selftest()+anp_rounding_selftest();
+    enum {N=9,NV=N*N,NF=2*(N-1)*(N-1),NC=5};int failures=anp_ribbon_selftest()+anp_rounding_selftest()+anp_witness_rounding_selftest();
     for(int test=0;test<25;test++){
         Arena_T arena=Arena_new();AsmRun run={0};run.arena=arena;run.continuity_ready=1;
         AsmChart charts[NC]={{0}};AsmRelation rels[3]={{0}};AsmCorr corr[3*N]={{0}};

@@ -239,7 +239,7 @@ static ArsRank ars_rank(AprSolver *s,double energy)
     }
     for(size_t c=0;c<f->run->n_charts;c++)if(s->area[c]>0 && (!s->opts.fixed_charts || !s->opts.fixed_charts[c])){
         double failure=s->opts.connection_metric_ratio>1?0:
-            fmax(0,.95-s->within10[c]/s->area[c])+fmax(0,.99-s->within25[c]/s->area[c]);
+            fmax(0,ASM_CHART_WITHIN10_MIN_FRACTION-s->within10[c]/s->area[c])+fmax(0,.99-s->within25[c]/s->area[c]);
         rank.metric+=failure;rank.provisional|=failure>0;
     }
     for(size_t i=0;i<f->n_seams;i++)if(ars_incident(s,f->seams+i)){

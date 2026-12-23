@@ -1699,9 +1699,12 @@ static int asjt_end_to_end(void)
     return bad;
 }
 
+#include "asm_assembly_merge.inc"
+
 int AsmSegJoin_selftest(void)
 {
     int fails = asj_fit_selftest();
     fails += asjt_end_to_end();
+    fails += AsmMerge_selftest();
     return fails;
 }

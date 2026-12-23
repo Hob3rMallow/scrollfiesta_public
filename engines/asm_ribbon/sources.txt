@@ -1,3 +1,4 @@
+src/assemble/asm_assembly_merge.inc
 src/assemble/asm_audit.c
 src/assemble/asm_audit.h
 src/assemble/asm_axis.c
@@ -55,6 +56,7 @@ src/assemble/asm_grow_checkpoint.inc
 src/assemble/asm_grow_checkpoint_case_test.inc
 src/assemble/asm_grow_checkpoint_inputs.inc
 src/assemble/asm_grow_checkpoint_test.inc
+src/assemble/asm_grow_crumbs.inc
 src/assemble/asm_grow_join.inc
 src/assemble/asm_grow_target.inc
 src/assemble/asm_grow_target_cert.inc
@@ -79,6 +81,8 @@ src/assemble/asm_join_tri_windows.inc
 src/assemble/asm_join_tri_windows_test.inc
 src/assemble/asm_layer_cut.c
 src/assemble/asm_layer_cut.h
+src/assemble/asm_layer_group_parallel.inc
+src/assemble/asm_layer_group_parallel_test.inc
 src/assemble/asm_layer_winding.c
 src/assemble/asm_layer_winding.h
 src/assemble/asm_layer_winding_barrier.inc

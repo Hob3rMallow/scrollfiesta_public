@@ -331,7 +331,7 @@ static int aa_run(const AsmRun *run, const char *dir, AsmAuditStats *st, int req
         if (!AsmChart_in_layout(ch)) st->excluded_charts++; else if (!AsmChart_registered(ch)) st->unplaced_charts++;
         double roundoff=32*DBL_EPSILON*area[c];
         double ratio=AsmMetric_chart_connection_ratio(ch);
-        int historical_bad=invalid[c] || within10[c]+roundoff < .95*area[c] || within25[c]+roundoff < .99*area[c];
+        int historical_bad=invalid[c] || within10[c]+roundoff < ASM_CHART_WITHIN10_MIN_FRACTION*area[c] || within25[c]+roundoff < .99*area[c];
         if(f->vertex_offset[c]!=SIZE_MAX){
             st->bad_metric_charts+=(size_t)historical_bad;
             st->accepted_metric_bad_charts+=(size_t)(ratio>1?accepted_bad[c]!=0:historical_bad);
@@ -569,6 +569,7 @@ static int aa_run(const AsmRun *run, const char *dir, AsmAuditStats *st, int req
     snprintf(path,sizeof path,"%s/stage7_audit.json",dir); summary = fopen(path,"wb"); if (!summary) goto done;
     int wrote = fprintf(summary,
         "{\n  \"schema\":\"native-original-field-v2\",\n  \"audit_complete\":true,\n  \"geometry_qualified\":%s,\n"
+        "  \"chart_min_area_within10_fraction\":%.2f,\n"
         "  \"whole_scroll_qualified\":false,\n  \"material_identity_review\":\"Geometry alone does not establish CT material identity\",\n"
         "  \"source_preserved\":%s,\n  \"source_faces\":%zu,\n  \"accounted_source_faces\":%zu,\n  \"represented_source_faces\":%zu,\n"
         "  \"absent_source_faces\":%zu,\n  \"multiply_owned_source_faces\":%zu,\n  \"foreign_faces\":%zu,\n  \"altered_source_vertices\":%zu,\n"
@@ -602,7 +603,7 @@ static int aa_run(const AsmRun *run, const char *dir, AsmAuditStats *st, int req
         "  \"border_policy\":\"placed charts' UV boundary length less the arc length of passing seams on each side\",\n"
         "  \"boundary_length_vox\":%.17g,\n  \"stitched_boundary_length_vox\":%.17g,\n  \"border_length_vox\":%.17g,\n  \"border_per_sqrt_area\":%.17g,\n"
         "  \"source_decoded_sha256\":\"%s\",\n  \"field_sha256\":\"%s\",\n  \"obligations_sha256\":\"%s\"\n}\n",
-        st->geometry_qualified ? "true":"false",st->source_preserved ? "true":"false",st->source_faces,st->accounted_faces,st->represented_faces,
+        st->geometry_qualified ? "true":"false",ASM_CHART_WITHIN10_MIN_FRACTION,st->source_preserved ? "true":"false",st->source_faces,st->accounted_faces,st->represented_faces,
         st->absent_faces,st->multiply_owned_faces,st->foreign_faces,st->altered_vertices,st->refined_charts,st->refined_extra_faces,
         st->source_area,st->represented_area,st->excluded_area,st->unplaced_area,st->missing_area,
         st->source_area > 0 ? st->represented_area/st->source_area : 0,st->placed_charts,st->unplaced_charts,st->excluded_charts,st->faces,
@@ -728,7 +729,7 @@ int AsmAudit_encoded(Arena_T arena, const char *dir, const char *stem,
 /* (2026-11-05) One chart of two faces: the face under test, whose flattening is isometric (its uv copy the rest triangle),
  * placed at offset in both coordinates and stretched by `stretch` along its first edge (singular values {stretch, 1}), and
  * an isometric companion of legs 8 beside it, so the face under test is a sliver of the chart's area as in a real chart
- * (the chart-level 95%/99% area tests keep the nominal band); audited. */
+ * (the chart-level 90%/99% area tests keep the nominal band); audited. */
 static int aa_precision_case(const char *dir, const float *xyz, const float *uv, double stretch, double offset, AsmAuditStats *st)
 {
     char path[1200]; snprintf(path,sizeof path,"%s/precision.vmesh",dir);

@@ -59,6 +59,45 @@ static const char *const agc_exact_parent_sha[]={
 #elif defined(__aarch64__)
     "f1b23ad34014dec6b164db57d4946ca6201600d5e9181a65f40168b1269d65b5",
 #endif
+    /* (2026-11-25) the slab grow-join record itself (sheet_assemble_20261123_slab_grow_join): the crumb-pass release is
+     * that record with the crumb pass after the rounds -- the same rounds and the same checkpoint ABI -- so a record
+     * checkpoint resumes here at any phase boundary (a FINAL one runs only the crumb pass, the re-pack and the exports). */
+#ifdef _WIN32
+    "af1007b06ca388d9d3ac22b7c05daf5cc34794fce48944e019acc56aa90e6b76",
+    /* (2026-11-24) the crop A/B's base build v2 (x64 9a415255: the record's rounds bit for bit plus grow_pieces.csv):
+     * its crop checkpoints resume here, so this exact binary is checked against the A/B's arms on real data */
+    "9a415255c639d471bc6ac8b75f0547b43160c9573bb67d50c43ade105ce325bf",
+#elif defined(__aarch64__)
+    "4aaa70327cdb091e308ccdf40ab413e6ea3df843534ceb2f09c83a8ab6b6021f",
+#endif
+    /* (2026-12-01, afgw8) afgw6 (sheet_assemble_20261129_asmfrag_eject4_gw5) and afgw7 (..._v22d): the same rounds and the
+     * same checkpoint state as this engine.  afgw7 differs from afgw6 only in the region pack's refusal bound, which runs
+     * before any checkpoint and is skipped on a resume; afgw8 differs from afgw7 only in the growth admission's scheduling.
+     * So their checkpoints resume here at any phase boundary: PHerc0175A slab 02's (the afgw6c twin's), slab 01's (afgw7c). */
+#ifdef _WIN32
+    "5a29a9ac86f3ec4197edf65e46a2e08a9776e90b566d4a5307ce6dbfd6490149",
+    "347a8f62aec79385bd8db1eb8f923932a5c2a20c8f1c24ab596c8f1cfd9fa4d5",
+    /* (afgw8b) afgw8 itself: afgw8b changes only the growth admission's material estimate (scheduling) */
+    "fcbc8e6d9183eb12f0f0ecd0cd418870397a773ee846a1589f919860c9d0824f",
+#elif defined(__aarch64__)
+    "46f300d7eccbf87c994a8c7ce0b36f6cb937f5e87f681bf5dfb025bd1a4ecff4",
+    "764da65f56c45f7b9fed3d029e7dabb8376e178b3b4819f8f906df1c6c3783b0",
+    "db2c325c9d1a593dd5d3785856df65bb5b4bcceec11a047fc8b268b245ce2bf4",
+#endif
+    /* (2026-12-10, gjheap) afgw8b area90 (sheet_assemble_20261209_afgw8b_area90) and the record built on it, its parallel
+     * layer grouping (sheet_assemble_20261210_afgw8b_area90_parallel_groups): the same rounds and checkpoint state as this
+     * engine, which changes only where the growth's band buffers live.  The PHerc0257 42^3 take-in's round-1 checkpoint
+     * (area90's) resumes here. */
+#ifdef _WIN32
+    "09f96ff698a6eab67d46a37937f684bd4b9f2c08f39fa563d47115e060d43ba6",
+    "25c4822c53ac243e7590e731b1e19bd39f60b79191c96a39a4ee470e967c691a",
+    /* (2026-12-11, gjheap2) the gjheap candidate (sheet_assemble_20261210_afgw8b_area90_gjheap), which runs the PHerc0257
+     * take-in's rounds past round 0: the same rounds and checkpoint state */
+    "27ba309901246e5de75ddc48bda4a513860c003002865a3c533b2283eb55b908",
+#elif defined(__aarch64__)
+    "e96e83d31c266d9bd84b3e3a72a363d3636832ec5e2133fa8f74bab414841be3",
+    "493708f3ef53e6410ac2b335c6721ce4839ce8081fae48b1db815de44c76fdc4",
+#endif
     "6e9b1a02bfc2d6b4ded3402da5aeece75ad5f0a8ee350fcf41bc8e20bc165f52",
                                                  "fb4ee3a1117f4c7c2a8c0309748795f3770b7e982985b59016e545ddd8094cc0",
                                                  /* (2026-10-28) speed bl5 a4aa8e6: x64, AArch64 build */

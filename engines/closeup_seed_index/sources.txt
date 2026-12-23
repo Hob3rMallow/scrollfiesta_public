@@ -1,0 +1,14 @@
+src/common/arena.c
+src/common/arena.h
+src/common/except.c
+src/common/except.h
+src/common/json_read.c
+src/common/json_read.h
+src/common/mesh_bin.c
+src/common/mesh_bin.h
+src/common/mesh_bin_mapped.inc
+src/common/ves_platform.c
+src/common/ves_platform.h
+src/flatten/closeup_seed.c
+src/flatten/closeup_seed.h
+src/tools/closeup_seed_index.c

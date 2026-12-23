@@ -6,7 +6,8 @@
  *                           one), shared or exclusive, polled every 50 ms until the timeout; the very calls Python
  *                           makes, so the two exclude each other
  *   write_json_atomic       json.dumps(indent=1, ensure_ascii=False) + '\n' in text mode through '<name>.<uuid>.tmp',
- *                           replaced with the 5 s retry while a reader denies delete sharing, then its history hook
+ *                           replaced while a reader denies delete sharing: 50 ms polls for 5 s as before, then waited
+ *                           out with status lines up to CP_REPLACE_WAIT_S (2026-11-29), then its history hook
  *   annotator_history       a request's state / request / accept / review / progress file republishes its entry in
  *                           its lines' history/<fnv1a64(line)>.json (records/<id>.lock, then every line's lock in
  *                           sorted order; entries newest id first)
@@ -16,6 +17,10 @@
  * tests drive it). */
 
 #include "sha256.h"
+#ifdef _WIN32
+#include <restartmanager.h>                              /* who holds a file a replace waits for (status text only) */
+#pragma comment(lib, "rstrtmgr.lib")
+#endif
 #ifndef _WIN32
 #include <fcntl.h>
 #include <signal.h>
@@ -179,6 +184,109 @@ static int cp_rec_finite(const Pv *v)
 }
 
 static int cp_history_changed(Cp *cp, const char *path);
+static const char *cp_base(const char *p);              /* below */
+static void cp_report(const char *text);                 /* below: the orchestrator's status line */
+
+/* (2026-11-29) a replace that a reader refuses is waited out, not failed after 5 s.  At 23:38 EST 11-29 ~54 accept and
+ * discard updates read the ~3 MB annotator config (readerv2_annotate.json) outside config.lock while one of them replaced
+ * it under the lock.  Windows refuses the rename while any reader has the file open without delete sharing (Python's
+ * open, the C runtime's fopen); the reads overlapped for over 5 s, and the user's discard of cu20261128T184308Z_889cba
+ * failed with "PermissionError: [WinError 5] replacing ..." after it had waited its turn (its retry went through).  The
+ * first CP_REPLACE_QUICK_S keep the old 50 ms polls; after that it polls every 500 ms, says what it waits for on the
+ * status line every CP_REPLACE_NOTE_S (the file, and its holders when Windows' Restart Manager can name them), and gives
+ * up after CP_REPLACE_WAIT_S: a reader that holds a record that long is stuck, and the failure names it (the decision
+ * stays for a retry).  Only the batch engine waits this long; the Python launcher keeps its 5 s. */
+#define CP_REPLACE_WAIT_S 600.0
+#define CP_REPLACE_QUICK_S 5.0
+#define CP_REPLACE_NOTE_S 30.0
+#ifdef _WIN32                                            /* a POSIX rename replaces under open readers: nothing to wait */
+static double cp_replace_wait_s = CP_REPLACE_WAIT_S;    /* the selftest shortens these two */
+static double cp_replace_quick_s = CP_REPLACE_QUICK_S;
+static volatile long cp_replace_notes;                   /* status lines said (the selftest's reader waits for one) */
+
+/* the processes that have `path` open, as Windows' Restart Manager lists them: "Python (pid 1234), annotator (pid 99)",
+ * "3 processes" when more than it can list, "" when it cannot say (another user's process, the API refused) */
+static void cp_file_holders(const char *path, char *out, size_t cap)
+{
+    if (!cap) return;
+    out[0] = 0;
+    DWORD session = 0;
+    WCHAR key[CCH_RM_SESSION_KEY + 1];
+    memset(key, 0, sizeof key);
+    if (RmStartSession(&session, 0, key) != ERROR_SUCCESS) return;
+    WCHAR wpath[2600];
+    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, (int)(sizeof wpath / sizeof wpath[0]))) {
+        LPCWSTR files[1];
+        files[0] = wpath;
+        if (RmRegisterResources(session, 1, files, 0, NULL, 0, NULL) == ERROR_SUCCESS) {
+            RM_PROCESS_INFO info[4];
+            UINT need = 0, have = (UINT)(sizeof info / sizeof info[0]);
+            DWORD reasons = 0;
+            DWORD rc = RmGetList(session, &need, &have, info, &reasons);
+            if (rc == ERROR_SUCCESS) {
+                size_t used = 0;
+                for (UINT i = 0; i < have && used + 1 < cap; i++) {
+                    char name[CCH_RM_MAX_APP_NAME + 1];
+                    if (!WideCharToMultiByte(CP_UTF8, 0, info[i].strAppName, -1, name, (int)sizeof name, NULL, NULL))
+                        snprintf(name, sizeof name, "?");
+                    int k = snprintf(out + used, cap - used, "%s%s (pid %lu)", i ? ", " : "", name,
+                                     (unsigned long)info[i].Process.dwProcessId);
+                    if (k < 0) break;
+                    used += (size_t)k;
+                }
+            } else if (rc == ERROR_MORE_DATA) {
+                snprintf(out, cap, "%u processes", need);
+            }
+        }
+    }
+    RmEndSession(session);
+}
+#endif
+
+/* os.replace(tmp, path) for write_json_atomic, waiting out readers that deny delete sharing (see CP_REPLACE_WAIT_S) */
+static int cp_replace_waiting(Cp *cp, const char *tmp, const char *path)
+{
+#ifdef _WIN32
+    const double t0 = ves_clock_sec();
+    double next_note = t0 + cp_replace_quick_s;
+    int noted = 0;
+    for (;;) {
+        if (MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) break;
+        DWORD e = GetLastError();
+        const double waited = ves_clock_sec() - t0;
+        const int sharing = e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION;
+        if (!sharing || waited >= cp_replace_wait_s) {
+            char who[400] = "";
+            if (sharing) cp_file_holders(path, who, sizeof who);
+            remove(tmp);
+            if (!sharing) return cp_fail(cp, "PermissionError: [WinError %lu] replacing %s", (unsigned long)e, path);
+            return cp_fail(cp, "PermissionError: [WinError %lu] replacing %s (still open after %.0f s%s%s)",
+                           (unsigned long)e, path, waited, who[0] ? ", held by " : "", who);
+        }
+        if (ves_clock_sec() >= next_note) {
+            char who[400], note[800];
+            cp_file_holders(path, who, sizeof who);
+            snprintf(note, sizeof note, "Waiting for %s to close %s (%.0f s)", who[0] ? who : "a reader", cp_base(path),
+                     waited);
+            cp_report(note);
+            InterlockedIncrement(&cp_replace_notes);
+            noted = 1;
+            next_note = ves_clock_sec() + CP_REPLACE_NOTE_S;
+        }
+        Sleep(waited < cp_replace_quick_s ? 50 : 500);
+    }
+    if (noted) {                                         /* the status line moves on from the wait */
+        char note[400];
+        snprintf(note, sizeof note, "Replaced %s after %.0f s", cp_base(path), ves_clock_sec() - t0);
+        cp_report(note);
+    }
+    return CP_OK;
+#else
+    if (!rename(tmp, path)) return CP_OK;
+    remove(tmp);
+    return cp_fail(cp, "OSError: replacing %s", path);
+#endif
+}
 
 /* write_json_atomic(path, value, allow_nan) */
 static int cp_write_json_atomic(Cp *cp, const char *path, const Pv *v, int allow_nan, int hook)
@@ -193,27 +301,21 @@ static int cp_write_json_atomic(Cp *cp, const char *path, const Pv *v, int allow
     char u[33], tmp[2600];
     cp_uuid_hex(u);
     snprintf(tmp, sizeof tmp, "%s.%s.tmp", path, u);
+    const char *body = pv_file_text(cp->arena, v);
     FILE *fp = fopen(tmp, "wb");
-    int bad = !fp || cp_lb_put_text(fp, pv_file_text(cp->arena, v));
+    /* (2026-11-25) one buffer for the whole text: the default 4 KB stream buffer wrote the ~3 MB annotator config (under
+     * closeups/config.lock) in ~750 WriteFile calls, each one throttled by the cache manager while the D: array is busy;
+     * an accept sat ~20 min in this write holding the lock. The bytes are unchanged (cp_lb_put_text's CRLF). */
+    if (fp) {
+        size_t len = strlen(body), want = len + len / 16 + 4096;
+        if (want > BUFSIZ) setvbuf(fp, NULL, _IOFBF, want);
+    }
+    int bad = !fp || cp_lb_put_text(fp, body);
     if (!bad) bad = ves_flush_fp(fp) != 0;                /* 2026-11-06 power cut: on the disk before the rename */
     if (fp && fclose(fp)) bad = 1;
     if (bad) { remove(tmp); return cp_fail(cp, "OSError: cannot write %s", tmp); }
-    double deadline = ves_clock_sec() + 5;
-    for (;;) {
-#ifdef _WIN32
-        if (MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) break;
-        DWORD e = GetLastError();
-        if ((e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION) || ves_clock_sec() >= deadline) {
-            remove(tmp);
-            return cp_fail(cp, "PermissionError: [WinError %lu] replacing %s", (unsigned long)e, path);
-        }
-        Sleep(50);
-#else
-        if (!rename(tmp, path)) break;
-        remove(tmp);
-        return cp_fail(cp, "OSError: replacing %s", path);
-#endif
-    }
+    int replaced = cp_replace_waiting(cp, tmp, path);   /* cp_fail's code, as the loop it replaces returned it */
+    if (replaced) return replaced;
     return hook ? cp_history_changed(cp, path) : CP_OK;
 }
 
@@ -612,6 +714,35 @@ typedef struct CpPidLock {
     int held;
 } CpPidLock;
 
+/* closeup_place_orch.inc (included after this file): a waiting orchestrator job claims CP_WAIT_CLAIM_GB while it waits
+ * and its own claim back when the wait ends (closeup_splice.WaitClaim). Declared here (2026-11-25) so the lock waits of
+ * this file and closeup_place_artifacts.inc use it too: ~40 accept updates waiting at closeups/config.lock kept 24 GB
+ * claims each (peak 2.4 GB), the orchestrator saw -1 GB available, and nothing else was admitted. */
+typedef struct CpWaitClaim { const char *why, *jid; double gb; int have; } CpWaitClaim;
+static CpWaitClaim cp_wait_claim(const char *why);
+static void cp_wait_lower(Cp *cp, CpWaitClaim *w);
+static void cp_wait_restore(Cp *cp, CpWaitClaim *w);
+
+/* (2026-11-25) a PID lock's wait, said as closeup_splice.Lock says it: "Waiting for its turn at config.lock, held by pid N
+ * since HH:MM:SS UTC (n s[ of at most W s])". The whole-workspace lock keeps "Waiting for another workspace writer
+ * (n s)". The annotator reads both as "Waiting for the sheet lock" (ann_app.cpp closeup_stage_phase). Until now a
+ * config.lock wait said "Waiting for another workspace writer" too, which hid which lock the queue was on. */
+static void cp_pidlock_note(char *out, size_t cap, const char *path, const char *held, double wait_s, int secs)
+{
+    const char *base = cp_base(path);
+    if (!strcmp(base, "workspace.lock")) {
+        snprintf(out, cap, "Waiting for another workspace writer (%d s)", secs);
+        return;
+    }
+    char pid[64] = "", when[96] = "", holder[200], limit[64] = "";
+    if (sscanf(held, "%63s %95s", pid, when) == 2 && strlen(when) >= 19)
+        snprintf(holder, sizeof holder, "pid %s since %.8s UTC", pid, when + 11);
+    else
+        snprintf(holder, sizeof holder, "another writer");
+    if (wait_s >= 0) snprintf(limit, sizeof limit, " of at most %g s", wait_s);
+    snprintf(out, cap, "Waiting for its turn at %s, held by %s (%d s%s)", base, holder, secs, limit);
+}
+
 static int cp_pid_text(char *out, size_t cap, const char *now)
 {
 #ifdef _WIN32
@@ -633,6 +764,9 @@ static int cp_pidlock_enter(Cp *cp, const char *path, double wait_s, const char 
     if (bs > s) s = bs;
     if (s) { *s = 0; if (cp_mkdir_p(dir)) return cp_fail(cp, "cannot make %s", dir); }
     double t0 = ves_clock_sec(), next_note = t0;
+    /* (2026-11-25) while it waits, the job claims CP_WAIT_CLAIM_GB (closeup_splice.Lock: WaitClaim 'it waits for <name>') */
+    CpWaitClaim wc = cp_wait_claim(cp_ff_fmt(cp->arena, "it waits for %s", cp_base(path)));
+    int waited = 0;
     for (;;) {
         char text[200];
         cp_pid_text(text, sizeof text, now);
@@ -645,12 +779,14 @@ static int cp_pidlock_enter(Cp *cp, const char *path, double wait_s, const char 
             break;
         }
         DWORD e = GetLastError();
-        if (e != ERROR_FILE_EXISTS && e != ERROR_ALREADY_EXISTS && e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)
+        if (e != ERROR_FILE_EXISTS && e != ERROR_ALREADY_EXISTS && e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION) {
+            cp_wait_restore(cp, &wc);
             return cp_fail(cp, "OSError: [WinError %lu] %s", (unsigned long)e, path);
+        }
 #else
         int fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0666);
         if (fd >= 0) { ssize_t w = write(fd, text, strlen(text)); (void)w; close(fd); break; }
-        if (errno != EEXIST) return cp_fail(cp, "OSError: %s", path);
+        if (errno != EEXIST) { cp_wait_restore(cp, &wc); return cp_fail(cp, "OSError: %s", path); }
 #endif
         FILE *fp = fopen(path, "rb");
         if (!fp) { ves_sleep_ms(200); continue; }               /* released or being replaced: look again */
@@ -682,14 +818,24 @@ static int cp_pidlock_enter(Cp *cp, const char *path, double wait_s, const char 
             ves_sleep_ms(200);
             continue;
         }
-        if (wait_s >= 0 && ves_clock_sec() - t0 >= wait_s) return cp_fail(cp, "SystemExit: %s: still locked after %g s", path, wait_s);
+        if (wait_s >= 0 && ves_clock_sec() - t0 >= wait_s) {
+            cp_wait_restore(cp, &wc);
+            return cp_fail(cp, "SystemExit: %s: still locked after %g s", path, wait_s);
+        }
+        if (!waited) { waited = 1; cp_wait_lower(cp, &wc); }
         if (ves_clock_sec() >= next_note) {
-            char note[200];
-            snprintf(note, sizeof note, "Waiting for another workspace writer (%d s)", (int)(ves_clock_sec() - t0));
+            char note[400];
+            cp_pidlock_note(note, sizeof note, path, held, wait_s, (int)(ves_clock_sec() - t0));
             cp_report(note);
             next_note = ves_clock_sec() + 30;
         }
         ves_sleep_ms(2000);
+    }
+    cp_wait_restore(cp, &wc);
+    if (waited) {                                               /* the annotator stops showing it as waiting */
+        char note[200];
+        snprintf(note, sizeof note, "Got its turn at %s after %d s", cp_base(path), (int)(ves_clock_sec() - t0));
+        cp_report(note);
     }
     /* global_writer_gate: the whole-workspace lock excludes every region writer */
     const char *base = cp_base(path);
@@ -914,6 +1060,8 @@ static int cp_set_state(Cp *cp, const char *dir, const Pv *kw, const char *now, 
  * The 900 s wait it replaces failed three PHerc0358 slab a discards on 11-22 behind a burst of accepted-close-up
  * updates. Negative = no limit (cp_pidlock_enter). */
 #define CP_CONFIG_LOCK_WAIT_S (-1.0)
+/* (2026-11-25) publish_region's wait at explorations/workspace.lock (closeup_place_artifacts.inc): no limit either */
+#define CP_PUBLISH_LOCK_WAIT_S (-1.0)
 
 static int cp_edit_config(Cp *cp, const Pv *job, const char *what)
 {
@@ -1163,6 +1311,14 @@ static void cp_hist_test_wait(void *ctx)
 }
 
 #ifdef _WIN32
+/* the publication's test (2026-11-25): a second handle holds explorations/workspace.lock and lets go after 1.5 s */
+static DWORD WINAPI cp_publish_lock_test_release(LPVOID arg)
+{
+    Sleep(1500);
+    cp_unlock((CpLock *)arg);
+    return 0;
+}
+
 /* the config lock's test (2026-11-22): its live holder lets go after 2.5 s, from a second thread (the PID lock has no
  * poll hook); the file may be open in the waiter's read for a moment, so the remove retries */
 static DWORD WINAPI cp_config_lock_test_release(LPVOID arg)
@@ -1170,6 +1326,19 @@ static DWORD WINAPI cp_config_lock_test_release(LPVOID arg)
     const char *path = (const char *)arg;
     Sleep(2500);
     for (int i = 0; i < 200 && remove(path) != 0; i++) Sleep(25);
+    return 0;
+}
+
+/* the replace wait's test (2026-11-29): a reader that holds the record without delete sharing lets go 0.3 s after the
+ * writer says it waits (its first status line; at most 30 s on), so a slow flush of the temporary on a busy disk cannot
+ * put the replace after the release */
+typedef struct CpReplaceTestReader { HANDLE h; long notes0; } CpReplaceTestReader;
+static DWORD WINAPI cp_replace_test_release(LPVOID arg)
+{
+    CpReplaceTestReader *r = (CpReplaceTestReader *)arg;
+    for (int i = 0; i < 600 && InterlockedCompareExchange(&cp_replace_notes, 0, 0) == r->notes0; i++) Sleep(50);
+    Sleep(300);
+    CloseHandle(r->h);
     return 0;
 }
 #endif
@@ -1294,8 +1463,150 @@ static int cp_records_selftest(const char *dir)
 #else
     fprintf(stderr, "[selftest] records: the config lock's live-holder wait needs Win32 threads; checked the constant only\n");
 #endif
+    /* (2026-11-25) a PID lock's wait reads as closeup_splice.Lock's (config.lock named, with its holder), the whole-workspace
+     * lock's as before; both are "Waiting for the sheet lock" in the annotator */
+    {
+        static const struct { const char *path, *held; double wait_s; int secs; const char *want; } notes[] = {
+            {"W/closeups/config.lock", "1234 2026-11-25T18:30:02.123456+00:00 134401018457493406", -1, 30,
+             "Waiting for its turn at config.lock, held by pid 1234 since 18:30:02 UTC (30 s)"},
+            {"W\\closeups\\config.lock", "1234 2026-11-25T18:30:02+00:00 0", 900, 60,
+             "Waiting for its turn at config.lock, held by pid 1234 since 18:30:02 UTC (60 s of at most 900 s)"},
+            {"W/closeups/config.lock", "", -1, 0, "Waiting for its turn at config.lock, held by another writer (0 s)"},
+            {"W/closeups/workspace.lock", "1234 2026-11-25T18:30:02+00:00 0", -1, 90, "Waiting for another workspace writer (90 s)"},
+        };
+        for (size_t i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+            char got[400];
+            cp_pidlock_note(got, sizeof got, notes[i].path, notes[i].held, notes[i].wait_s, notes[i].secs);
+            if (strcmp(got, notes[i].want)) {
+                fprintf(stderr, "[selftest] records: a lock wait reads \"%s\", not \"%s\"\n", got, notes[i].want);
+                fails++;
+            }
+        }
+    }
+    /* (2026-11-25) publish_region waits out a live holder of explorations/workspace.lock (its 30 s limit failed a close-up's
+     * stage after the append), then lists the region; a bounded wait on the same holder gives up, so it really was held */
+    const double publish_wait = CP_PUBLISH_LOCK_WAIT_S;
+    if (!(publish_wait < 0)) {
+        fprintf(stderr, "[selftest] records: the publication's wait is bounded (%g s)\n", publish_wait);
+        fails++;
+    }
+#ifdef _WIN32
+    {
+        char *pws = cp_ff_fmt(a, "%s/publish_ws", dir);
+        char *wl = cp_ff_fmt(a, "%s/explorations/workspace.lock", pws);
+        CpLock holder, probe;
+        if (cp_mkdir_p(cp_ff_fmt(a, "%s/explorations", pws)) ||
+            cpbf_put(cp_ff_fmt(a, "%s/workspace.json", pws), "{\"regions\": [{\"name\": \"A\", \"dir\": \"regions/A\"}]}")) {
+            fprintf(stderr, "[selftest] records: cannot make the publication's workspace\n");
+            fails++;
+        } else if (cp_lock(&cp, wl, 0, 0, &holder)) {
+            fprintf(stderr, "[selftest] records: cannot hold the publication's lock: %s\n", cp.error);
+            fails++;
+        } else {
+            cp.error[0] = 0;
+            if (cp_lock(&cp, wl, 0.3, 0, &probe) != CP_LOCK_BUSY) {
+                fprintf(stderr, "[selftest] records: a bounded wait on the held publication lock did not give up\n");
+                fails++;
+                cp_unlock(&probe);
+            }
+            HANDLE th = CreateThread(NULL, 0, cp_publish_lock_test_release, &holder, 0, NULL);
+            if (!th) {
+                fprintf(stderr, "[selftest] records: cannot start the publication lock's releaser\n");
+                fails++;
+                cp_unlock(&holder);
+            } else {
+                Pv *region = pv_dict(a);
+                pv_set(a, region, "name", pv_str(a, "B"));
+                pv_set(a, region, "dir", pv_str(a, "regions/B"));
+                cp.error[0] = 0;
+                const double t0 = ves_clock_sec();
+                int rc = cp_publish_region(&cp, pws, region);
+                const double took = ves_clock_sec() - t0;
+                WaitForSingleObject(th, INFINITE);
+                CloseHandle(th);
+                int miss2 = 0;
+                Pv *spec = cp_rec_read(&cp, cp_ff_fmt(a, "%s/workspace.json", pws), &miss2);
+                const Pv *regs = spec ? pv_get(spec, "regions") : NULL;
+                if (rc != CP_OK || took < 1.0 || miss2 || !regs || regs->n != 2 || strcmp(cp_bf_str(regs->items[1], "name"), "B")) {
+                    fprintf(stderr, "[selftest] records: publish_region did not wait out its live holder and list the region "
+                            "(rc %d, %.2f s): %s\n", rc, took, cp.error);
+                    fails++;
+                }
+            }
+        }
+    }
+    /* (2026-11-29) write_json_atomic waits out a reader that holds the record without delete sharing, past the quick
+     * window (shortened here to 0.2 s, so the slow poll and its status line run), and gives up on a reader that never
+     * lets go with the file and its holder (this process) named, the old content kept and no temporary left */
+    {
+        const double quick0 = cp_replace_quick_s, wait0 = cp_replace_wait_s;
+        char *rdir = cp_ff_fmt(a, "%s/replace_wait", dir), *rp = cp_ff_fmt(a, "%s/replace_wait/value.json", dir);
+        HANDLE reader = INVALID_HANDLE_VALUE;
+        if (cp_mkdir_p(rdir) || cpbf_put(rp, "{\"v\": 0}\n") ||
+            (reader = CreateFileA(rp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL, NULL)) == INVALID_HANDLE_VALUE) {
+            fprintf(stderr, "[selftest] records: cannot set up the replace wait's reader\n");
+            fails++;
+        } else {
+            cp_replace_quick_s = 0.2;
+            Pv *v1 = pv_dict(a);
+            pv_set(a, v1, "v", pv_int(a, 1));
+            CpReplaceTestReader held = {reader, InterlockedCompareExchange(&cp_replace_notes, 0, 0)};
+            HANDLE th = CreateThread(NULL, 0, cp_replace_test_release, &held, 0, NULL);
+            if (!th) {
+                CloseHandle(reader);
+                fprintf(stderr, "[selftest] records: cannot start the replace wait's releaser\n");
+                fails++;
+            } else {
+                cp.error[0] = 0;
+                const double t0 = ves_clock_sec();
+                int rc = cp_write_json_atomic(&cp, rp, v1, 1, 0);
+                const double took = ves_clock_sec() - t0;
+                WaitForSingleObject(th, INFINITE);
+                CloseHandle(th);
+                const long notes = InterlockedCompareExchange(&cp_replace_notes, 0, 0) - held.notes0;
+                int miss_r = 0;
+                Pv *got = cp_rec_read(&cp, rp, &miss_r);
+                const Pv *gv = got ? pv_get(got, "v") : NULL;
+                if (rc != CP_OK || took < 0.4 || notes < 1 || miss_r || !gv || gv->i != 1) {
+                    fprintf(stderr, "[selftest] records: a held record was not waited out and replaced (rc %d, %.2f s, "
+                            "%ld notes): %s\n", rc, took, notes, cp.error);
+                    fails++;
+                }
+            }
+            cp_replace_wait_s = 0.6;                     /* a reader that never lets go: the bounded wait gives up */
+            HANDLE stuck = CreateFileA(rp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                                       FILE_ATTRIBUTE_NORMAL, NULL);
+            Pv *v2 = pv_dict(a);
+            pv_set(a, v2, "v", pv_int(a, 2));
+            cp.error[0] = 0;
+            int rc2 = stuck == INVALID_HANDLE_VALUE ? CP_OK : cp_write_json_atomic(&cp, rp, v2, 1, 0);
+            char err[sizeof cp.error];
+            snprintf(err, sizeof err, "%s", cp.error);
+            if (stuck != INVALID_HANDLE_VALUE) CloseHandle(stuck);
+            char pid[48];
+            snprintf(pid, sizeof pid, "(pid %lu)", (unsigned long)GetCurrentProcessId());
+            int miss3 = 0;
+            Pv *kept = cp_rec_read(&cp, rp, &miss3);
+            const Pv *kv = kept ? pv_get(kept, "v") : NULL;
+            WIN32_FIND_DATAA fd;
+            HANDLE ff = FindFirstFileA(cp_ff_fmt(a, "%s/*.tmp", rdir), &fd);
+            const int temp_left = ff != INVALID_HANDLE_VALUE;
+            if (temp_left) FindClose(ff);
+            if (stuck == INVALID_HANDLE_VALUE || rc2 == CP_OK || strncmp(err, "PermissionError: [WinError ", 27) ||
+                !strstr(err, "replacing ") || !strstr(err, "still open after") || !strstr(err, pid) || miss3 || !kv ||
+                kv->i != 1 || temp_left) {
+                fprintf(stderr, "[selftest] records: a stuck reader did not fail the replace with the file and its holder "
+                        "named, the old record kept (rc %d, temporary left %d): %s\n", rc2, temp_left, err);
+                fails++;
+            }
+        }
+        cp_replace_quick_s = quick0;
+        cp_replace_wait_s = wait0;
+    }
+#endif
     Arena_dispose(&cp.arena);
-    fprintf(stderr, "[selftest] closeup records: set_state, history, cancel rule, byte locks, unbounded wait, config lock wait: "
-            "%s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
+    fprintf(stderr, "[selftest] closeup records: set_state, history, cancel rule, byte locks, unbounded wait, config lock wait, "
+            "lock wait notes, publication wait, replace wait: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
     return fails;
 }

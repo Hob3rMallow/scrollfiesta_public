@@ -149,6 +149,40 @@
 #define FIXUP_TRACK_CONF_MOD     0.40f
 #define FIXUP_MAX_EPS_PER_PLANE  4096  /* hard cap; a plane beyond this is left untouched */
 
+/* Pre-Step 0 — ridge hysteresis of the mask into its own probability
+ * (src/fixup/hysteresis.c, tool src/tools/pred_hysteresis.c).  Additive and
+ * bridge-free; grows only into faint probability RIDGES.  Chosen on the
+ * PHerc1447 eye slab broken turn ends (2026-09-26, F0 T=0.35): plain p >= 0.15
+ * hysteresis reached nearly every weak voxel in an 80^3 window around each
+ * end (the convex tails of confident sheets and the haze between them);
+ * the ridge + lateral rule keeps the faint continuations. */
+#define PH_T_LOW                 0.15f /* sheets live at p 0.15-0.35 (crossres growth campaign) */
+#define PH_LEASH_VOX             16    /* max 6-steps from confident material */
+#define PH_RIDGE_SIGMA           1.0f  /* Gaussian smoothing before the Hessian (vox) */
+#define PH_RIDGE_EPS             0.01f /* ridge: lambda_min <= -eps (p / vox^2) */
+#define PH_RIDGE_KAPPA           1.0f  /* ridge: |lambda_min| >= kappa * max(lambda_max, 0) */
+#define PH_RIDGE_CENTRE_MAX      2.0   /* ridge centre searched this far along the normal (vox) */
+/* Lateral = a faint layer lying against its own source sheet, judged on the
+ * confident mask: the nearest strong voxel of the growing component within
+ * MAX of the voxel (or its ridge centre) is a FACE point -- strong FACE vox out
+ * on >= 3 of the 4 sides perpendicular to the offset -- not a rim point.  No
+ * faint-voxel normal: at a faint layer's rim the in-plane falloff captures it,
+ * and a coarser scale blurs the source into the layer (selftest hairpin). */
+#define PH_LATERAL_MAX_VOX       5
+#define PH_LATERAL_FACE_VOX      3
+/* Growth starts only from confident components of at least this many voxels
+ * (their WHOLE-grid size).  Measured on the eye slab (2026-09-26): 8,116
+ * components under 1,000 voxels -- specks, not sheet ends -- grew 1.36M voxels
+ * (8% of the growth, the 50-1,000 voxel ones by a median of 5-20x their size)
+ * and became +312 isolated mesh components under 100 faces, each an assembly
+ * piece that no seam can join (growth never fuses components); the 141 larger
+ * components carry 92% of the growth, the 26 real sheets 86%. */
+#define PH_MIN_SOURCE_VOXELS     1000
+/* The value a GROWN voxel is written with (confident voxels stay 255).  Every
+ * consumer that thresholds > 0 sees one mask; the mesher's split stage reads
+ * the distinction (OVERLAP_FOLD_EXEMPT). */
+#define PRED_GROWN_VALUE         128
+
 /* Step 0 */
 #define MIN_CC_SIZE          500    /* voxels - discard smaller components. Also
                                      * the "empty garbage" floor: a cube whose
@@ -1661,6 +1695,23 @@
  * BPA erosion ~1.2 gives ~4.4-vox gaps; 3.5 vox is the in-tree pair gate
  * (group_graph.h) and stays under half the 7-vox inter-wrap clearance. */
 #define ASM_SEAM_MAX_VOX 3.5
+/* (2026-11-25, the user: "Make all changes, please"; output/assembly_fragmentation_20261125) CRACK seams (ASM_REL_CRACK):
+ * a mutual-nearest boundary pair across a cube face past the pair gate, up to CRACK_MAX_VOX apart, whose offset along
+ * chart a's normal is at most CRACK_NORMAL_FRAC of the gap and at most ASM_TANGENCY_MAX_VOX -- the sheet continues past a
+ * narrow crack in the mesh, it is not the next wrap (one pitch along the normal).  Only for a chart pair with no exact
+ * seam; in-cube gaps stay apart (the mesher's own cuts).  On the two test boxes 15-16% of the 100 largest first-pass
+ * pieces' outline faced such a crack; the offline replay with the hierarchy ejection gave 39% fewer pieces and the
+ * top-100 share 44% -> 57%.
+ * MEASURED (2026-11-25 evening, both passes, x64 7d91d844 against the hierarchy ejection alone): relate keeps only 26-36
+ * crack relations on a 10^3 box (cross-face pairs only, the full seam gates), 14-19 of them never layer candidates
+ * (corr < 6 / no source continuity), and nearly all the rest already joined -- PHerc1545 10^3 equal (top-10 9.41%,
+ * top-100 36.64%), PHerc0358 crop WORSE (top-10 10.48 -> 10.23%, largest 1.22M -> 1.06M vox^2).  The replay's 14,258
+ * crack pairs are mostly in-cube gaps, and a joined seam must pass the audit's 4-vox seam test, which a 5-vox crack
+ * fails unless its layout keeps the gap: not this change.  So the crack seams are OFF by default (DEFAULT 0;
+ * VESUVIUS_RELATE_CRACK=1 on, the reach is CRACK_MAX_VOX). */
+#define ASM_SEAM_CRACK_DEFAULT 0
+#define ASM_SEAM_CRACK_MAX_VOX 8.0
+#define ASM_SEAM_CRACK_NORMAL_FRAC 0.5
 /* relate.seam_adaptive (opt-in, 2026-10-12): candidates up to CAP_VOX, then each seam keeps its pairs within
  * max(ASM_SEAM_MAX_VOX, median + MAD x 1.4826 x MAD-deviation of its own gaps). Measured on PHerc0139 4x5x5
  * with fixed gates 3.5 / 5 / 6: area in >= 40k pieces 54 / 84 / 90%, tears 0 / 1 / 3; 1218's fine pile keeps
@@ -2662,6 +2713,8 @@
  * encoded coordinates; a few last-place bits must not drop a whole face from
  * an area percentile. This is far below source float precision. */
 #define ASM_METRIC_ROUNDOFF 1e-8
+/* Minimum original chart area inside the +/-10% stretch band. */
+#define ASM_CHART_WITHIN10_MIN_FRACTION 0.90
 /* User-directed four-voxel seam policy (2026-09-21): shared by admission,
  * repair constraints and the independent audit. Raster pitch is not this bound. */
 #define ASM_SEAM_TOLERANCE_VOX 4.0
@@ -3008,6 +3061,24 @@
 #define ASM_LAYER_REFINE_ITERS 1000         /* each solve to convergence (the energy drop under REFINE_TOLERANCE of the excess) */
 #define ASM_LAYER_REFINE_TOLERANCE 1e-9
 #define ASM_LAYER_REFINE_WEIGHT_CAP 1e4
+/* (2026-11-21, lqa27, Claude; the user: "Prototype faster SLIM") the free solves (ala_free_solve: FIX_REFINE and
+ * FIX_FREE_PIECES) were measured on PHerc0211 32^3's first pass (11-19..21, 35.1 h, killed in its last free piece round):
+ * 2,331 of 3,161 logged SLIM solves (218 of 230 solver-hours) ran to their budget, because REFINE_TOLERANCE (1e-9 of the
+ * excess) is never met inside it -- and they were NOT converged: at the cap the median clean solve still predicted 1e-3 of
+ * the excess for a full step (p90 4.2e-3; the flip-limited ones p90 0.19).  The budget ended a slow crawl.
+ * FREE_ANDERSON: Anderson acceleration (type II, Walker & Ni 2011; Peng et al. 2018 for local-global solvers) of the
+ *   SLIM map u -> x(u) (the proxy's global solve) over the last FREE_ANDERSON iterates: the extrapolated point is a
+ *   search direction from u under the same flip bound, and it stands only when its energy is below the plain SLIM step's
+ *   (else the plain step stands; FREE_ANDERSON_RESET rejections in a row clear the history).  0 = off (lqa26).
+ * FREE_PLATEAU_TOL: a free solve is converged once the proxy's predicted full-step decrease falls under this fraction of
+ *   the energy above the isometric floor on FREE_PLATEAU_RUN iterations in a row (a Newton-decrement test on the same
+ *   proxy the step solves; independent of how short the line search cut the step).  0 = off (lqa26: the budget).
+ * VES_ASSEMBLY_FREE_ANDERSON=<m> and VES_ASSEMBLY_FREE_PLATEAU_TOL=<fraction> switch them for an A/B (0 = off). */
+#define ASM_LAYER_FREE_ANDERSON 5
+#define ASM_LAYER_FREE_ANDERSON_RESET 3
+#define ASM_LAYER_FREE_ANDERSON_REG 1e-10     /* Tikhonov term on the history's Gram matrix, relative to its trace */
+#define ASM_LAYER_FREE_PLATEAU_TOL 1e-6
+#define ASM_LAYER_FREE_PLATEAU_RUN 2
 /* (2026-11-16, lqa10) FIX_FREE_PIECES (1): a glued piece the qualification left with a chart outside the certificate is
  * solved once more as a whole, unguarded with the same band weights (FIX_ITERS a solve; a run of solves stops when the faces
  * outside the margin band stop falling); kept only when the whole piece passes the certificate with every joined seam
@@ -3251,10 +3322,21 @@
  * them to the seam, contact and winding checks after it).  An ejected chart joins nothing for the rest of the run (a lone
  * chart); a grouping that ejected re-runs, up to ASM_LAYER_EJECT_PASSES.  The overlap cannot-links stay absolute.  pe23b's
  * PHerc1203 core: 1,266 stacked refusals between the core's pieces and a ~9M vox^2 (one turn) cap against the Big Sheet's
- * 64.8M.  VESUVIUS_LAYER_EJECT=1 turns it on; the default stays off until a measured A/B. */
-#define ASM_LAYER_EJECT 0
+ * 64.8M.  VESUVIUS_LAYER_EJECT=1 turns it on.
+ * (2026-11-25, the user: "Make all changes, please") the default is mode 4, the hierarchy's ejection WITHOUT its
+ * permanence (ala_hier_union, below): end to end on PHerc1545 10^3 and a PHerc0358 crop at the 25% bound the top-10 /
+ * top-19 / top-100 shares rose 5-10% (1545 8.92 -> 9.41%, 0358 9.68 -> 10.48% top-10), 0 fused walls in any piece, every
+ * audit qualified (output/assembly_fragmentation_20261125/REPORT.html).  VESUVIUS_LAYER_EJECT=0 restores the veto. */
+#define ASM_LAYER_EJECT 4
 #define ASM_LAYER_EJECT_FRACTION 1.0
 #define ASM_LAYER_EJECT_PASSES 4
+/* (2026-11-25, VESUVIUS_LAYER_EJECT=4: the hierarchy's ejection without its permanence, ala_hier_union) the area one stacked
+ * union may lose by detaching its conflict's cover -- the cover and every component that cut off from either side -- as a
+ * fraction of the smaller side; past it the detachment is undone and the union refused.  The 10-09 hierarchy allowed 2%
+ * in its join phase and any ejection leaving the parent larger than either child in its reduction.  End to end the 25%
+ * bound beat 10% on both boxes (at 10% PHerc0358's largest piece fell 1.22M -> 0.98M; at 25% it held 1.22M).
+ * VESUVIUS_LAYER_EJECT_FRACTION (a number in [0, 1]) overrides it for an A/B. */
+#define ASM_LAYER_EJECT_HIER_FRACTION 0.25
 #define ASM_LAYER_SOLO_ITERS 40
 #define ASM_LAYER_SOLO_TOLERANCE 1e-4
 /* The selection written beside the full assembly (<out>/selection): the largest this many pieces (the user,
@@ -3449,6 +3531,33 @@
 #define ASM_GROW_BYTES_PER_NODE 48
 #define ASM_FILL_BYTES_PER_NODE 32
 #define ASM_GROW_MEM_FRACTION 0.70
+/* (2026-12-01, afgw8) The GROWTH phase's admission after a 42^3 slab's round 2 outgrew the worker's 744 GiB: PHerc0175A slab
+ * 02 at 64 threads went 170 -> 711 GiB in six minutes and was SIGKILLed; at 24 threads it peaked at 680 GiB with 11 GiB
+ * left.  Round 2's joined groups cover 28-46% of their grids (piece 3500: grid 17749 x 6850, footprint 56.0 M nodes, grown
+ * 24.3 M, 2,567 solves), not the ~8% the per-grid-node estimate above assumes, so the estimate undercounted them ~2x.
+ * Scheduling only, as ever (the output is unchanged):
+ *  - a piece's need is the larger of the grid estimate above and GRID_NODE_BYTES a grid node + MATERIAL_NODE_BYTES a
+ *    footprint node (its member charts' 3-D area, vox^2, at the grid's 1 vox spacing).  512 B a footprint node is the
+ *    round-2 spike's ~480 GiB above the baseline over ~24 giant pieces of ~35 M footprint nodes and ~20 M grown nodes
+ *    (~310 B a material node, ~1.65 material nodes a footprint node); a round-1 piece (~8% footprint) keeps the old
+ *    estimate, so round 1 admits as before;
+ *  - the growth budget is GROWTH_MEM_FRACTION of the memory available at the phase's start (round 1 of slab 02 peaked at
+ *    314.8 GiB of estimates against 0.60 x 645 = 387 GiB: no new waits there);
+ *  - while pieces run, a piece also waits until the MEASURED available memory minus its need stays above
+ *    MEM_RESERVE_FRACTION of the phase's starting availability, rechecked every MEM_RECHECK_MS: a running piece that
+ *    outgrows its estimate holds the next admissions back.  A piece with nothing running still starts (alone). */
+#define ASM_GROW_GROWTH_MEM_FRACTION 0.60
+#define ASM_GROW_GRID_NODE_BYTES 36
+/* (afgw8b, 2026-12-01 ~20:10 EST) 512 -> 1024: PHerc0175A slab 02's round 3 on afgw8 at 32 threads (job 103232) went
+ * from 194 to 413 GiB resident in the growth phase's first 30 s (the largest pieces, admitted first) and crept to 692 GiB,
+ * with 5 GiB available at its lowest (00:57Z; worker output/growjoin_mem/pherc0175a_c42b_z05632_afgw8c_round3plus_mem.log).
+ * Its budget was 0.60 of ~550 GiB available at the phase's start (~330 GiB of estimates); the pieces used ~540 GiB above
+ * the ~150 GiB baseline, ~1.6x their estimates at 512 B a footprint node (round 3's largest footprints are 45-80 M nodes).
+ * The budget, not the thread count, bounds how many of them run at once, so the estimate is the bound that matters.
+ * Round-1 pieces keep the grid estimate (the max). */
+#define ASM_GROW_MATERIAL_NODE_BYTES 1024
+#define ASM_GROW_MEM_RESERVE_FRACTION 0.15
+#define ASM_GROW_MEM_RECHECK_MS 500
 /* a growth thread's probability and CT handles each cache at most this many 128^3 chunks (256 MB; the zarr default of
  * 512 = 1 GB each, x 64 threads = 128 GB of caches); the fill phase's CT handle the same (v9w) */
 #define ASM_GROW_EVIDENCE_CACHE_SLOTS 128
@@ -3747,6 +3856,13 @@
                                    * of the moved group (AsmContacts_active_faces): the fixed group's own pairs lie bit for bit the
                                    * same before and after, never new and never worse, so the verdict is the full transaction's (the
                                    * walk budget counts the kept pairs); 0 = every pair, twice */
+/* (gw4, 2026-11-29; the user: "I would do one grow-join over the whole column but focus on making it faster") A grow-join
+ * checkpoints at its load, at each round's end (births) and at its final pass; a checkpoint after each round's growth, joins and
+ * SOLID pass too only with VESUVIUS_GJ_CHECKPOINTS=phases (or 1 here).  Each save writes the whole run, single-threaded at the
+ * SHA-256's pace (~1.3 GB/s): on col27's mid window 30 saves of ~4.8 GB took 122 s of a 1,578 s run (8%), at an entire scroll's
+ * ~50x ~250 GB a save and ~1.5 h a run.  A resume then restarts the round its interruption fell in (from the last round's end);
+ * no output changes. */
+#define ASM_GJ_CHECKPOINT_EVERY_PHASE 0
 #define ASM_GJ_TX_TEAM_MAX 4   /* (2026-10-27, join_fast_v1) a wave with at most this many final transactions runs them one at a
                                 * time, each with its tree and walks on the round's team: the step's tail is a giant group's
                                 * pairs in waves of their own, one large transaction each on one thread (0306B 32^3 round 1:

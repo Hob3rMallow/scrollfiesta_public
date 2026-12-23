@@ -462,6 +462,28 @@
                                          * length-like (vox), matching vc_obj2tifxyz's
                                          * metric mode (~1 cell per UV unit). */
 #define FLATTEN_MAX_GRID_DIM     8192   /* cap on either tifxyz grid dimension */
+/* The crack bridge of record (src/flatten/tifxyz_bridge.h; the user, 2026-11-02: "for the remaining cracks we should
+ * adopt whatever standard growpatch used to patch cracks and be done with it", "and patch this into the close-up mode
+ * too!"): every hole the sheet encloses is bridged with the sheet's harmonic continuation, and an open gap when it lies
+ * in the closing of the sheet by this radius (vox): one GrowPatch step (the PHerc0306B winners' step_size 20), so
+ * notches and bays narrower than two steps.  vmesh_tifxyz bridges by default (--no-bridge turns it off). */
+#define TIFXYZ_BRIDGE_CLOSE_VOX  20.0f
+/* A UV-neighbour is not necessarily a physical neighbour (PHerc0358 z10065,
+ * 2026-11-18: a 7-pixel gap interpolated between banks 1300 vox apart).
+ * This deliberately loose format guard rejects catastrophic connectivity,
+ * not ordinary metric distortion. Scale it with the grid's voxel spacing. */
+#define TIFXYZ_MAX_GRID_STRETCH 20.0
+/* A crack bridge never joins shores that OVERLAP (the user, 2026-11-19, on the folded bridges of PHerc0358's close-ups:
+ * every one cut on the CT joined two layers, the fold being the fill turning back to reach the other layer: "Leave them
+ * open").  Along a grid row or column run of bridge candidates, when the far shore lies BEHIND the near one along the
+ * shores' own grid direction by more than the material-contact bound, any fill joining them turns over: the run starts
+ * a slit, which takes in the neighbouring runs whose shores overlap at all, so the whole stretch where the shores pass
+ * each other stays open (the rest of the bridge is solved again without it).  The bound is the shared 4-vox contact
+ * constant (user 2026-09-21); a crack that opens forward, or whose shores overlap within it everywhere, is bridged as
+ * before.  The shores' grid direction is the sum of the sheet's own sheet-to-sheet differences along the line within
+ * TIFXYZ_BRIDGE_TANGENT_CELLS cells of the shore cell.  (Export record vmesh_tifxyz_20261119_overlap_9f556ded.) */
+#define TIFXYZ_BRIDGE_OVERLAP_VOX    ASM_MATERIAL_CONTACT_TOLERANCE_VOX
+#define TIFXYZ_BRIDGE_TANGENT_CELLS  2
 #define FLATTEN_SPIRAL_MIN_PTS     64   /* min component verts to trust a spiral fit */
 
 /* Flatten -- quadribbon pipeline (src/tools/quadribbon_pipeline.c) and the
@@ -2857,10 +2879,12 @@
  *     25% band, leaves its group -- only where the group stays one piece without it (no part over this area
  *     cut off).  PHerc0358 4x5x5's overlaps after the glue were 388 vox^2 over 37 pairs, mostly charts of
  *     150-750 vox^2 resting on a neighbour. */
-#define ASM_LAYER_POLISH_ROUNDS 0         /* measured 2026-10-20 (PHerc0358 4x5x5, fast inventory): 145 s of warm SLIM moved
-                                           * metric charts 44 -> 35 and overlap 9.3k -> 8.3k vox^2 -- SLIM has no contact
-                                           * term and the rest is intrinsic to whole crumpled charts.  The eviction runs at
-                                           * the glue round; overlaps and crumples wait for a contact-aware cutting pass. */
+#define ASM_LAYER_POLISH_ROUNDS 2         /* (2026-11-16, the user: "get the stupid final polish step on"; was 0 since 10-20:
+                                           * 145 s of warm SLIM on PHerc0358 4x5x5 moved metric charts 44 -> 35 and overlap
+                                           * 9.3k -> 8.3k vox^2 -- SLIM has no contact term).  At 32^3 nearly half the glue
+                                           * solves stop at their iteration cap (c42 slab a: 17,413 of 36,367), so the
+                                           * converged polish is the first fix; a second round only re-solves the groups an
+                                           * eviction changed.  VESUVIUS_LAYER_POLISH_ROUNDS (a digit) overrides, for an A/B. */
 #define ASM_LAYER_POLISH_ITERS 40         /* 150 took 253 s on the three largest PHerc0358 4x5x5 groups */
 #define ASM_LAYER_POLISH_TOLERANCE 1e-5
 #define ASM_LAYER_EVICT_AREA 3000.0
@@ -2897,6 +2921,292 @@
 #define ASM_LAYER_FIX_OVERLAP_VOX 0.0
 #define ASM_LAYER_FIX_OVERLAP_FRACTION 0.0
 #define ASM_LAYER_FIX_SOLVE 0
+/* (2026-11-16, the user: "Go debug the current output on the pipeline (layer assembly)", then "Do 2." = make the 32^3
+ * layer assembly qualify; vesuvius-c-fd; record D:/vesuvius/experiments/2026-11-16_layer_assembly_debug) The audit's
+ * residue on the PHerc0358 c42 slabs (296.7 M faces each) is what no pass targets:
+ *   - sliver faces in glued pieces: 5,110 strict faces in 2,424 charts, the median bad chart 99.95% inside the 25% band,
+ *     never gross, so never re-solved (the follow-up polish is off).  FIX_SOLVE alone: 5,110 -> 4,134;
+ *   - overlaps the face-level trim keeps for a seam (2,299; 303 chart pairs at the audit, 36% of the area at class-5
+ *     CROSSWRAP|WEAK joins).
+ * FIX_SLIVERS (1): the weighted re-solves (implies FIX_SOLVE) take every glued piece holding a chart outside the metric
+ *   certificate, not only gross ones -- a sliver chart is re-solved, never cut for it -- and lone charts are solved alone
+ *   with the same face weights.
+ * FIX_SEPARATE (1): an overlap pair the trim leaves inside one glued piece (kept for a seam, nothing removed, a partner
+ *   trim rolled back) becomes a cannot-link of the qualification, separated by the glue rounds' minimum cut
+ *   (ala_cut_cannot_links: crosswrap and weak joins are the cheapest); a closing round measures the last re-solves'
+ *   overlaps the same way, without a re-solve.  This cuts joins (recorded tears): every run reports them
+ *   (qualification.separation_joins_cut) and they go to the user with its numbers.
+ * (2026-11-16 ~14:50 EST, the user to vesuvius-c-16 on the FIX_SOLVE result: "so... change the band! obviously the band we
+ * fix on should be the same as the band we reject on, jesus. and then get the stupid final polish step on. Make the layer
+ * assembly pass. We were using the layer assembly for *reasons*. We are NOT going back to the bottom-up pass.")  Both ON by
+ * default (lqa2), with the follow-up polish (ASM_LAYER_POLISH_ROUNDS); "0" in VESUVIUS_LAYER_FIX_SLIVERS /
+ * VESUVIUS_LAYER_FIX_SEPARATE turns each off for an A/B. */
+#define ASM_LAYER_FIX_SLIVERS 1
+#define ASM_LAYER_FIX_SEPARATE 1
+/* (2026-11-16, lqa3, vesuvius-c-16; the user: "obviously the band we fix on should be the same as the band we reject on")
+ * The audit refuses a chart for a face outside the 25% band OR for under 95% of its area inside the 10% band
+ * (asm_audit.c; the chart certificate apa_chart_metric).  lqa2's qualification solves weighed only faces past the margin
+ * band (FIX_FACE_BAND), so a chart refused on the 10% rule alone gave its solve nothing to move: on PHerc1545 10^3, 20 of
+ * the 23 charts lqa2 left refused failed only that rule, and of the 81 fix solves that left a refused chart 42 "converged",
+ * many in one iteration, while 39 stopped at the polish's 40-iteration cap.
+ *   FIX_BAND10 (1): in a chart under 95% of its area inside the 10% band (no connection ratio: that certificate has no
+ *     10% rule), the qualification solve also weighs every face outside the 10% band FIX_FACE_WEIGHT times its area
+ *     (ala_fix_chart_weights).  VESUVIUS_LAYER_FIX_BAND10=0 turns it off for an A/B.
+ *   FIX_ITERS: the qualification solves' iteration cap (they had POLISH_ITERS); a converged solve still stops at
+ *     POLISH_TOLERANCE, so only a solve still moving uses more. */
+#define ASM_LAYER_FIX_BAND10 1
+#define ASM_LAYER_FIX_ITERS 200
+/* (2026-11-16, lqa4, vesuvius-c-16) FIX_BARRIER_AUDIT (1): in a qualification solve, every face of a chart the certificate
+ * refuses gets the source barrier of the audit's 25% band (ASM_LAYER_SOURCE_BARRIER_OUTER_RADIUS), also a face that starts
+ * inside the 10% band (elsewhere INNER_RADIUS holds it there).  The chart guard (ala_source_preserved) still keeps every face
+ * of the chart inside 25% and 95% of its area inside 10% -- the audit's own rule.  lqa3 on PHerc1545 10^3 left 5 strict faces
+ * in 3 certified leaves (sigma 0.61-1.43) that no glue, polish or qualification solve moved: their neighbours were held in
+ * the 10% band, so the distortion had nowhere to go.  VESUVIUS_LAYER_FIX_BARRIER_AUDIT=0 turns it off for an A/B.
+ * (lqa6: OFF by default, measured.)  It did not move those three charts (their solves' steps stayed 0 long; the local step
+ * of lqa5 is what moved them), and on PHerc1545 10^3 it cost five certified leaves their 10%-band area (81-95%, against
+ * 96-100% without it), since their faces could then leave the 10% band down to the chart guard's floor.  The A/B (lqa5,
+ * VESUVIUS_LAYER_FIX_BARRIER_AUDIT=0): the three charts fixed by the local step, the five leaves at 96-100%.  "1" in the
+ * environment turns it on. */
+#define ASM_LAYER_FIX_BARRIER_AUDIT 0
+/* (2026-11-16, lqa5, vesuvius-c-16) FIX_RELAX (1): after each qualification solve, the feasible local step (ala_fix_relax):
+ * the vertices of each face outside the 25% band and of the faces around them move one at a time by a compass search on
+ * the solve's own weighted energy, a move accepted only when it lowers that energy and keeps every guard of
+ * ala_source_preserved on the faces it changes.  lqa4 on PHerc1545 10^3 still left 5 strict faces: the global solves of
+ * their groups took steps of length 0 ("97 trial steps refused by source metric bounds"), their guards active at the start.
+ * At most FIX_RELAX_SWEEPS sweeps, each repeated only while a vertex moved.  VESUVIUS_LAYER_FIX_RELAX=0 turns it off. */
+#define ASM_LAYER_FIX_RELAX 1
+#define ASM_LAYER_FIX_RELAX_SWEEPS 20
+/* (2026-11-16, lqa6, vesuvius-c-16) Two findings of lqa5 on PHerc1545 10^3 (the local step fixed lqa4's three stuck charts):
+ *   FIX_GROSS_STAYS (1): a chart measured gross in any qualification round stays on the gross track (cut from
+ *     FIX_METRIC_ROUND while it fails).  Chart 21195, a certified leaf the glue crushed to sigma 0.33-2.65, was re-solved
+ *     to 98.4% inside the 25% band -- past the gross line, not into the band -- and kept glued as a sliver: 38 faces refused
+ *     where lqa4 had cut it (it then takes its certified leaf layout back, inside the band).
+ *   FIX_RELAX_BAND10 (1): the local step also moves the faces outside the 10% band of a chart under 95% of its area
+ *     inside it (the audit's other refusal; five certified leaves ended at 81-95%). */
+#define ASM_LAYER_FIX_GROSS_STAYS 1
+#define ASM_LAYER_FIX_RELAX_BAND10 1
+/* (2026-11-16, lqa7, vesuvius-c-16) FIX_CHILD_SOLVE (1): every contact child (a trim's shed faces, its own piece with no
+ * relation, at the glued layout) is solved alone after it is built, like a lone chart, with the qualification's weights and
+ * local step.  lqa6 on PHerc1545 10^3: 0 strict faces and 0 overlaps; the audit's last three refused charts were contact
+ * children at 79-94% of their area inside the 10% band, a layout no solve visited again.  VESUVIUS_LAYER_FIX_CHILD_SOLVE=0
+ * turns it off for an A/B. */
+#define ASM_LAYER_FIX_CHILD_SOLVE 1
+/* (2026-11-16, lqa8, vesuvius-c-16) FIX_CHILD_RETRY (1): a contact child still outside the certificate after its solve is
+ * solved once more from that layout with the audit's 25% barrier (a lone piece has no neighbour to drag); the second layout
+ * is kept only when it passes.  lqa7 on PHerc1545 10^3 left one child of 262 faces at 94.56% inside the 10% band (from
+ * 78.7%).  Also (lqa8): a qualification solo solve (fix) gets FIX_ITERS and POLISH_TOLERANCE, not SOLO_ITERS (40) and
+ * SOLO_TOLERANCE (1e-4). */
+#define ASM_LAYER_FIX_CHILD_RETRY 1
+/* (2026-11-16, lqa9, vesuvius-c-16) FOLLOW_MEASURE (1): for every group the follow-up solves, its measurement -- the
+ * overlapping pairs and the charts' metric shares -- replaces the glue rounds' in the lists the qualification starts from,
+ * as the qualification's own rounds already do.  Since lqa2 turned the follow-up on, the qualification acted on the glue
+ * rounds' measurement: on PHerc0358 42^3 slab a (lqa8) every overlapping pair the audit refused (23 in pass 1, 27 in pass
+ * 2) had been measured only by the follow-up, and pass 1 trimmed and separated pairs from 196 glue measurements the
+ * follow-up had already parted (lqa2 and lqa8 both ended with the same 154 overlapping triangle pairs).
+ * VESUVIUS_LAYER_FOLLOW_MEASURE=0 turns it off for an A/B. */
+#define ASM_LAYER_FOLLOW_MEASURE 1
+/* (2026-11-16, lqa9) FIX_PROGRESS (1): with the closing round (FIX_SEPARATE and re-solves), the solve rounds go on past
+ * FIX_ROUNDS while the culprits of the latest measurement inside glued pieces (overlapping pairs and charts outside the
+ * certificate) keep falling, FIX_ROUNDS_MAX rounds at most in all; the first round past FIX_ROUNDS that measures no fall
+ * is the closing round.  A round count is a work limit, not a convergence condition (CLAUDE.md, 2026-10-27): slab a on
+ * lqa8 went 4,264 -> 1,302 -> 206 failing in its three solve rounds, and the closing round left 32 charts outside the band
+ * (pass 2: 4,080 -> 1,317 -> 179, 48 left).  VESUVIUS_LAYER_FIX_PROGRESS=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_PROGRESS 1
+#define ASM_LAYER_FIX_ROUNDS_MAX 12
+/* (2026-11-16, lqa10, vesuvius-c-16) FIX_REFINE (1): a piece of one chart (a lone chart, a contact child) still outside the
+ * chart certificate after its solve is solved again WITHOUT the source-metric guard and barrier, with the qualification's
+ * face weights recomputed and doubled each round on the faces still weighed (REFINE_ROUNDS rounds at most, a face's
+ * weight at most REFINE_WEIGHT_CAP); still outside, its faces are refined exactly 1 -> 4 at their edge midpoints
+ * (asm_refine.h; the 3-D surface does not move, and the audit proves it by regenerating the refinement) and solved the
+ * same way, 1..REFINE_LEVELS levels.  The first layout the certificate takes, with no self-overlap, stays; none: the chart
+ * and its layout as they were.  The user, 2026-11-16, on slab a's five lone charts: "the original geometry doesn't have
+ * enough DOF for SLIM to be happy" and "Do exact for now".  Measured (analysis, tiny_charts/ in the ladder folder): a
+ * band-weighted SLIM brought a 50-degree cone, a ring and a hole hiding 22 degrees inside both of the audit's bands only
+ * at 16-64 times the faces (77.8-89.7% -> 96.4-98.7% of the area inside the 10% band); 168929 needed no refinement, only
+ * no guard.  VESUVIUS_LAYER_FIX_REFINE=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_REFINE 1
+#define ASM_LAYER_REFINE_LEVELS 3
+#define ASM_LAYER_REFINE_ROUNDS 12
+#define ASM_LAYER_REFINE_ITERS 1000         /* each solve to convergence (the energy drop under REFINE_TOLERANCE of the excess) */
+#define ASM_LAYER_REFINE_TOLERANCE 1e-9
+#define ASM_LAYER_REFINE_WEIGHT_CAP 1e4
+/* (2026-11-21, lqa27, Claude; the user: "Prototype faster SLIM") the free solves (ala_free_solve: FIX_REFINE and
+ * FIX_FREE_PIECES) were measured on PHerc0211 32^3's first pass (11-19..21, 35.1 h, killed in its last free piece round):
+ * 2,331 of 3,161 logged SLIM solves (218 of 230 solver-hours) ran to their budget, because REFINE_TOLERANCE (1e-9 of the
+ * excess) is never met inside it -- and they were NOT converged: at the cap the median clean solve still predicted 1e-3 of
+ * the excess for a full step (p90 4.2e-3; the flip-limited ones p90 0.19).  The budget ended a slow crawl.
+ * FREE_ANDERSON: Anderson acceleration (type II, Walker & Ni 2011; Peng et al. 2018 for local-global solvers) of the
+ *   SLIM map u -> x(u) (the proxy's global solve) over the last FREE_ANDERSON iterates: the extrapolated point is a
+ *   search direction from u under the same flip bound, and it stands only when its energy is below the plain SLIM step's
+ *   (else the plain step stands; FREE_ANDERSON_RESET rejections in a row clear the history).  0 = off (lqa26).
+ * FREE_PLATEAU_TOL: a free solve is converged once the proxy's predicted full-step decrease falls under this fraction of
+ *   the energy above the isometric floor on FREE_PLATEAU_RUN iterations in a row (a Newton-decrement test on the same
+ *   proxy the step solves; independent of how short the line search cut the step).  0 = off (lqa26: the budget).
+ * VES_ASSEMBLY_FREE_ANDERSON=<m> and VES_ASSEMBLY_FREE_PLATEAU_TOL=<fraction> switch them for an A/B (0 = off). */
+#define ASM_LAYER_FREE_ANDERSON 5
+#define ASM_LAYER_FREE_ANDERSON_RESET 3
+#define ASM_LAYER_FREE_ANDERSON_REG 1e-10     /* Tikhonov term on the history's Gram matrix, relative to its trace */
+#define ASM_LAYER_FREE_PLATEAU_TOL 1e-6
+#define ASM_LAYER_FREE_PLATEAU_RUN 2
+/* (2026-11-16, lqa10) FIX_FREE_PIECES (1): a glued piece the qualification left with a chart outside the certificate is
+ * solved once more as a whole, unguarded with the same band weights (FIX_ITERS a solve; a run of solves stops when the faces
+ * outside the margin band stop falling); kept only when the whole piece passes the certificate with every joined seam
+ * passing and no contact.  VESUVIUS_LAYER_FIX_FREE_PIECES=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_FREE_PIECES 1
+/* (2026-11-16, lqa11) FIX_GLUED_REFINE (1): a piece the free solve puts back has its charts outside the certificate refined
+ * exactly in place (their witness trims and gaps rebuilt by AsmContinuity_retrim) and is solved free again, 1..REFINE_LEVELS
+ * levels; kept on the free pieces' rule, else every chart, witness side and layout of the piece goes back.  The user,
+ * 2026-11-16: "the original geometry doesn't have enough DOF for SLIM to be happy"; "Do exact for now"; and on engines:
+ * "I want stable engines we can run that work".  VESUVIUS_LAYER_FIX_GLUED_REFINE=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_GLUED_REFINE 1
+/* (2026-11-17, lqa12) FIX_RESEED (1): before any refinement, a piece the free solve puts back has its charts outside the
+ * certificate given their CERTIFIED LEAF layout back, each fitted rigidly (a proper rotation and a translation, the glue's
+ * Procrustes) to the rest of the piece along the active seams, and is solved free again; the refinement levels are then
+ * seeded from the certified leaf too.  vesuvius-c-fd, slab a lqa10: the six glued charts that stay outside alone from the
+ * glued layout (refined x4..x64 too) all come inside both bands from a fresh injective start at their own density -- a
+ * trapped start (locally injective, globally twisted), which refinement only interpolates.  A re-seed whose fit leaves a
+ * flipped face, or a chart with no seam to a fitted chart, is refused before the solve.  VESUVIUS_LAYER_FIX_RESEED=0
+ * turns it off for an A/B. */
+#define ASM_LAYER_FIX_RESEED 1
+/* (2026-11-17, lqa13) FIX_FREE_SEPARATE (1): a free piece solve whose every chart came inside and every joined seam passes,
+ * refused only for contact pairs the solve made, has those pairs separated by the qualification's minimum cut (the user's
+ * 11-16 amendment: kept overlap -> cannot-link -> minimum cut, "not too many"); kept when every pair ends in two pieces.
+ * PHerc0358 42^3 slab a, lqa12 pass 1: two re-seeded pieces had every chart inside and only 1-2 new contact pairs, at every
+ * level.  VESUVIUS_LAYER_FIX_FREE_SEPARATE=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_FREE_SEPARATE 1
+/* (2026-11-17, lqa13) FIX_LAST_CUT (1): the absolute last resort.  The user, 2026-11-17, on the pieces whose seams force
+ * the distortion: "I guess we should allow a cut as an *absolute* last resort".  A piece still out after every attempt
+ * (as glued, re-seeded, x4..x64) is re-seeded once more and, still out, loses the ONE joined seam its leaves fit worst after
+ * the rigid fit (a recorded tear), then is solved again: one cut per piece a round, at most LAST_CUT_ROUNDS rounds, so at
+ * most LAST_CUT_ROUNDS-1 cuts (the last round only re-solves).  A piece still out at the end gets every seam it cut joined
+ * again: a cut that brings nothing inside is no tear to keep.  VESUVIUS_LAYER_FIX_LAST_CUT=0 turns it off for an A/B.
+ * (lqa14) 16 rounds, not 4: the user set no count ("cut the fewest seams ... one at a time"), and the cutting ends by
+ * itself once each chart outside stands free on its certified leaf, which is inside by construction; the rounds only bound
+ * the run time.  Slab a's lqa12 run left pieces with two charts outside (211300/211314, 525059/525060), for which three
+ * cuts can be too few. */
+#define ASM_LAYER_FIX_LAST_CUT 1
+#define ASM_LAYER_LAST_CUT_ROUNDS 24
+/* (2026-11-17, lqa15) FIX_TARGETED_REFINE (1): a glued refinement attempt (x4, x16, x64) raises only the charts still outside
+ * the certificate at the piece's last attempt; a candidate that came inside keeps the level it came inside at (0: re-seeded
+ * at its own density), and a piece none of whose charts goes up is not solved again (it would repeat its last attempt).
+ * Every chart still outside is still tried at x4, x16 and x64 before the last resort.  lqa11..14 refined every candidate
+ * at every level: PHerc0358 42^3 slab a's 258-chart piece ran 730,343 faces at x64 (946 s a solve, up to 12 solves) for
+ * two charts still outside; lqa10's pass 2 had 14 stuck charts in one 640-chart piece.  The last resort (lqa15) also cuts
+ * one seam per chart still outside a round (a seam two of them share once), not one per piece.
+ * VESUVIUS_LAYER_FIX_TARGETED_REFINE=0 refines every candidate at every level for an A/B. */
+#define ASM_LAYER_FIX_TARGETED_REFINE 1
+/* (2026-11-17, lqa16) FIX_LAST_CUT_REJOIN (1), proposed by vesuvius-c-fd: lqa15's last resort cuts one seam per chart outside
+ * a round, which can cut a seam that a single cut and a re-solve would have spared -- the plan the user approved cuts "the one
+ * seam ... then re-solve; repeat only while the chart is still out".  A piece kept after several last-resort cuts has each but
+ * its worst-fitting cut joined again, the best-fitting first, solved from its kept layout; the re-join stays when the piece
+ * passes as it stands (every chart inside, every seam passing, no contact), else the seam is cut again and the kept layout put
+ * back.  VESUVIUS_LAYER_FIX_LAST_CUT_REJOIN=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_LAST_CUT_REJOIN 1
+/* (2026-11-17, lqa17) FIX_LONE_RECHECK (1): a certified leaf that ends alone takes its leaf layout back, but its certificate
+ * is its chart's as the hierarchy cut it; the layer assembly's overlap trims can take faces away since.  PHerc0358 42^3 slab
+ * a, lqa16 pass 1: chart 592012 certified at 4,093 vox^2, placed with 3,114 vox^2 left at 94.82% inside the 10% band (the
+ * audit's chart certificate wants 95%), never measured by the engine -- one of the two charts the pass's audit refused;
+ * lqa10's pass 2 had a third (52343, 94.5%).  Every lone certified leaf is measured as it now stands; one outside is solved
+ * alone like an uncertified one, then refined.  VESUVIUS_LAYER_FIX_LONE_RECHECK=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_LONE_RECHECK 1
+/* (2026-11-17, lqa17) FIX_CONE_SLIT (1) -- the user, 2026-10-29: "Only a tear required to correct a cone singularity is
+ * allowed; optimize its placement."  A lone chart outside the chart certificate after every attempt (its solve alone,
+ * unguarded, refined x4..x64) whose interior holds a cone singularity is slit from its strongest cone to the boundary along
+ * the shortest 3-D edge path and solved alone again on its own faces (no refinement: the audit regenerates refinements from
+ * the source faces, which know no slit); the slit stays only when the chart then passes, else the chart is put back.  At
+ * most CONE_SLITS cones a chart, one at a time.  A cone is an interior vertex whose 3-D angle sum differs from 2 pi by more
+ * than CONE_SLIT_RAD radians -- the flatten module's convention (AsmFlatten_crumple_faces' cone_rad 0.3 in asm_flatten.c).
+ * The slit keeps every face and source vertex id (the audit's source ledger sees the same faces); it is recorded in
+ * layer_cone_slits.csv and the JSON (cone_slits, cone_slit_length), not in the relation ledger.  Slab a: chart 336204 (16
+ * faces, a +53.1 deg cone, 62% inside the 10% band at every refinement), the other chart its pass 1 audit refused.
+ * VESUVIUS_LAYER_FIX_CONE_SLIT=0 turns it off for an A/B. */
+#define ASM_LAYER_FIX_CONE_SLIT 1
+/* (2026-11-18, lqa18) The user, with slab a's pass 1 on lqa17 still running: "Make sure this thing actually passes."  The
+ * second pass has larger free pieces (lqa16's, stopped: 23 pieces, one of 573 charts with 18 outside; the solve opened a
+ * joined seam in 7 of the 14 put back as glued), and lqa13..17's ladder had ways to end with a piece put back:
+ * - FIX_KEEP_REVERTED (1): a job whose solve opens a joined seam is reverted to the layout before it.  For a re-seeded piece
+ *   that is the certified leaves fitted rigidly: no chart outside, so no later attempt ran and the last resort stopped
+ *   ("every chart inside").  The layout a job ends on is now judged as it stands: kept when every chart is inside, every
+ *   joined seam passes and there is no contact.  VESUVIUS_LAYER_FIX_KEEP_REVERTED=0 refuses every reverted job for an A/B.
+ * - The last resort's plan (ala_last_cut_plan; lqa19: ONE seam at a time for each chart it fails on, re-solved between, as
+ *   the user approved -- vesuvius-c-fd's review of lqa18, which freed a chart after two seams): a chart outside that stands
+ *   alone no longer holds its piece back (the lone stage restores, measures, solves and slits it); a chart folded on itself
+ *   counts as outside; a chart with no certified leaf loses the seam the solved layout fits worst; with every joined chart
+ *   inside, the one joined seam that fails the witness test worst is cut; a piece with nothing to re-seed still runs its
+ *   rounds.  A chart is freed outright (every joined relation) only from round LAST_CUT_FREE_ALL_ROUND on -- the run-time
+ *   bound of LAST_CUT_ROUNDS (24) rounds -- counted apart (last_cut_freed_seams) and put to the user before the run is used.
+ * - LAST_CUT_REJOIN_TRIALS: at most this many re-join trials a piece (the best-fitting cuts first): each is a solve of the
+ *   whole piece (a 573-chart piece: 10-25 minutes), and lqa16's pass 1 re-joined none of 3. */
+#define ASM_LAYER_FIX_KEEP_REVERTED 1
+#define ASM_LAYER_LAST_CUT_FREE_ALL_ROUND 21
+#define ASM_LAYER_LAST_CUT_REJOIN_TRIALS 4
+#define ASM_LAYER_CONE_SLIT_RAD 0.3
+#define ASM_LAYER_CONE_SLITS 4
+/* (2026-11-18, lqa20) Slab a's second pass on lqa19 (the rehearsal, job 61648, and the real attempt 14 alike): the free
+ * piece pass ended with no piece put back, and the region pack then refused the WHOLE layout for one chart -- contact child
+ * 687693, 38 faces, 344.7 vox^2, 106.3 vox^2 of it with a valid map -- so no audit ran after 6.7 hours.
+ * - A contact child takes its faces' layout from its parent when the children are built, after every solve.  A trim leaves
+ *   the shed faces' vertices in the parent, used by no face of it; a later solve of the parent moves only the vertices its
+ *   remaining faces use, so a shed face can straddle moved and unmoved vertices and come out flipped.  SLIM cannot start
+ *   from a flipped face (the child "kept its layout (solve failed)"), neither can the refinement, and the pack certifies
+ *   every placed face (AsmMetric_preserved refuses any face without a valid map).
+ * - FIX_CHILD_SEED (1): a child whose inherited layout holds a face with no valid map is seeded from its parent's leaf
+ *   layout (flip-free by the leaf's own check, certified or not), else from its own source map; its solve alone follows as
+ *   for every child.  VESUVIUS_LAYER_FIX_CHILD_SEED=0 turns it off for an A/B.
+ * - FIX_CHILD_SLIT (1): the cone slit (FIX_CONE_SLIT, the user's "Slit it") also serves a contact child still outside the
+ *   certificate after its solve, retry and refinements: a piece of one chart like a lone chart.  Recorded with its kind in
+ *   layer_cone_slits.csv.  VESUVIUS_LAYER_FIX_CHILD_SLIT=0 keeps the slit to lone charts.
+ * - FIX_PACK_VALID (1): before the obligations and the tables every placed chart is measured as the pack will measure it;
+ *   one with a face that has no valid map is left out of the layout (unplaced: the audit counts its faces as unplaced
+ *   source, never absent), its joins cut and recorded as tears.  The pack itself leaves out a one-chart piece it refuses
+ *   and packs the rest again, at most PACK_DROPS times.  One chart can no longer end a run without an audit.  Each is
+ *   listed in layer_unplaced_charts.csv and counted (charts_unplaced); a run with any goes to the user before it is used.
+ *   VESUVIUS_LAYER_FIX_PACK_VALID=0 restores the refusal of the whole layout for an A/B.
+ * - (lqa21) A contact child never carries its parent's refinement level: it holds the parent's source faces on original
+ *   vertices.  The free piece pass refines glued charts before the children are built; a child of one inherited the level,
+ *   could then not be refined itself, and the audit's refinement proof would refuse its faces as foreign (the whole slab's
+ *   source ledger).  Unconditional. */
+#define ASM_LAYER_FIX_CHILD_SEED 1
+#define ASM_LAYER_FIX_CHILD_SLIT 1
+#define ASM_LAYER_FIX_PACK_VALID 1
+/* - FIX_UNPLACE_OUTSIDE (1): a piece of ONE chart -- a lone chart or a contact child -- still outside the chart certificate
+ *   after its solve alone, the unguarded solve, the refinements x4..x64 and the cone slit is left out of the layout
+ *   (unplaced) instead of standing in it as an accepted chart the audit must refuse the whole slab for.  It keeps its
+ *   faces in the run (the audit's unplaced source: retained unresolved work), is listed in layer_unplaced_charts.csv
+ *   (stage outside_certificate) and counted (charts_unplaced, outside_unplaced); a run with any goes to the user before
+ *   it is used.  A chart of a larger piece is never left out this way.  VESUVIUS_LAYER_FIX_UNPLACE_OUTSIDE=0: off. */
+#define ASM_LAYER_FIX_UNPLACE_OUTSIDE 1
+#define ASM_LAYER_PACK_DROPS 8
+/* (2026-11-18, lqa22) Accounting only: the geometry and the stored run are lqa21's.
+ * - The audit (asm_audit.c) records the open seam of a contact-split pair that no relation requires as a tear of kind
+ *   contact_split_open (stage7_tears.csv; torn_seams, torn_seam_length; torn_contact_split_open and its length).  The
+ *   relation keeps its flags: the grow-join reads ASM_REL_TORN relations as join records, so flagging them would change
+ *   its input.  Slab a: 1,827 such seams (44,029 vox) beside 9,126 recorded tears.
+ * - The layer assembly writes the split ledger (layer_split_children.csv, "split_ledger" in layer_assembly.json): every
+ *   contact-split child and every trim child, its status and the 3-D length of its cut.  Trim children have no relation
+ *   at all, so their cuts were in no ledger in either pass.
+ * - sheet_assemble --layer-split-ledger-case proposal.asr dir trim_children writes the same ledger for a stored result,
+ *   and --audit-checkpoint proposal.asr dir re-audits one under the new rule: results made on lqa21 need no re-run.
+ * (2026-11-18, lqa23; the user: "yeah, count them on their own line") Accounting only, the geometry is lqa22's:
+ * - a contact-split child with no relation to its chart that the field holds or tears (none, or one a gate rejected), in
+ *   another component than its chart, is recorded as a tear of kind contact_split_unrelated, its length the 3-D cut
+ *   (AsmContactSplit_cut); the torn pair relations get their own line (contact_split_torn);
+ * - trim children carry ASM_CHART_TRIM_CHILD and the audit counts them on their own line (stage7_trims.csv,
+ *   trim_children / trim_cut_length), never as tears.  A result made before lqa23 has no such flag: give its trim count
+ *   to --audit-checkpoint (layer_assembly.json trim_children.children).
+ * (2026-11-19, lqa24; the user chose "Nested-dissection ordering") Speed only: the SPD systems of SPARSE_ORDER_ND_MIN
+ * (100,000) unknowns and more are ordered by METIS's nested dissection instead of AMD (src/flatten/sparse_solve.c,
+ * SPARSE_ORDER_ND; METIS 5.2.1 + GKlib vendored unmodified, cmake/VesMetis.cmake).  PHerc0211's layer assembly spent 91%
+ * of its slowest group solves refactoring ~2.3M-unknown SLIM systems under AMD.  Measured on SPICYBOY, one thread, the
+ * 2 x 2-block grid systems of --sparse-order-benchmark: refactor 1.07x faster at 80k unknowns, 1.53x at 0.5M, 1.74x at
+ * 1.28M, 1.88x at 2.3M (70.7 s -> 37.7 s); the solutions agree to ~3e-15.  A different ordering rounds differently, so
+ * results match lqa23's to rounding, not bit for bit; smaller systems are unchanged.  VESUVIUS_SPARSE_ORDER_ND=0 = AMD.
+ * (2026-11-19, lqa25) The grids overstated it.  Real systems, AMD against ND (rounds 0-1 on SPICYBOY): the refactorizations
+ * gain 1.02-1.17x on slab a's ribbons and 1.05-2.3x on PHerc0211's denser systems, and lqa24's one lock around METIS cost
+ * more than that (round 0: slab a +4.7%, 0211 -4.9%).  lqa25: no lock (GKlib's generator per thread,
+ * src/flatten/metis_random_tls.c), threshold 200,000 unknowns. */
+/* a diagnostic dump (layer_chart_<id>_<tag>.txt) is written for charts of at most this many faces */
+#define ASM_LAYER_CHART_DUMP_FACES 20000
 /* (2026-10-29, the user: "If this is just about mesh element quality and we are tearing perfectly good pieces for no good
  * reason, we should *obviously* not do that") Measured on PHerc0306B 32^3: the qualification cut whole charts for overlaps
  * of median 73 vox^2 = 2.5% of the smaller chart (p90 11.7%), two thirds of them between related charts -- the
@@ -4659,6 +4969,74 @@
 #define TXR_WINDOW_COLS 8192
 #define TXR_WINDOW_HALO 256
 
+/* ---- tifxyz_snap --sheet (src/flatten/tifxyz_sheet.c, 2026-11-18): the recto face read at the SHEET's scale.
+ * Regime: PHerc0358 First Letters candidates, close-up grids at 1 node per voxel (9.36 um), a sheet 8.5 vox thick
+ * whose plies part (a seam on 68% of the rays, seam and gap confused ray by ray 21% of the time: tifxyz_recto's
+ * prior on candidate 2), wraps 11 vox apart (p05 5.7).  Measured on candidate 2 (cu20261113T074959Z_7dab6c) with the
+ * prototype these values come from (D:/vesuvius/experiments/2026-11-17_pherc0358_foldovers/scripts/
+ * sheet_scale_snap.py): a face on 73% of the lattice nodes (the per-ray snap: 46%), the face 1.9 vox inward of the
+ * shipped surface at the median (IQR 1.1..2.7), slope of the move p90 0.09 vox per node (the label snap: 0.33, its
+ * limit); the V of line 134 read by the all-in model: left lobe 0.611 / right arm 0.869 (shipped surface 0.403 /
+ * 0.706, label snap 0.443 / 0.880, the annotator's old surface 0.654 / 0.878).  Revalidate on another scan pitch,
+ * sheet thickness or node pitch: every length below is in voxels or nodes of that regime. */
+#define TXS_STRIDE 2                /* the lattice: every 2nd node (the averaged field is band-limited far below it) */
+#define TXS_HALF_VOX 12             /* the slab's reach either side of the surface, 1 vox apart: one wrap each way */
+#define TXS_NORMAL_SIGMA_PX 3.0     /* the rays' directions come from positions smoothed over this (parallel rays) */
+#define TXS_SIGMA_PX 16.0           /* the averaging along the sheet: wider than a pocket or a strand (8-30 px on
+                                     * candidate 2), narrower than the surface's own drift (50-300 px) */
+#define TXS_MIN_PROM 20.0           /* grey: a face's band over its inward trough, on the AVERAGED profile (candidate
+                                     * 2's faces: p05 22, p50 48, p95 96; an averaged seam stays under it) */
+#define TXS_MIN_STEP 4.0            /* grey per vox: a face's steepest descent, on the averaged profile */
+#define TXS_CREST_REACH 5           /* vox: the crest lies within this outward of the face, the trough as far inward */
+#define TXS_MAX_FACES 6             /* faces kept per node (25 depths hold at most 6 bands 4 vox apart) */
+#define TXS_START_REACH_VOX 6.0     /* the start is the median of the faces nearest the surface within this */
+#define TXS_SEED_VOX 1.0            /* a node whose nearest face lies within this of the start is taken at once */
+#define TXS_LINK_VOX 0.6            /* per lattice step: a neighbour's face within this of a taken one is the same face
+                                     * going on.  Candidate 2's neighbouring faces differ by less than 0.11 vox on 90%
+                                     * of the pairs and by more than 2 on 1.2%; only 0.2% lie between 0.6 and 2 */
+#define TXS_WIDE_SIGMA_PX 64.0      /* the wider window the field hands over to where the sheet-scale one is empty */
+#define TXS_PRIOR_W 0.05            /* the share of a full window at which the wider window counts as much as the
+                                     * sheet-scale one (and the start as much as the wider one): continuous */
+#define TXS_OUTER_ITERS 1           /* measure-and-move passes on the one slab.  A pass corrects the share a Gaussian
+                                     * of TXS_SIGMA_PX passes of the surface's error (58% of a 96 px wave, 29% of a
+                                     * 64 px one); more passes sharpen that (three: half of a 56 px wave).  ONE is the
+                                     * measured form: on candidate 2 three passes read the V's lobe at 0.618 against
+                                     * 0.611 (right arm 0.872 both) and made 2 islands where one makes none, with
+                                     * the move's steepest slope 0.58 against 0.38 vox per node (2026-11-18) */
+#define TXS_STEP_TOL 0.02           /* vox: a pass whose mean step is below this ends the passes */
+#define TXS_CAP_VOX 6.0             /* the move's bound, continuous: x / (1 + (|x| / cap)^6)^(1/6), the identity to 2%
+                                     * up to 3.5 vox.  The V's bump on candidate 2 asks for 5 vox at its p90; a bound
+                                     * keeps the profile read inside the slab (its margin is this many voxels) */
+#define TXS_INSET_VOX 1.5           /* tifxyz_snap --sheet --inset: the surface stops this far outward of the face,
+                                     * where the mesher's surfaces the readers were trained on sat (tifxyz_recto's
+                                     * prior: +1.6 vox on candidate 2, +1.3..1.5 on PHerc0211) */
+#define TXS_TURN_SIGMA_PX 12.0      /* TifxyzSheet_turned: the sheet's own orientation is the normal of its
+                                     * positions smoothed over this.  A quad is turned over when its own normal opposes
+                                     * it: a fold of the grid smaller than this scale (a membrane across a crack whose
+                                     * shores overlap).  A fold of the papyrus itself is larger and turns the smoothed
+                                     * normal with it.  MEASURED 2026-11-18, PHerc0358 candidates 1 and 2: 33,238 and
+                                     * 65,496 turned quads (0.11%, 0.18% of the sheet), 4.4% / 2.8% of the bridged
+                                     * quads, 1.8% / 1.4% of the close-up's other fill, 0.02% of the charts, 0.0004% /
+                                     * 0.03% of the laid patch; largest turned region 2,653 quads */
+#define TXS_TURN_PASSES 6           /* ... with --drop-turned, repeated on what is left until a pass finds none (a
+                                     * fold's nodes gone, the smoothed normal beside it changes): at most this many
+                                     * passes.  Counting is the default: the turned quads lie in bridges over cracks
+                                     * whose shores overlap, and taking them out re-opens holes the 2026-11-02 crack
+                                     * rule keeps bridged (a hairline slit down the V of line 134, candidate 2) */
+/* tifxyz_snap --sheet --fine: a second stage after the sheet-scale one, for the relief the sheet scale leaves.  WHY
+ * (2026-11-18, PHerc0358 candidates 1 and 2): the material a close-up LAYS (sheet_lay: each cell on the nearest face
+ * of the chart pool) stands in terraces of 2-5 vox over 16 nodes (range of the height over 16 nodes p50 2.0-2.3 vox,
+ * p90 5.3-5.6, against 0.76 / 2.7 on source charts), the readers' ink on it falls to half 3 vox off its best depth
+ * (flat from -4 to +2 on free charts), and a field of TXS_SIGMA_PX cannot follow a terrace.  The fine stage reads the
+ * profiles averaged over TXS_FINE_SIGMA_PX at the surface the sheet stage left, takes on each ray the face nearest
+ * the start within TXS_FINE_REACH_VOX (the sheet stage has chosen the band; inside this window there is no other
+ * band, and the seam between the two plies lies 3-4 vox off), and moves by their Gaussian mean over the same scale,
+ * bounded by TXS_FINE_CAP_VOX. */
+#define TXS_FINE_SIGMA_PX 5.0
+#define TXS_FINE_WIDE_SIGMA_PX 16.0 /* the fine field hands over to this window, then to the start, where it has no face */
+#define TXS_FINE_REACH_VOX 2.5
+#define TXS_FINE_CAP_VOX 2.5
+
 /* Fibre-aligned re-flattening (fiber_flatten, src/flatten/fiber_frame.c; user 2026-10-15 "Do all the things" after the
  * probe: PHerc0211 line 11's 19,959 px close-up page is a 2,089 px arc by the SD2 fibre field and 30 px re-flattened
  * along the fibres; cand5's 1,946 px page 48 -> 7 px with no change in reading).  The values are the probe's that
@@ -4789,25 +5167,18 @@
 #define ANNOTATOR_PACK_CACHE_BYTES    ((size_t)512 << 20)  /* a raster's decoded strips / tiles kept */
 #define ANNOTATOR_PACK_DEFLATE_BUFFER ((size_t)256 << 20)  /* a TIFF's parallel deflate buffers at most */
 /* the region job's priors (src/common/region_priors.c, grid_carve --umbilicus-rows / --pitch): region_job.py
- * umbilicus() / raw_slab / fl10_survey.structure + normal_line_center, and pitch() */
+ * umbilicus() / raw_slab / axial_center.section, and pitch() */
 #define REGION_PRIORS_CUBE          128     /* RAW / prediction chunk side */
 #define REGION_PRIORS_SLAB_THICK    8       /* raw_slab: the mean of this many L0 slices about a slab's centre */
 #define REGION_PRIORS_DOWNSAMPLE    2       /* the structure tensor's grid: 2 x 2 means */
 #define REGION_PRIORS_SIGMA_GRAD    1.0     /* structure(): the gaussian before np.gradient */
 #define REGION_PRIORS_SIGMA_TENSOR  4.0     /* ... and on the tensor's products */
 #define REGION_PRIORS_TRUNCATE      4.0     /* scipy gaussian_filter's truncate: radius int(this x sigma + 0.5) */
-#define REGION_PRIORS_WINDOW_A      720     /* the IRLS windows about the running estimate (vox) */
-#define REGION_PRIORS_WINDOW_B      520
-#define REGION_PRIORS_INNER         40      /* pixels this close to the estimate are left out */
-#define REGION_PRIORS_MIN_PX        2000    /* fewer selected pixels: the window does not move the estimate */
+#define REGION_PRIORS_MIN_PX        2000    /* minimum coherent 2x pixels for a measured slab */
 #define REGION_PRIORS_COH_MIN       0.3f    /* coherence above this (a float32 comparison, as numpy's) */
 #define REGION_PRIORS_THR_MIN       20.0    /* papyrus: small > max(this, THR_FRAC x the THR_PCT percentile) */
 #define REGION_PRIORS_THR_FRAC      0.35f
 #define REGION_PRIORS_THR_PCT       60.0
-#define REGION_PRIORS_IRLS_ITERS    8       /* normal_line_center's iterations */
-#define REGION_PRIORS_IRLS_SCALE    400.0   /* its Tukey scale, x IRLS_DECAY per step down to IRLS_MIN */
-#define REGION_PRIORS_IRLS_DECAY    0.7
-#define REGION_PRIORS_IRLS_MIN      60.0
 #define REGION_PRIORS_PITCH_RAYS    96      /* pitch(): rays from the axis */
 #define REGION_PRIORS_PITCH_R0      80.0    /* radii [R0, R1) step DR */
 #define REGION_PRIORS_PITCH_R1      640.0
@@ -4815,6 +5186,7 @@
 #define REGION_PRIORS_PITCH_DMIN    3.0     /* spacings kept: (DMIN, DMAX) */
 #define REGION_PRIORS_PITCH_DMAX    80.0
 #define REGION_PRIORS_PITCH_MIN_SAMPLES 50  /* fewer: no percentiles (region_job's strict default) */
+
 /* ====================================================================
  * sheet_decouple (src/decouple/, 2026-11-02): search-based decoupling of
  * touching wraps in the prediction grid, between the fixer and the mesh
@@ -4963,4 +5335,397 @@
  * the volume's edge is zeroed within this many voxels of the volume's extent planes and everything past them, before the
  * fixer. REGIME: PHerc0358 at 9.362 um with the frozen C3-F0/200k (halo 32); re-measure for another model or scan. */
 #define F0_EXTENT_BAND_VOX      8
+/* closeup_ridgegrow (src/flatten/closeup_ridgegrow.c, 2026-11-06): a close-up grown into a bay of its canvas along
+ * pred_ridge's sheet centres.  Prototypes (bayfill/ridge_grow_proto*.py): 4 px cells and a snap along the predicted normal
+ * stalled ~120 vox past the rim with the predictions in AIR between layers (bayfill/stall_ct.py): a straight
+ * extrapolation overshoots the bay's tight folds and the normal drifts; hence 2 px cells, a sphere snap scored by the
+ * neighbour spacing, no bridging, and per-ring relaxation. */
+#define CLOSEUP_RIDGEGROW_CELL 2.0          /* canvas cell, px (= CLOSEUP_GRID_PX) */
+#define CLOSEUP_RIDGEGROW_SPHERE 2.5        /* snap: band voxels within this of the prediction (layers sit 4-5 vox apart) */
+#define CLOSEUP_RIDGEGROW_RESNAP 1.5        /* relaxation re-snap radius */
+#ifndef CLOSEUP_RIDGEGROW_FUSED_VOX
+#define CLOSEUP_RIDGEGROW_FUSED_VOX 0.0     /* > 0: a snapped cell whose band run along the normal is longer than this sits in fused layers:
+                                             * refused.  MEASURED NO GAIN 11-06 (bay v12 = v10 + 4.0: crack crossings per filled cell
+                                             * 0.074 vs 0.076, fill 80.1% vs 80.9%): off */
+#endif
+#ifndef CLOSEUP_RIDGEGROW_AMBIG_VOX
+#define CLOSEUP_RIDGEGROW_AMBIG_VOX 0.0     /* CANDIDATE, off (11-06: bay v11 = v10 + 2.5: crack crossings per filled cell 0.068 vs 0.076,
+                                             * fill 79.3% vs 80.9%; untried on v9).  > 0: */
+#endif
+#define CLOSEUP_RIDGEGROW_TILT_DEG 25.0     /* a new cell: the fit's normal within this of its layer's (the band's PCA), or refused */
+#define CLOSEUP_RIDGEGROW_TILT_RADIUS 3.0   /* ..the band voxels within this (vox) of the cell */
+#define CLOSEUP_RIDGEGROW_SNAP_NORMAL 1.5   /* the snap: band voxels at most this far across the sheet from the prediction (layers 3-5 vox apart) */
+#define CLOSEUP_RIDGEGROW_LATERAL_LAYER 2.0 /* commit: no known 4-neighbour more than this across the sheet (rows parting onto two layers) */
+#define CLOSEUP_RIDGEGROW_SUBVOX 0.75       /* a snapped point moves at most this far sideways (vox) toward its step-consistent spot: the
+                                             * band voxel is good to a voxel sideways (2026-11-06: integer snaps gave 2-vox cells steps of 1-3) */
+#define CLOSEUP_RIDGEGROW_LO 0.6            /* the fit's cell step within [LO, HI] x the cell (the canvas is near-isometric) */
+#define CLOSEUP_RIDGEGROW_HI 2.0         /* 1.5 stopped 62% of the bay frontier: crumpled papyrus at the crushed core runs longer than its canvas */
+#define CLOSEUP_RIDGEGROW_STEP_TOL 0.6      /* every step from a known neighbour within this x its length of the expected step
+                                             * vector (a length test alone let cells pile up where the band ends; 0.35
+                                             * broke the selftest's U-bend; 0.5 stalled it at 110 degrees once the expected
+                                             * length became the cell, 11-06 evening: the one-sided fit over-bends its
+                                             * direction ~10 degrees on a 12-vox bend, an error of exactly 0.50).  1.2 vox
+                                             * on a 2-vox cell, under a 3-4 vox jump to the next layer */
+#define CLOSEUP_RIDGEGROW_ADVANCE 0.6      /* ..and advancing along it by at least this x max(its length, the cell): the canvas is near-
+                                             * isometric, so a fit that absorbed a squeeze keeps an absolute floor.  Measured 11-06 evening
+                                             * (with measured-spacing steps): 0.45 let the U-bend's end squeeze late columns onto the band's
+                                             * last voxels (0.46 a cell); 0.7 broke the band end; 0.6 passes all three selftest cases.  The
+                                             * relaxation keeps the same floor */
+#ifndef CLOSEUP_RIDGEGROW_CLEAN
+#define CLOSEUP_RIDGEGROW_CLEAN 0           /* 1: after the growth, clean holes where the fill crossed layers (CloseupRidgegrow_clean).
+                                             * MEASURED 11-06 (bay v13 = v10 + clean): crack crossings per filled cell 0.065 vs 0.076
+                                             * but the fill 55% vs 81% of the bay, still wormy: off */
+#endif
+#define CLOSEUP_RIDGEGROW_CLEAN_TILT_DEG 15.0  /* ..a grown cell more than this off its layer is removed (the coherent fill: p90 14 deg) */
+#ifndef CLOSEUP_RIDGEGROW_BRIDGE
+#define CLOSEUP_RIDGEGROW_BRIDGE 1          /* close the bay's cracks after the growth (CloseupRidgegrow_bridge; the user, 11-06 evening) */
+#endif
+#define CLOSEUP_RIDGEGROW_BRIDGE_SNAP 1.5   /* a bridged bay cell: the band within this (vox) along its normal, or it is reverted */
+#define CLOSEUP_RIDGEGROW_BRIDGE_LAYER 2.0  /* ..and no positioned 4-neighbour further than this along its normal (layers sit 4-5 vox apart) */
+#define CLOSEUP_RIDGEGROW_BRIDGE_STEP 2.0   /* ..nor further than this x the cell in 3-D (fronts parted more than a bridge spans) */
+#define CLOSEUP_RIDGEGROW_PATCH_MAX_EDGE 3.0  /* the grown patch: no triangle with a 3-D edge over this x the cell (a tear stays a hole) */
+#ifndef CLOSEUP_RIDGEGROW_RETRY_GAPS
+#define CLOSEUP_RIDGEGROW_RETRY_GAPS 0      /* 1: a relaxed cell's empty neighbours are evaluated again (gaps retried before the rows part).
+                                             * MEASURED 11-06 (bay v10 = v9 + retry): crack crossings per filled cell 0.076 vs 0.071,
+                                             * fill 80.9% vs 80.0%: off.  The defaults are bay v9 (the tilt rule) */
+#endif
+#ifndef CLOSEUP_RIDGEGROW_HEAL_CYCLES
+#define CLOSEUP_RIDGEGROW_HEAL_CYCLES 0     /* CANDIDATE (11-06 evening): after the growth stalls, relax every grown cell HEAL_ITERS times
+                                             * (spreading the meeting fronts' mismatch over the fill) and grow again; 0 = off */
+#endif
+#define CLOSEUP_RIDGEGROW_HEAL_ITERS 10
+#ifndef CLOSEUP_RIDGEGROW_SEAMS
+#define CLOSEUP_RIDGEGROW_SEAMS 0          /* the seam rule (cells between two meeting fronts) is a CANDIDATE: on the smoke box it closed
+                                             * 476 one-cell seams but grew 79.4% vs 83.0% and the channels (2-6 cells) stayed; a full-bay A/B
+                                             * decides.  Build the candidate with /DCLOSEUP_RIDGEGROW_SEAMS=1 */
+#endif
+#define CLOSEUP_RIDGEGROW_SEAM_TOL 1.5      /* a cell between two meeting fronts: each step off its expected vector by at most this x the
+                                             * cell ALONG the sheet (across it STEP_TOL still holds: the same layer only) */
+#define CLOSEUP_RIDGEGROW_SEAM_ADVANCE 0.2  /* ..and advancing from every side by at least this x the step (fronts that passed each other
+                                             * are not glued into a fold) */
+#define CLOSEUP_RIDGEGROW_RHO 4             /* the quadratic fit's window radius, cells (the prediction, the normal and the steps' directions; their lengths are the window's measured spacing) */
+#define CLOSEUP_RIDGEGROW_RELAX_RINGS 6     /* the last this many rings are relaxed after each ring */
+#define CLOSEUP_RIDGEGROW_MAX_RINGS 4000
+#define CLOSEUP_RIDGEGROW_MIN_KNOWN 8       /* known cells the fit needs */
+#define CLOSEUP_RIDGEGROW_STACK_VOX 3.0     /* no grown cell within this (3-D) of a known or grown cell that lies more */
+#define CLOSEUP_RIDGEGROW_STACK_CELLS 6     /* ..than this many cells away on the canvas: the same sheet laid twice (the
+                                             * first C run: 86.5% of its cells had such a twin) */
+/* the ordered growth (src/flatten/closeup_ridgegrow_ordered.inc, 2026-11-09): a cell is placed only where the band's
+ * profile across the sheet says which sheet is its own, best first.  CANDIDATE: the ring tracer stays the default until
+ * the controls and a bay/outward A/B decide (output/pherc0358_bay_extension_20261109). */
+#ifndef CLOSEUP_RIDGEGROW_METHOD
+#define CLOSEUP_RIDGEGROW_METHOD 0          /* 0 the ring tracer, 1 the ordered growth */
+#endif
+#define CLOSEUP_RIDGEGROW_ORD_SCAN 8.0      /* the profile reaches this far along the normal (vox); no second sheet inside it counts
+                                             * as a margin of the scan.  MEASURED 11-09 on the 38 controls: 8 leaves 45,320 cells more
+                                             * than 2.5 vox across the sheet from the reference, 12 leaves 113,764 (the wider scan
+                                             * changes the order, and single entries onto a neighbouring wrap decide whole plates) */
+#define CLOSEUP_RIDGEGROW_ORD_DISC 2.0      /* ..over a disc of this radius across it (13 lattice points: porosity and specks average out) */
+#define CLOSEUP_RIDGEGROW_ORD_OCC 0.30      /* a sheet: a profile maximum of at least this occupancy (4 of the 13 points) */
+#define CLOSEUP_RIDGEGROW_ORD_VALLEY 0.60   /* two maxima whose valley stays above this x the lower are one sheet */
+#define CLOSEUP_RIDGEGROW_ORD_SNAP 2.5      /* the cell's sheet: the peak nearest the step-consistent point, at most this far (vox) */
+#define CLOSEUP_RIDGEGROW_ORD_MARGIN 2.0    /* ..and nearer than the next peak by this much, or the cell waits (ambiguous) */
+#define CLOSEUP_RIDGEGROW_ORD_MARGIN_IN 0.5 /* ..the margin asked of a cell with placed cells on opposite sides (an interpolation) */
+#define CLOSEUP_RIDGEGROW_ORD_WIDE 5.5      /* a peak wider than this at half height is fused layers: the cell waits */
+#define CLOSEUP_RIDGEGROW_ORD_APPEAR 2.5    /* a sheet beside the cell this much nearer (vox) than any placed 4-neighbour had one
+                                             * is two touching wraps parting: the cell waits.  A sheet converging at 45 degrees
+                                             * comes 2 vox nearer per cell, so it is seen coming */
+#define CLOSEUP_RIDGEGROW_ORD_APPEAR_NEAR 6.0   /* ..when it appears within this of the cell's own sheet (a branch leaving it); a
+                                             * sheet a pitch away coming and going with gaps in its own band is not a parting */
+#define CLOSEUP_RIDGEGROW_ORD_BAND 0        /* CANDIDATE, off (11-09, the 38 controls at scan 8: bands of 4 cells leave 100,028 cells
+                                             * off, of 16 cells 113,398, best-first alone 45,320).  > 0: cells are placed in bands of
+                                             * this many cells of canvas distance from the surface, best first within a band */
+#define CLOSEUP_RIDGEGROW_ORD_RAMP 0.0      /* CANDIDATE, off (11-09: with 2.5 the 38 controls came out the same, 113,764 vs 113,737
+                                             * cells off at scan 12; few cells have a sheet on both sides inside the scan).  > 0: the
+                                             * cell's summed motion across the stack (vox, relative to the sheets on both sides) beyond
+                                             * which its ridge is taken to run from one layer to the next: it waits */
+#define CLOSEUP_RIDGEGROW_ORD_RAMP_KEEP 0.9 /* ..each placed neighbour's sum kept by this factor per cell (a memory of ~10 cells:
+                                             * a step of a layer in under ~20 cells is caught, slow breathing of the stack is not) */
+
+/* sheet_cut (2026-11-10; the user on the PHerc0358 line-135 bay fill: "a giant criss-cross jigsaw puzzle, which indicates
+ * incorrect construction"): the ONE layer that continues a trusted sheet across a hole, as the minimum-cost surface
+ * separating the voxels just above the sheet from those just below it (src/flatten/sheet_cut.{h,c}).  A surface through
+ * pred_ridge's layer-centre band is cheap, through papyrus off the band dearer, across the dark gap between two layers
+ * dearest, so it follows one layer and bridges that layer's own holes rather than stepping onto a neighbour.
+ * REGIME-BOUND: the block sizes and costs were set on PHerc0358's crushed core (layers 4-10 vox apart, band 3 vox thick). */
+#define SHEET_CUT_BLOCK_0 64            /* the first level, the whole box: the gap between layers is cut into pieces per block of
+                                         * this side (vox) */
+#define SHEET_CUT_BLOCK_1 16            /* the second level, in a shell round the first level's cut */
+#define SHEET_CUT_BLOCK_2 4             /* the last level, in a shell round the second's */
+#define SHEET_CUT_TINY_A 8              /* before the last level: a gap piece under this many voxels in its block counts as band
+                                         * (the 1-voxel gaps of touching layers shatter into specks that only bloat the graph) */
+#define SHEET_CUT_TINY_B 0              /* the last level: every gap voxel counts */
+#define SHEET_CUT_COST_BAND 2           /* a voxel face through the band */
+#define SHEET_CUT_COST_BRIGHT 4         /* a face between two off-band voxels as bright as papyrus (a hole in the layer's band:
+                                         * the papyrus is there, its centre was not predicted) */
+#define SHEET_CUT_COST_DARK 128         /* ..as dark as the gap between layers; linear in CT between the two (no threshold).
+                                         * MEASURED 11-10 across the accepted PHerc0358 sheet (40,000 cells, two places): CT on the
+                                         * sheet p25 110 / p50 133; the minimum in the gap to the next layer p50 47-53 where that
+                                         * layer is 6-8 vox away, 64-81 at 4-5 vox, and no dip at all at 2-3 vox (touching layers) */
+#define SHEET_CUT_CT_BRIGHT_PCT 25      /* the bright end of that ramp: this percentile of the CT over the band's own voxels (~100) */
+#define SHEET_CUT_CT_DARK_PCT 10        /* the dark end: this percentile of the same (~55: band voxels that lie in a gap) */
+#define SHEET_CUT_SHELL_BLOCKS 1        /* a shell: the blocks of the level before within this many blocks of its cut */
+#define SHEET_CUT_PRESS_ROUNDS 4        /* a shell is widened where the level's cut presses on its rim, at most this often */
+#define SHEET_CUT_SEED_NEAR 2.0         /* the trusted sheet seeds the voxels from this far (vox) along its normal, both ways.. */
+#define SHEET_CUT_SEED_TAPER 0.10       /* ..to a depth of this x the canvas distance (px) to the sheet's nearest edge: a slab, not
+                                         * a skin, and one that deepens away from the edges.  A skin of seeds lets the cut wrap them
+                                         * (the sheet plus one layer under it, closed along the sheet's edges) for less than
+                                         * spanning a large hole.  MEASURED 11-10 on the whole accepted PHerc0358 sheet: with the
+                                         * slab capped at 32 vox the cut did exactly that, along a layer ~55 vox under the sheet,
+                                         * and left the bay open.  Under a slab whose depth grows with the distance to the edge no
+                                         * single layer clears it: a wrap has to step down a layer every pitch / taper voxels.
+                                         * Near an edge the slab stays thin: what lies beyond the edge is not known, and may fold
+                                         * back under the sheet */
+#define SHEET_CUT_SEED_DEPTH 400.0      /* ..and at most this deep */
+#define SHEET_CUT_SEED_CLOSE 32.0       /* an edge: cracks and holes of the sheet narrower than 2 x this (canvas px) are not */
+#define SHEET_CUT_SEED_CLEAR 0.5        /* ..and no deeper than this x the way to another part of the sheet itself (a fold) */
+
+/* sheet_lay (src/flatten/sheet_lay.{h,c}; cut_surface.{h,c}): the cut's surface laid into a canvas's empty cells at once
+ * (2026-11-10; the cell-by-cell growth left fronts, and the user saw their seams as "a giant criss-cross jigsaw puzzle").
+ * REGIME-BOUND: the block and the reaches are in voxels of a 9.4 um scan whose layers lie 4 to 10 voxels apart. */
+#define SHEET_LAY_BLOCK 8               /* the mesh of the cut: one vertex per piece of the surface in a block this many voxels a
+                                         * side (a fold's two limbs in one block stay two vertices) */
+#define SHEET_LAY_ON_VOX 2.5            /* a face of the cut this near a known cell lies on the accepted sheet (the cut passes within
+                                         * 2.5 vox of 99.6% of bc1467's measured vertices) */
+#define SHEET_LAY_ON_SHARE 0.75         /* a patch is pinned to the canvas when this share of its faces does */
+#define SHEET_LAY_SPREAD_PX 48.0        /* ...and their canvas positions keep within this of their mean (a patch is ~8-12 vox across;
+                                         * farther apart, the sheet lies there twice on the canvas and pins nothing) */
+#define SHEET_LAY_MOUTH_CELLS 32        /* an opening of the target onto the empty canvas at least this many cells long is closed:
+                                         * the shortest way over the surface between the known cells at its ends is pinned to the
+                                         * STRAIGHT canvas line between them (target cells beyond that line are left).  Measured
+                                         * 2026-11-10 on PHerc0358 bc1467: pinned to the line of mouth cells instead (run lay1) the
+                                         * bay's L-shaped mouth of 3,849 px took a way of 1,922 vox and the outer half of the bay
+                                         * was laid at under half size */
+#define SHEET_LAY_MOUTH_SHORE_CELLS 2   /* an opening ends where the target's border comes within this many cells of a known cell.
+                                         * A target that takes the bays in runs round a lobe's tip (a digital line wobbles a cell
+                                         * about the hull's corner), and the border's cells either side of the tip were ONE opening:
+                                         * measured 2026-11-11 on PHerc0358 bc1467 with bays as targets (runs bayK, bayK11): an
+                                         * opening of 5,237 cells along the sheet's whole right side and one of 2,622 cells from
+                                         * the left lobe's tip to the bottom found "no way over the free surface between its ends"
+                                         * and stayed open (round 2 laid 2.88 M cells where round 1 had laid 3.32 M), and one of
+                                         * 2,654 cells was closed along a 5,527 px line through the sheet itself */
+#define SHEET_LAY_MOUTH_RIM_PX 256.0    /* an opening's way starts and ends at the sheet's rim -- a patch pinned to the sheet with a
+                                         * free patch beside it -- nearest each of its end cells and within this many canvas px,
+                                         * and its line runs between those two patches' canvas places.  The known cell nearest an
+                                         * end (the rule before) is on the canvas's edge of the sheet, not always on that rim:
+                                         * where the canvas has more room than the papyrus (the line-135 bay's mouth: 2,782 px for
+                                         * 1,922 voxels) the sheet's own papyrus lies beside it.  Measured 2026-11-11 (PHerc0358
+                                         * bc1467, round 2 of run bayK11, candidate mouths_9d268d39): the bay's mouth found no way
+                                         * over the free surface -- the search covered all of it, 167,017 patches, and stopped 62
+                                         * voxels short of the far end's patch -- and 5 of 20 openings stayed open (703,538 target
+                                         * cells left where round 1 had left 76,328).  Since the reach below: the floor of the reach
+                                         * (the two rims together within twice this of the two ends) */
+#define SHEET_LAY_MOUTH_RIM_REACH 0.0   /* OFF (measured, below).  Over 0: the two rims TOGETHER lie no farther from the opening's two
+                                         * ends than this many times the distance between the ends.  The free papyrus of a bay
+                                         * does not always come up to both tips of its mouth: measured 2026-11-11 on PHerc0358
+                                         * 546d8c (line 134; run pilot2b, round 1, candidate bayfix_171a52d3) the bay between the
+                                         * sheet's two upper lobes has its mouth of 3,807 px on the run box's top face; its free
+                                         * surface, one piece of 361,218 patches, meets the sheet 8 px from the left tip and nowhere
+                                         * within 256 px of the right one (a piece of 808 patches lies there), and the mouth stayed
+                                         * open: the bay was left empty, the surface beyond it piled up on the shores, and 1.38 M of
+                                         * 3.31 M laid cells were at steps outside the engine's gate.  In first rounds this left
+                                         * 3 openings of 22 open there (6,422 px of mouth), 6 of 23 on 368814, 2 of 15 on 75e711
+                                         * (one of 6,901 px), 4 of 22 on 22d803.  A fixed radius was a threshold of its own; the
+                                         * reach grows with the opening.  MEASURED AT 1.0 AND TURNED OFF the same evening (the same
+                                         * cuts and meshes, the whole recipe; run pilot2c against pilot2b): more openings close
+                                         * (the mouth left open 8,123 -> 1,701 px on 546d8c, 4,699 -> 292 on 22d803, 7,594 -> 914 on
+                                         * 368814) but the draft holds LESS laid papyrus on every one of five regions, by 3 to 14%
+                                         * (546d8c 5.80 -> 5.42 M px, 22d803 12.18 -> 11.82, 0fded7 3.84 -> 3.31, 75e711 1.48 ->
+                                         * 1.34, 368814 7.44 -> 6.79): the mouths it adds are pinned to ways whose lengths are off
+                                         * (the way is a path over the patches' graph, not a geodesic), the fill behind them is
+                                         * uneven, and the flat and outline rules take it out with its neighbours.  0: each rim
+                                         * within SHEET_LAY_MOUTH_RIM_PX of its own end, exactly as before */
+#define SHEET_LAY_MOUTH_WAY_MAX 2.0     /* an opening whose way over the surface is over this many times its canvas line, or under
+                                         * 1 / it, is left open: the close-up engine's observation gate (CLOSEUP_OBS_MIN_SCALE ..
+                                         * CLOSEUP_OBS_MAX_SCALE), outside which no flattening brings a line and its papyrus
+                                         * together (the line-135 bay's mouth is laid at 0.69 x and flattens in rounds) */
+#define SHEET_LAY_GUIDED 0              /* 1 (or a lay job's "lay": {"guided": true}): the guided lay.  The free patches of the cut
+                                         * are solved toward the sheet's own direction field -- at every patch the two directions in
+                                         * the scroll that the canvas's axes stand for, taken from the sheet's map at its rim and
+                                         * carried out over the mesh patch by patch -- so that two neighbours lie as far apart on
+                                         * the canvas as they lie in the scroll (a least-squares fit, the same matrix as the
+                                         * harmonic solve with another right-hand side), and no opening's line is pinned.  The
+                                         * harmonic solve asks each free patch to lie at its neighbours' mean: papyrus that hangs
+                                         * on ONE shore with its outer edge free is drawn onto the shore (no cell is laid from
+                                         * it), unless an opening's way happens to run along that edge; and the straight line an
+                                         * opening is pinned to is right only where the papyrus spans the opening.  Guided, a flap
+                                         * keeps its own width, and papyrus between two shores the canvas holds too far apart is
+                                         * spread evenly between them, as before.
+                                         * MEASURED 2026-11-11 (PHerc0358 546d8c, the north bay, round 8 of run l134n before the
+                                         * lay's rules): 537,095 cells laid on 0.92 M vox^2 of distinct papyrus (0.43 x), steps p10
+                                         * 0.16 / p50 0.69 / p90 1.75 of a cell, 53% outside the engine's gate, 17,623 cells left
+                                         * after the rules; and on bc1467 about 0.45 M cells are laid and taken out again in every
+                                         * round.  OFF until the A/B is measured (the champion rule) */
+#define SHEET_LAY_GUIDE_UNDER 1          /* the guided lay leaves out the free patches the harmonic lay would put under the sheet,
+                                         * turned over: the cut's closing.  The cut is the border of a slab seeded behind and
+                                         * before the sheet; beyond the sheet's border it folds round the slab's edge and runs back
+                                         * along other wraps, hanging on the sheet's whole outline.  A harmonic map puts that under
+                                         * the sheet turned over (the recipe's lay lays nothing of it); developed outward from the
+                                         * border it would be laid into the bays as the sheet's continuation.  MEASURED 2026-11-12,
+                                         * PHerc0358, first rounds, cells 16 to 64 px beyond the sheet that face against it: 546d8c
+                                         * 10.4% of the guided lay's without a rule, 3.4% of the recipe's; bc1467 0.6% and 0.5% */
+#define SHEET_LAY_GUIDE_BEHIND 0         /* 1: the guided lay also does not develop a free patch when a patch already laid out lies
+                                         * on the line along its normal within SHEET_LAY_GUIDE_BEHIND_VOX and faces against it.
+                                         * OFF: it took the closing out (546d8c 10.4% -> 0.13%) and with it the sheet's own papyrus
+                                         * beyond every fold that lies flat on itself: 939,778 of 3.70 M laid cells on bc1467 */
+#define SHEET_LAY_GUIDE_BEHIND_VOX 400.0 /* the guided lay does not develop a free patch when a patch already laid out (the sheet's,
+                                         * or free papyrus developed before it) lies on the line along its normal within this, either
+                                         * way, and faces against it.  The cut is the border of a slab seeded up to 400 voxels behind
+                                         * and before the sheet (sheet_cut's seed depth); beyond the sheet's border it folds round
+                                         * the slab's edge and runs back along other wraps, its closing, which the lay would unfold
+                                         * into the bays as the sheet's continuation.  MEASURED 2026-11-12, PHerc0358 546d8c, first
+                                         * round, cells 16 to 64 px beyond the sheet: 10.4% of the guided lay's faced against the
+                                         * sheet, 3.4% of the recipe's (the harmonic lay maps the closing under the sheet, turned
+                                         * over, and lays nothing from it); bc1467 0.6% and 0.5% */
+#define SHEET_LAY_GUIDE_TEAR 1.0         /* the guided lay tears where the canvas cannot hold the papyrus: a triangle's weight is
+                                         * 1 / (1 + (misfit / this)^8), misfit = on its worst edge the difference between the step
+                                         * the sheet's directions ask and the two patches' first places (each carried outward from
+                                         * its own rim), over the papyrus between the two rims through the edge.  At this value a
+                                         * misfit of half the papyrus (the canvas 1.5 x too wide, inside the close-up engine's gate
+                                         * of 2) keeps 99.6% of the weight and is spread evenly; a misfit equal to the papyrus keeps
+                                         * half; 1.5 times, 4%; from 2.4 times the triangle is left out.  MEASURED 2026-11-11, PHerc0358 546d8c and bc1467: both sheets run
+                                         * about 1.7 and 1.5 times round the scroll, and where two turns lie against each other
+                                         * the cut's free surface bridges between them, mesh neighbours whose canvas places lie
+                                         * 4,300 to 5,300 px apart (18,606 of 1.15 M edges; 1,439 of 1.04 M); spread by least
+                                         * squares those smeared 546d8c's free papyrus across the canvas (half the edges outside
+                                         * 0.8 .. 1.25 of the step asked) */
+#define SHEET_LAY_GUIDE_MARGIN_PX 64.0   /* the guided lay solves the free patches whose first place (carried outward from the
+                                         * sheet's rim along its directions) lies within this of an open target cell.  The cut's
+                                         * free surface runs on round the scroll's wrap and out to the run box; in one solve what
+                                         * does not fit out there reaches into a bay as far as its mouth is wide */
+#define SHEET_LAY_GUIDE_NORMAL_ROUNDS 3  /* the guided lay carries the sheet's directions over normals evened this many times over
+                                         * the cut's mesh (each patch the mean of its own and its neighbours'): a patch's own
+                                         * normal is the mean of a few dozen voxel faces, up to 30 degrees off the surface's */
+#define SHEET_LAY_MOUTH_DEPTH 0         /* 1 (or a lay job's "lay": {"mouth_depth": true}): an opening's line follows the papyrus.  The
+                                         * way over the free surface between an opening's two ends is pinned along the straight line
+                                         * between them, and that is right where the papyrus spans the opening.  Where it does not --
+                                         * a flap along the bay's shores whose outer edge the way follows -- the line lies far out
+                                         * over empty canvas, and the flap is fanned out from the shore to it.  With this on, each
+                                         * point of the way is pinned no farther from the sheet than the papyrus is.  Its depth
+                                         * against the line: s = its distance over the free surface from the nearest patch of the
+                                         * sheet (divided by the way's own length per px of its line, so that a way that spans its
+                                         * opening has s = 1) over the canvas distance from that patch to the point's place on the
+                                         * line.  Under 1 the point is drawn toward its own place by the sheet's map continued from
+                                         * that patch (lay_rim_frame), by 1 - s^4 of the way.  Continuous in the depth: a way as
+                                         * deep as its line is where it was.  The selftest's flap along two shores lies 56 vox from
+                                         * its true place at p95 on the straight line, 13 with the point put at its depth along the
+                                         * direction to its place on the line (the first form), 7 by 1 - s^2 and 3 by 1 - s^4 (this).
+                                         * MEASURED 2026-11-11 (PHerc0358 bc1467, run bayK11, six rounds): the notch at the sheet's
+                                         * upper right holds 0.5 M vox^2 of papyrus; its opening is 3,616 px long and its way 3,493
+                                         * vox (0.97 x: inside the way's bound), yet the papyrus behind it is laid at 0.64 x the
+                                         * canvas it covers (steps p50 0.73, p10 0.55 of a cell), in streaks; the engine's gate
+                                         * refuses 301,865 of the fill's nodes there, and 8 to 22% of that papyrus reaches the
+                                         * lattice in any round (21.8% the draft).  OFF until the A/B is measured (the champion rule) */
+#define SHEET_LAY_CONFORMAL 0           /* 1: the free border of the cut's mesh takes the conformal energy's natural condition (the
+                                         * surface runs on past an opening).  OFF, measured 2026-11-10 (run lay3, no pinned ways):
+                                         * every interior hole was laid well, but toward the bay's mouth, where the two shores do
+                                         * not fit, the scale ran away -- 71,942 triangles over 8 x their own size and 971,215 of
+                                         * 2,925,653 target cells left */
+#define SHEET_LAY_THIN 0.05             /* a triangle laid at under this share of its own area lays no cell (the surface beyond an
+                                         * opening piles up on the opening's line) */
+#define SHEET_LAY_FAT 8.0               /* ...nor a triangle laid at over this many times its own area (the free surface beyond the
+                                         * sheet's edge is laid at any size: run lay2's bay was laid from a few such triangles) */
+#define SHEET_LAY_TURNED 0              /* 1: a cell that only a turned-over triangle reaches (the map folds there) is laid from it; 0:
+                                         * it is left (and closed with its hole, or stays empty).  Measured 2026-11-10 (PHerc0358 bc1467,
+                                         * round g5f, laid on): 7,997 such cells, most of them one stripe laid straight across the hole
+                                         * at the scroll's core, the rest in the folds of the pinched spot above the bay */
+#define SHEET_LAY_CLOSE_EXCESS 0.001    /* with "closing": a closed hole whose membrane holds more or less surface than its canvas by over
+                                         * this share of the sheet's cells is reopened whole; the others stay closed, stretched or not, and
+                                         * the flattening that follows fits the canvas to them.  Measured 2026-11-10 (PHerc0358 bc1467, 5.9 M cells):
+                                         * the two parts of the core hole hold 1.91% and 1.84% of the sheet more than their canvas, the
+                                         * other 620 closed holes at most 0.0104%; with the core closed the engine's SLIM bends the sheet
+                                         * (accepted papyrus off by over 10% at 16 px: 2.9% -> 11.5%).  A rule on the membrane's steps
+                                         * (over 1.5 cells on a tenth of them) also reopened 88 small holes; dropped */
+#define SHEET_LAY_SNAP_VOX 12.0         /* a closing's membrane cell is moved onto the cut's surface when the cut lies within this of it
+                                         * (SheetLay_snap).  Measured 2026-11-10 (PHerc0358 bc1467, the pinched spot at the bay's rim, round
+                                         * g4h): the membrane's cells lie 1.0 voxels off the cut's layer at the median, 4.0 at the 90th
+                                         * percentile, 8.4 at most; layers are 4-10 voxels apart, and the cut is one surface, so the
+                                         * nearest crossing along the membrane's normal is the layer the membrane spans */
+#define SHEET_LAY_AGAIN 0               /* 1: with "closing", the leftovers are laid again with every cell laid so far as a pin
+                                         * (crg_lay_again).  Measured dead 2026-11-10 (PHerc0358 bc1467, run dbg7): it laid 39,765 of
+                                         * 61,187 cells, and the pairs of neighbours over three cells apart went 18,579 -> 18,289, those
+                                         * under a third 8,030 -> 11,743: the cut has a pocket at the pinched spot, and any map of it is
+                                         * a jumble */
+#define SHEET_LAY_JUMP_RATIO 2.0        /* with "closing": a laid cell whose step to a neighbour is over this many cells of 3-D length,
+                                         * or under 1 / this of a cell, is taken out before the closing (crg_release_jumps), and a cell
+                                         * of SheetLay_snap at such a step is the membrane again (crg_snap_keep_regular).  The close-up
+                                         * engine's observation gate (CLOSEUP_OBS_MIN_SCALE .. CLOSEUP_OBS_MAX_SCALE): it derives nothing
+                                         * from a face scaled outside it.  Measured 2026-11-10 (PHerc0358 bc1467): at the pinched spot
+                                         * 3,851 of 45,834 faces lay outside the gate, and a draft whose completion admits no loose
+                                         * charts had two holes there (3,448 + 2,293 px) that its export could not bridge (islands).
+                                         * With 3.0 (the engine's tear ratio) and the snap's cells kept as they came, rounds f6 and f7
+                                         * got worse with every flattening pass (the fill's area over 25% off 1.09% -> 1.87% in two) */
+#define SHEET_LAY_CGRID_MEMBRANES 0     /* --cgrid: 0 leaves FILL nodes (membranes) out of the lattice the engine flattens, 1 keeps them.
+                                         * A membrane carries no papyrus, but its faces pull in the flattening like papyrus: over a tear
+                                         * it holds the two sides apart at their 3-D distance, over a pocket's mouth it draws the sheet
+                                         * together.  Measured 2026-11-10 (PHerc0358 bc1467, the same lay, round f8; share of area over
+                                         * 10% / 25% off at 16 px): kept, accepted 2.11 / 0.20% and fill 8.04 / 0.49% after one call of
+                                         * the engine's SLIM, 2.01 / 0.16 and 7.50 / 0.46 after two, and the accepted papyrus worse from
+                                         * the third on (0.33% over 25%); left out, 1.78 / 0.14 and 7.15 / 0.38, then 1.70 / 0.12 and
+                                         * 6.88 / 0.37, then 1.69 / 0.10 and 6.76 / 0.38 */
+#define SHEET_LAY_ACCEPTED_VOX 1.5      /* "accepted_reference": an accepted vertex of the incoming surface farther than this from every
+                                         * measured face of the accepted close-up's own surface is not accepted papyrus (crg_ref_on).
+                                         * Measured 2026-11-10 (PHerc0358 bc1467): resampled accepted vertices lie 0.03 voxels from that
+                                         * surface at the median and 0.41 at the 99th percentile; the vertices a lattice step had thrown
+                                         * off lay 3 to 4,200 voxels from it */
+#define SHEET_LAY_CGRID_GATE_ACCEPTED 1 /* --cgrid's gate also where three ACCEPTED nodes form a triangle the engine's gate would refuse:
+                                         * two parts of the accepted close-up that abut on the lattice at a jump are FILL nodes there, so
+                                         * the engine fills the place and joins them.  Measured 2026-11-10 (PHerc0358 bc1467 on its own
+                                         * points, round q7): 2,566 such pairs at 4,051 nodes; without it draft 4f886b had 3 enclosed
+                                         * holes (1,708 px) and 12 pieces beside the sheet (7,733 px) */
+#define SHEET_LAY_OVER_VOX 0.25         /* the accepted papyrus keeps its own points (crg_lay_reanchor, crg_reanchor_nodes): a cell is on
+                                         * the accepted surface only where it lies OVER a measured face of it, the part of its offset
+                                         * along the face at most this.  Measured 2026-11-10 (rounds p1..p3, by distance alone): every
+                                         * cell in a 1.5 voxel halo beside the accepted papyrus was piled onto its border's edge, 220,894
+                                         * uneven pairs against 78,887, the fill's area over 10% off 2.35% -> 2.94% -> 3.34% */
+#define SHEET_LAY_LEVEL_CELLS 4         /* "flat" (the last lay round): the sheet's step is taken on the plane fitted to the measured cells
+                                         * within +-this many cells (crg_level_point): 16 px, the scale the flattening is judged at; a voxel
+                                         * surface's terraces (2.4% of the nodes step over 1.25 cells) are not what is asked */
+#define SHEET_LAY_FLAT_RATIO 1.25       /* ... and a laid cell at a step over this many cells, or under 1 / it, is taken out where the sheet
+                                         * encloses it (crg_release_uneven).  Measured 2026-11-10 (PHerc0358 bc1467, round f12; the engine's
+                                         * SLIM converged): with those cells out of the lattice the SAME coarse triangles lie twice as flat
+                                         * (fill over 10% off 3.27% -> 1.57%, accepted 0.72% -> 0.30%, nothing over 25%; 1.2% of the nodes);
+                                         * at 1.4: 4.32% -> 3.29% (0.4% of the nodes).  Not the engine's gate (2): the cells between 1.25 and 2
+                                         * round a pocket are what holds the far field */
+#define SHEET_LAY_CGRID_GATE 1          /* --cgrid: a node of the fill at a lattice triangle the engine's gate would refuse, or cut off
+                                         * from the accepted surface, is a FILL node (crg_cgrid_gate) */
+#define SHEET_LAY_REACH_VOX 4.0         /* a laid cell takes the measured surface's point on its normal within this */
+#define SHEET_LAY_NEAR_VOX 3.0          /* ...or, failing that, the measured surface's nearest point within this (charts end at
+                                         * cube faces); with neither the cell is a membrane */
+/* WHICH measured face a laid cell takes (2026-11-18, the goal "fix grown material in the close-up engine").  Until then
+ * each cell took, on its own, the NEAREST face on its normal within SHEET_LAY_REACH_VOX.  Measured on the laid patches of
+ * PHerc0358 candidates 1 and 2 against their source charts (D:/vesuvius/experiments/2026-11-17_pherc0358_foldovers, REPORT
+ * section 8): relief within 16 nodes p50 2.0-2.3 vox against 0.76, over 5 vox on 12-14% against 2.3%; 23-28% of the patch
+ * cuts the CT's layers at over 20 degrees against 5-6.5%; in section the surface leaves its layer for a neighbouring
+ * chart for a few tens of nodes and comes back (9 vox for 40 nodes: the "foldovers" seen in a viewer).  Where the sheet's
+ * own chart is missing and another surface lies within reach, the nearest-face rule goes to that surface.
+ * With SHEET_LAY_CONTINUITY the face is chosen ALONG the sheet (sheet_lay.c lay_continuity): the cells beside the
+ * accepted sheet take the face that continues the sheet's own offset from the cut, a neighbour takes the face within
+ * SHEET_LAY_LINK_VOX of a taken one, and what that does not reach is started from the smooth field of the offsets found
+ * so far -- first within SHEET_LAY_SEED_VOX of it, in SHEET_LAY_CONT_ROUNDS steps up to SHEET_LAY_LINK_VOX.  A cell with
+ * no such face is laid at the field's offset as a membrane (no measured papyrus), never on another surface. */
+#define SHEET_LAY_CONTINUITY 1          /* 0 (or a lay job's "lay": {"continuity": false}): the nearest face per cell, as before */
+#define SHEET_LAY_LINK_VOX 2.5          /* a neighbour's face within this of a taken one is the same sheet going on.  Under half
+                                         * the least distance between two surfaces of a chart pool along a normal (MEASURED
+                                         * on candidate 1's pool: 6.2 vox at the 10th percentile, 9.5 at the median; a second
+                                         * surface within 8 vox on 0.01-0.03% of nodes), over the steps between two chart
+                                         * pieces of one layer (1-3 vox) */
+#define SHEET_LAY_SEED_VOX 1.0          /* a face this near the offsets' field starts a new stretch (the first round) */
+#define SHEET_LAY_CONT_ROUNDS 4         /* rounds of starting from the field, the tolerance going from SEED to LINK */
+#define SHEET_LAY_CONT_NARROW_CELLS 4   /* the field: three box passes of this half-width (a Gaussian of about 4.5 cells) ... */
+#define SHEET_LAY_CONT_WIDE_CELLS 32    /* ... handing over to this wider one, then to the median offset, where it holds few
+                                         * or no offsets */
+#define SHEET_LAY_CONT_PRIOR_W 0.05     /* the share of a full window at which the wider scale counts as much as the narrow one */
+#define SHEET_LAY_CONT_REACH_VOX 8.0    /* continuity: the measured faces are looked for this far along the cut's normal (the
+                                         * nearest-face rule: SHEET_LAY_REACH_VOX).  Continuity, not nearness to the cut, picks
+                                         * among them, so the sheet can be followed where the cut drifts off it by more than
+                                         * the old reach (the cut is a minimum cut through the prediction's band; it may run
+                                         * along a neighbouring layer for a stretch) */
+#define SHEET_LAY_SEAT_RAMP_VOX 16.0    /* SheetLay_seat: a laid cell's seat on the CT rises continuously from none at the
+                                         * accepted sheet to all of it this far from it (one sheet-scale sigma of the seat's
+                                         * field, TXS_SIGMA_PX): no step at the patch's rim */
+#define SHEET_LAY_CONT_STEP_CELLS 3.0   /* continuity: a neighbour's face more than this many cells (+ the link) from the taken
+                                         * one in 3-D is not the sheet going on (a ray along a wall of the cut meets a face far
+                                         * off to the side) */
+
 #endif

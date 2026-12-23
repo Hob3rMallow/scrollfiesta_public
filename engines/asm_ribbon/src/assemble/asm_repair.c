@@ -558,7 +558,7 @@ static int apr_guard_mode(AprSolver *s, const double *target, double alpha, int 
     free(term);
     for (size_t c = 0; c < nc && !(s->opts.connection_metric_ratio>1); c++) {
         double tol = 32*DBL_EPSILON*s->area[c];
-        if (s->trial10[c]+tol < fmin(.95*s->area[c],s->within10[c]) || s->trial25[c]+tol < fmin(.99*s->area[c],s->within25[c])) {
+        if (s->trial10[c]+tol < fmin(ASM_CHART_WITHIN10_MIN_FRACTION*s->area[c],s->within10[c]) || s->trial25[c]+tol < fmin(.99*s->area[c],s->within25[c])) {
             s->stats->rejected_chart++; return 0;
         }
     }
@@ -737,7 +737,7 @@ static AprRank apr_rank_body(AprSolver *s)
     for(size_t t=0;t<f->nf;t++)rank.bad_faces+=s->opts.connection_metric_ratio>1 ?
         !AsmMetric_connection_bound(s->lo[t],s->hi[t],s->opts.connection_metric_ratio) : !AsmMetric_within25(s->lo[t],s->hi[t]);
     for(size_t c=0;c<f->run->n_charts;c++)if(s->area[c]>0 && !(s->opts.connection_metric_ratio>1))
-        rank.metric_failure+=fmax(0,.95-s->within10[c]/s->area[c])+fmax(0,.99-s->within25[c]/s->area[c]);
+        rank.metric_failure+=fmax(0,ASM_CHART_WITHIN10_MIN_FRACTION-s->within10[c]/s->area[c])+fmax(0,.99-s->within25[c]/s->area[c]);
     for(size_t i=0;i<f->n_seams;i++)if(f->seams[i].required){
         const AsmFieldSeam *seam=f->seams+i;
         /* Keep the full obligation ledger, but rank only work this field

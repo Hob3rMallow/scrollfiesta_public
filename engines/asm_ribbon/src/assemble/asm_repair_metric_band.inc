@@ -200,7 +200,7 @@ static int amb_refine_region_budget_legacy(AsmField *f, size_t chart, const uint
         if (entire_intrinsic) {
             memset(free_vertex+f->vertex_offset[c],1,f->run->charts[c].nv); continue;
         }
-        AmrMetric initial = amr_metric(f,c,f->uv); int normal_band = initial.within10 < .95*initial.area;
+        AmrMetric initial = amr_metric(f,c,f->uv); int normal_band = initial.within10 < ASM_CHART_WITHIN10_MIN_FRACTION*initial.area;
         for (size_t k = 0; k < f->run->charts[c].nf; k++) {
             size_t t = f->face_offset[c]+k; double j[4], lo, hi, det; AsmField_face(f,t,f->uv,j,&lo,&hi,&det);
             if (!(det > 0) || !isfinite(lo) || !isfinite(hi) || lo < (normal_band ? .9 : .75) || hi > (normal_band ? 1.1 : 1.25))

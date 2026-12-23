@@ -267,8 +267,8 @@ static int cp_orch_set_claim(Cp *cp, long long id, double gb, const char *reason
 }
 
 /* WaitClaim(why): a waiting orchestrator job (ORCH_JOB_ID, read when the wait begins) claims WAIT_CLAIM_GB, its own
- * claim back when the wait ends; best effort, as closeup_splice.WaitClaim (have: Python's gb is not None) */
-typedef struct CpWaitClaim { const char *why, *jid; double gb; int have; } CpWaitClaim;
+ * claim back when the wait ends; best effort, as closeup_splice.WaitClaim (have: Python's gb is not None). The struct
+ * CpWaitClaim is defined in closeup_place_records.inc (2026-11-25: its lock waits use it too). */
 
 static CpWaitClaim cp_wait_claim(const char *why)
 {

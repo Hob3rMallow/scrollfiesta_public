@@ -157,6 +157,29 @@ static size_t cs_find(const int32_t *ids, size_t n, int32_t id)
     return lo;
 }
 
+/* (2026-11-30, the VESMESH2 port onto this record's source: closeup_seed_20261129_wide's change) the render's vertex
+ * numbers as 64-bit: a VESMESH2 render (the PHerc0358 column as ONE sheet) holds more than 2^31 vertices */
+static int cs_cmp64(const void *a, const void *b)
+{
+    int64_t x = *(const int64_t *)a, y = *(const int64_t *)b;
+    return (x > y)-(x < y);
+}
+
+static size_t cs_find64(const int64_t *ids, size_t n, int64_t id)
+{
+    size_t lo = 0, hi = n;
+    while (lo < hi) { size_t mid = lo+(hi-lo)/2; if (ids[mid] < id) lo = mid+1; else hi = mid; }
+    return lo;
+}
+
+/* corner k of a run of faces at the file's index width (MeshBin_index_bytes): int64 for VESMESH2 (read by memcpy: a
+ * VESMESH2 faces section need not be 8-byte aligned in the mapping), int32 for VESMESH1 as this record always read */
+static int64_t cs_corner(const unsigned char *faces, uint64_t index_bytes, size_t k)
+{
+    if (index_bytes == 8) { int64_t x; memcpy(&x, faces+k*8, 8); return x; }
+    return ((const int32_t *)faces)[k];
+}
+
 static double cs_uv(const unsigned char *uv, int f64, size_t k)
 {
     return f64 ? ((const double *)uv)[k] : (double)((const float *)uv)[k];
@@ -261,8 +284,9 @@ static int cs_cache_regions(Arena_T arena, const JsonValue *j, const MeshBinHead
     const JsonValue *regions = Json_object_get(j, "regions");
     size_t nr = Json_array_len(regions), nb = (size_t)(h->nf/CS_BLOCK+(h->nf%CS_BLOCK != 0));
     if (!index || !nr || nr > SIZE_MAX/(4*sizeof(double)) || !nb ||
-        !(h->flags&MESH_BIN_HAS_UV) || h->nv > INT32_MAX ||
+        !(h->flags&MESH_BIN_HAS_UV) || h->nv > MESH_BIN_MAX_WIDE_NV ||
         cs_count(j, "max_warm_bytes", SIZE_MAX, &w->budget) || !w->budget) return -1;
+    const uint64_t ib = MeshBin_index_bytes(h);           /* (2026-11-30) 8 for a VESMESH2 render, 4 as before */
     double *boxes = ARENA_ALLOC(arena, nr*4*sizeof *boxes);
     for (size_t r = 0; r < nr; r++) {
         const JsonValue *item = Json_array_get(regions, r), *box = Json_object_get(item, "box");
@@ -296,7 +320,7 @@ static int cs_cache_regions(Arena_T arena, const JsonValue *j, const MeshBinHead
         if (selected[b]) {
             uint64_t start = (uint64_t)b*CS_BLOCK, count = h->nf-start;
             if (count > CS_BLOCK) count = CS_BLOCK;
-            int rc = cs_cache_mark(w, h->faces_offset+start*12, count*12);
+            int rc = cs_cache_mark(w, h->faces_offset+start*3*ib, count*3*ib);
             if (rc) return rc;
             w->selected_blocks++; w->candidate_faces += count;
         }
@@ -309,9 +333,9 @@ static int cs_cache_regions(Arena_T arena, const JsonValue *j, const MeshBinHead
     for (size_t b = 0; b < nb; b++) if (selected[b]) {
         uint64_t start = (uint64_t)b*CS_BLOCK, count = h->nf-start;
         if (count > CS_BLOCK) count = CS_BLOCK;
-        const int32_t *faces = (const int32_t *)(w->data+h->faces_offset+start*12);
+        const unsigned char *faces = w->data+h->faces_offset+start*3*ib;
         for (size_t k = 0; k < (size_t)count*3; k++) {
-            int32_t id = faces[k];
+            int64_t id = cs_corner(faces, ib, k);
             if (id < 0 || (uint64_t)id >= h->nv) return -1;
             rc = cs_cache_mark(w, h->uv_offset+(uint64_t)id*stride, stride);
             if (!rc) rc = cs_cache_mark(w, h->vertices_offset+(uint64_t)id*12, 12);
@@ -462,8 +486,10 @@ int CloseupSeed_write(const char *manifest)
     MeshBinHeader h;
     CsMap mm = {0}, cm = {0};
     CsBounds *bounds = NULL;
-    const int32_t *batch = NULL;
-    int32_t *faces = NULL, *ids = NULL, *charts = NULL, *allowed = NULL;
+    const unsigned char *batch = NULL;                    /* (2026-11-30) faces at the file's width: cs_corner */
+    int64_t *faces = NULL, *ids = NULL;                   /* render vertex numbers, 64-bit (a VESMESH2 render) */
+    int32_t *local = NULL, *charts = NULL, *allowed = NULL;
+    uint64_t ib = 4;
     float *xyz = NULL, *uv32 = NULL;
     double *uv64 = NULL;
     uint64_t *counts = NULL;
@@ -475,7 +501,8 @@ int CloseupSeed_write(const char *manifest)
     char path[4096], temp[4096];
     CsIndex ih;
     if (!mesh || !index || !out || !cache || !np || Json_array_len(jb) != 4 || !isfinite(margin) || margin < 0 ||
-        MeshBin_header(mesh, &h) || !(h.flags&MESH_BIN_HAS_UV) || h.nv > INT32_MAX || !h.nf) goto done;
+        MeshBin_header(mesh, &h) || !(h.flags&MESH_BIN_HAS_UV) || h.nv > MESH_BIN_MAX_WIDE_NV || !h.nf) goto done;
+    ib = MeshBin_index_bytes(&h);
     for (size_t k = 0; k < 4; k++) {
         box[k] = Json_as_double(Json_array_get(jb, k), NAN);
         if (!isfinite(box[k])) goto done;
@@ -536,9 +563,10 @@ int CloseupSeed_write(const char *manifest)
             end += CS_BLOCK;
         if (end > h.nf) end = h.nf;
         size_t n = (size_t)(end-start);
-        batch = (const int32_t *)(all+h.faces_offset+start*12);
+        batch = all+h.faces_offset+start*3*ib;
         for (size_t t = 0; t < n*3; t++) {
-            if (batch[t] < 0 || (uint64_t)batch[t] >= h.nv) goto done;
+            int64_t id = cs_corner(batch, ib, t);
+            if (id < 0 || (uint64_t)id >= h.nv) goto done;
         }
         for (size_t t = 0; t < n; t++) {
             CsBounds *b = &bounds[(size_t)((start+t)/CS_BLOCK)];
@@ -547,7 +575,7 @@ int CloseupSeed_write(const char *manifest)
             }
             double u = 0, v = 0;
             for (size_t k = 0; k < 3; k++) {
-                size_t q = (size_t)batch[t*3+k]*2;
+                size_t q = (size_t)cs_corner(batch, ib, t*3+k)*2;
                 u += cs_uv(uv, f64, q)/3; v += cs_uv(uv, f64, q+1)/3;
             }
             if (!isfinite(u) || !isfinite(v)) continue;
@@ -558,12 +586,13 @@ int CloseupSeed_write(const char *manifest)
             if (u < box[0] || u >= box[2] || v < box[1] || v >= box[3]) continue;
             if (nf == cap) {
                 size_t nc = cap ? cap*2 : 65536;
-                if (nc < cap || nc > SIZE_MAX/12) goto done;
-                int32_t *next = realloc(faces, nc*12);
+                if (nc < cap || nc > SIZE_MAX/(3*sizeof *faces)) goto done;
+                int64_t *next = realloc(faces, nc*3*sizeof *faces);
                 if (!next) goto done;
                 faces = next; cap = nc;
             }
-            memcpy(faces+nf*3, batch+t*3, 12); nf++;
+            for (size_t k = 0; k < 3; k++) faces[nf*3+k] = cs_corner(batch, ib, t*3+k);
+            nf++;
         }
         reads++; faces_examined += n;
         if (reads%64 == 0 && ves_clock_sec()-reported >= 1.0) {
@@ -589,11 +618,12 @@ int CloseupSeed_write(const char *manifest)
             fprintf(stderr, "[closeup seed] index cache not replaced (another close-up holds %s): the seed goes on without it\n", cache);
         }
     }
-    if (!nf || nf > SIZE_MAX/12) goto done;
-    ids = malloc(nf*12);
+    if (!nf || nf > SIZE_MAX/(3*sizeof *ids)) goto done;
+    ids = malloc(nf*3*sizeof *ids);
     if (!ids) goto done;
-    memcpy(ids, faces, nf*12); qsort(ids, nf*3, sizeof *ids, cs_cmp);
+    memcpy(ids, faces, nf*3*sizeof *ids); qsort(ids, nf*3, sizeof *ids, cs_cmp64);
     for (size_t k = 0; k < nf*3; k++) if (!nv || ids[k] != ids[nv-1]) ids[nv++] = ids[k];
+    if (nv > (size_t)INT32_MAX) goto done;                /* the seed's own mesh: int32 faces (VESMESH1) */
     xyz = malloc(nv*12); charts = malloc(nv*4);
     if (f64) uv64 = malloc(nv*16); else uv32 = malloc(nv*8);
     if (!xyz || !charts || (f64 ? uv64 == NULL : uv32 == NULL)) goto done;
@@ -620,9 +650,11 @@ int CloseupSeed_write(const char *manifest)
         cs_close(&cm);
     }
     if (used != nv) goto done;
-    for (size_t k = 0; k < nf*3; k++) faces[k] = (int32_t)cs_find(ids, nv, faces[k]);
+    local = malloc(nf*3*sizeof *local);                   /* the seed's faces in its own vertex numbers (int32) */
+    if (!local) goto done;
+    for (size_t k = 0; k < nf*3; k++) local[k] = (int32_t)cs_find64(ids, nv, faces[k]);
     if (snprintf(path, sizeof path, "%s/stage6_repaired.vmesh", out) >= (int)sizeof path) goto done;
-    if (f64 ? MeshBin_write_uv64(path, xyz, nv, faces, nf, uv64) : MeshBin_write(path, xyz, nv, faces, nf, uv32)) goto done;
+    if (f64 ? MeshBin_write_uv64(path, xyz, nv, local, nf, uv64) : MeshBin_write(path, xyz, nv, local, nf, uv32)) goto done;
     snprintf(path, sizeof path, "%s/stage6_repaired_chart.i32", out);
     if (cs_bytes(path, charts, nv*4)) goto done;
     snprintf(path, sizeof path, "%s/sheet_index.json", out);
@@ -646,7 +678,7 @@ done:
     if (rc) fprintf(stderr, "ERROR: rendered close-up seed refused (%s): %s\n", manifest, err ? err : "invalid input or I/O");
     if (fi) fclose(fi);
     cs_close(&mm); cs_close(&cm);
-    free(bounds); free(faces); free(ids); free(charts); free(allowed);
+    free(bounds); free(faces); free(ids); free(local); free(charts); free(allowed);
     free(xyz); free(uv32); free(uv64); free(counts); Arena_dispose(&arena);
     return rc;
 }
@@ -708,6 +740,62 @@ int CloseupSeed_selftest(void)
             f = fopen(temp, "rb");
             if (f) { fclose(f); fails++; }
             fprintf(stderr, "[closeup seed] selftest: a lost index-cache replace keeps the seed: %s\n", fails ? "FAIL" : "ok");
+        }
+    }
+    /* (2026-11-30, the VESMESH2 port) the same render as VESMESH2 (64-bit faces; the wide threshold forced down): the
+     * same seed, byte for byte, its index built and then reused; and the targeted source cache plans and warms it */
+    if (!fails) {
+        char wide[1200], cfgw[1200], outw[1200], cachew[1200], a[1400], bpath[1400];
+        snprintf(wide, sizeof wide, "%s/input_wide.vmesh", dir); snprintf(cfgw, sizeof cfgw, "%s/crop_wide.json", dir);
+        snprintf(outw, sizeof outw, "%s/out_wide", dir); snprintf(cachew, sizeof cachew, "%s/seed_wide.idx", dir);
+        ves_mkdir(outw);
+        uint64_t threshold = MeshBin_test_wide_threshold(4);
+        int wrc = MeshBin_write_uv64(wide, xyz, 9, faces, 3, uv);
+        MeshBin_test_wide_threshold(threshold);
+        MeshBinHeader wh;
+        if (wrc || MeshBin_header(wide, &wh) || !(wh.flags & MESH_BIN_FACES_I64)) fails++;
+        f = fopen(cfgw, "wb");
+        if (!f) fails++;
+        else {
+            fprintf(f, "{\"mesh\":\"%s\",\"index\":\"%s\",\"out\":\"%s\",\"cache\":\"%s\","
+                       "\"box\":[1000000,0,1000004,2],\"grow_px\":0,\"parts\":[{\"chart\":\"%s\",\"start\":0,\"stop\":9,\"faces\":3}]}",
+                    wide,index,outw,cachew,chart); fclose(f);
+        }
+        for (int pass = 0; !fails && pass < 2; pass++) {             /* the index built, then reused */
+            if (CloseupSeed_write(cfgw)) { fails++; break; }
+            const char *names[2] = {"stage6_repaired.vmesh", "stage6_repaired_chart.i32"};
+            for (int k = 0; k < 2; k++) {
+                snprintf(a, sizeof a, "%s/%s", out, names[k]); snprintf(bpath, sizeof bpath, "%s/%s", outw, names[k]);
+                FILE *fa = fopen(a, "rb"), *fb = fopen(bpath, "rb");
+                int same = fa && fb;
+                while (same) { int x = fgetc(fa), y = fgetc(fb); if (x != y) same = 0; if (x == EOF) break; }
+                if (fa) fclose(fa);
+                if (fb) fclose(fb);
+                if (!same) fails++;
+            }
+        }
+        fprintf(stderr, "[closeup seed] selftest: a VESMESH2 render seeds the same close-up: %s\n", fails ? "FAIL" : "ok");
+        if (!fails) {
+            char cm[1200], rep[1200], stop[1200], text[1024] = "";
+            snprintf(cm, sizeof cm, "%s/cache_wide.json", dir); snprintf(rep, sizeof rep, "%s/cache_wide_report.json", dir);
+            snprintf(stop, sizeof stop, "%s/cache_wide.stop", dir);
+            f = fopen(cm, "wb");
+            if (!f) fails++;
+            else {
+                fprintf(f, "{\"mesh\":\"%s\",\"report\":\"%s\",\"stop_file\":\"%s\",\"lifetime_seconds\":0.5,"
+                           "\"max_bytes\":1000000000,\"max_warm_bytes\":1000000000,\"index\":\"%s\","
+                           "\"regions\":[{\"box\":[1000000,0,1000004,2],\"grow_px\":0}]}", wide, rep, stop, cachew);
+                fclose(f);
+                if (CloseupSeed_cache(cm)) fails++;
+                f = fopen(rep, "rb");
+                size_t n = f ? fread(text, 1, sizeof text-1, f) : 0;
+                if (f) fclose(f);
+                text[n] = 0;
+                if (!strstr(text, "\"state\":\"expired\"") || !strstr(text, "\"targeted\":true") ||
+                    !strstr(text, "\"selected_blocks\":1,\"candidate_faces\":3")) fails++;
+            }
+            fprintf(stderr, "[closeup seed] selftest: the targeted source cache plans a VESMESH2 render: %s\n",
+                    fails ? "FAIL" : "ok");
         }
     }
     owners[4] = 77; cs_bytes(chart, owners, sizeof owners);

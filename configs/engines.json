@@ -1,6 +1,6 @@
 {
   "schema": "vesuvius-engine-registry-v1",
-  "updated_utc": "2026-11-24T04:22:39+00:00",
+  "updated_utc": "2026-12-21T22:10:20+00:00",
   "roles": {
     "mesher": {
       "keys": [
@@ -107,15 +107,29 @@
         "--selftest"
       ],
       "record": {
-        "engine": "vmesh_tifxyz_20261119_overlap_9f556ded",
-        "path": "build/engines/vmesh_tifxyz_20261119_overlap_9f556ded/vmesh_tifxyz.exe",
-        "sha256": "9f556dedb7d2888c9bb33a30a911b5b34e477695a2795d16cdb7b8ecbf20562b",
+        "engine": "vmesh_tifxyz_bounded_20261208_9f556ded",
+        "path": "build/engines/vmesh_tifxyz_bounded_20261208_9f556ded/vmesh_tifxyz.exe",
+        "sha256": "71aa96f40a462dde8884fc63e1e5cdc602025278e5a0f3d536099df09926d8d0",
         "capabilities": [
           "physical_grid_continuity_v1",
           "grid_continuity_repair_v1",
-          "bridge_overlap_open_v1"
+          "bridge_overlap_open_v1",
+          "tifxyz_release_export_scratch_v1"
         ]
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "vmesh_tifxyz_20261119_overlap_9f556ded",
+          "path": "build/engines/vmesh_tifxyz_20261119_overlap_9f556ded/vmesh_tifxyz.exe",
+          "sha256": "9f556dedb7d2888c9bb33a30a911b5b34e477695a2795d16cdb7b8ecbf20562b",
+          "capabilities": [
+            "physical_grid_continuity_v1",
+            "grid_continuity_repair_v1",
+            "bridge_overlap_open_v1"
+          ],
+          "why": "the engine the reference reconstructions (configs/region_jobs/fl_c32) pin; kept buildable from engines/reference/vmesh_tifxyz_20261119_overlap_9f556ded so they reproduce at this revision"
+        }
+      ]
     },
     "sheet_layers": {
       "keys": [
@@ -146,9 +160,9 @@
         "--selftest"
       ],
       "record": {
-        "engine": "sheet_layers_20261104_render_order",
-        "path": "build/engines/sheet_layers_20261104_render_order/sheet_layers.exe",
-        "sha256": "28ba07c0400d798497971f42d94bec9924e8a289d9f49b22f3db8eb550ee364f",
+        "engine": "sheet_layers_20261129_render_order_wide2",
+        "path": "build/engines/sheet_layers_20261129_render_order_wide2/sheet_layers.exe",
+        "sha256": "63d9b4c659da3c38fb5e517099017c13741232fa9bd2a3a2a6a3af78283700e8",
         "capabilities": [
           "coverage_columns_triangle_intervals",
           "coverage_columns_bounded_memory",
@@ -158,9 +172,32 @@
           "coverage_columns_exact_grid",
           "zarr_directory_publish_retry",
           "restored_render_order",
-          "render_order_repair"
+          "render_order_repair",
+          "vesmesh2_render_blocks",
+          "coverage_columns_vesmesh2",
+          "split_windows",
+          "tifxyz_block"
         ]
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "sheet_layers_20261104_render_order",
+          "path": "build/engines/sheet_layers_20261104_render_order/sheet_layers.exe",
+          "sha256": "28ba07c0400d798497971f42d94bec9924e8a289d9f49b22f3db8eb550ee364f",
+          "capabilities": [
+            "coverage_columns_triangle_intervals",
+            "coverage_columns_bounded_memory",
+            "tifxyz_trim_empty_rows",
+            "raw_support_metadata",
+            "short_block_masks",
+            "coverage_columns_exact_grid",
+            "zarr_directory_publish_retry",
+            "restored_render_order",
+            "render_order_repair"
+          ],
+          "why": "the engine the reference reconstructions (configs/region_jobs/fl_c32) pin; kept buildable from engines/reference/sheet_layers_20261104_render_order so they reproduce at this revision"
+        }
+      ]
     },
     "sheet_strip": {
       "keys": [
@@ -356,111 +393,351 @@
       "selftest": [
         "--selftest"
       ],
+      "select": [
+        "ribbon_tool"
+      ],
       "record": {
-        "engine": "sheet_assemble_20261123_slab_grow_join",
-        "path": "build/engines/sheet_assemble_20261123_slab_grow_join/sheet_assemble.exe",
-        "sha256": "af1007b06ca388d9d3ac22b7c05daf5cc34794fce48944e019acc56aa90e6b76",
+        "engine": "sheet_assemble_20261210_afgw8b_area90_gjheap2seg",
+        "path": "build/engines/sheet_assemble_20261210_afgw8b_area90_gjheap2seg/sheet_assemble.exe",
+        "sha256": "8aa356c056225c96b24b9a210d5c82854f54ac163a00b461de73c31ba798d574",
         "capabilities": [
-          "ribbon_layer_fill",
-          "ribbon_fibre_frame",
-          "ribbon_piece_grow",
-          "retains_small_source_pieces",
-          "packing_preserves_charts",
-          "shared_immutable_evidence_chunks",
-          "event_driven_ordered_memory_admission",
-          "thread_local_exception_stack",
-          "streamed_combined_render_export",
-          "streamed_generated_exports",
-          "piece_local_round_handoff",
-          "sparse_frontier_seeds",
-          "triangle_window_index",
-          "compact_surface_bucket_index",
-          "retained_growth_rim_accounting",
-          "proxy_triangle_consistent_transfer",
-          "closed_grid_rim_transfer",
-          "fine_source_transfer_guard",
-          "maintained_target_mode",
-          "mapped_or_buffered_shared_evidence",
-          "compact_target_material_queries",
-          "complete_partial_open_hole_accounting",
-          "assembly_releases_parent_before_selection",
-          "growth_records_spooled_in_piece_order",
-          "windows_job_aware_memory_admission",
-          "proposal_only_assembly",
-          "owned_conflict_audit_report",
-          "layer-assembly-proposal-only",
+          "absorbed_node_checkpoint_coordinates",
+          "asqp_equilibrated_hessian",
+          "asqp_mirrored_working_set_factor",
           "assembly-raw-fibre-axis",
-          "source_only_winding_export",
-          "fine_material_contact_transactions",
-          "frame_continued_generated_births",
-          "ct_measured_fill_only",
-          "conforming_growth_emission",
-          "complete_boundary_birth_contacts",
-          "complete_join_material_transfer",
-          "complete_cell_growth_metric",
-          "source_export_display_minimum",
-          "ribbon_display_select",
-          "progress_counters",
-          "parallel_generated_birth",
-          "post_assembly_phase_checkpoints",
-          "post_assembly_phase_resume",
-          "checkpoint_log_recovery",
+          "assembly_merge",
+          "assembly_releases_parent_before_selection",
+          "audit_metric_placement_precision",
+          "bottom_up_deterministic_parallel",
+          "bottom_up_hybrid_reflatten",
+          "bottom_up_join_eject_switch",
+          "bottom_up_kept_verdict_ejection_fix",
+          "bottom_up_no_escalation_switch",
           "bounded_join_scratch",
-          "verified_growth_checkpoint_migration",
-          "checkpoint_finish",
+          "breadth_first_contact_tree",
+          "chart_area_within10_90_percent",
           "checkpoint_bench",
+          "checkpoint_finish",
+          "checkpoint_log_recovery",
+          "checkpoints_once_a_round",
+          "clean2_local_tries",
+          "clean_restoration",
+          "closed_grid_rim_transfer",
+          "column_major_dense_cholesky",
+          "compact_bucket_order_surface_hash",
+          "compact_surface_bucket_index",
+          "compact_target_material_queries",
+          "complete_boundary_birth_contacts",
+          "complete_cell_growth_metric",
+          "complete_join_material_transfer",
+          "complete_partial_open_hole_accounting",
+          "conforming_growth_emission",
+          "connected_checkpoint_format6",
+          "connected_root_recovery_switch",
+          "connection_metric_ratio_switch",
+          "cross_segment_join",
+          "ct_measured_fill_only",
+          "event_driven_ordered_memory_admission",
+          "exact_size_surface_hash",
+          "final_fill_growpatch_bridge",
+          "fine_material_contact_transactions",
+          "fine_source_transfer_guard",
+          "frame_continued_generated_births",
+          "fused_cut_case_paths_v2",
+          "generated_material_polish",
+          "group_dedup_past_int32",
+          "grow_join_crumb_pass",
+          "grow_join_evidence_gate_switches",
+          "grow_join_flex_switch",
+          "grow_join_whole_joins_off_by_default",
+          "grow_pieces_ledger",
+          "growth_admission_footprint_measured_memory",
+          "growth_band_buffers_kept",
+          "growth_records_spooled_in_piece_order",
+          "growth_thread_block_cache",
+          "held_no_eject",
+          "hierarchy_dataflow_rounds_canonical",
+          "hierarchy_overlap_fix",
+          "hold_distortion_vetoes",
           "join_fast",
           "join_fast_v6",
           "join_fast_v7",
           "join_fast_v8",
-          "layer_inputs_preflight",
-          "layer_assembly_ring_cut",
+          "join_wave_core_lending",
+          "largest_first_solid_births",
+          "layer-assembly-proposal-only",
           "layer_assembly_child_rejoin_guarded",
           "layer_assembly_fused_wall_cut",
+          "layer_assembly_ring_cut",
           "layer_assembly_unmeasured_pair_lower_bound",
-          "winding_audit_case",
-          "grow_join_whole_joins_off_by_default",
-          "grow_join_evidence_gate_switches",
+          "layer_cut_local_skip",
           "layer_final_fused_cut",
           "layer_final_fused_cut_audit_view",
-          "grow_join_flex_switch",
+          "layer_hierarchy_ejection",
+          "layer_hits_resume_record",
+          "layer_inputs_preflight",
+          "layer_slim_cap_reporting",
+          "layer_slim_settled_test",
+          "maintained_target_mode",
+          "mapped_or_buffered_shared_evidence",
+          "memory_breakdown_lines",
+          "ordered_parallel_layer_grouping",
+          "owned_conflict_audit_report",
+          "packing_preserves_charts",
+          "parallel_fill_merge_queries",
+          "parallel_generated_birth",
+          "parallel_surface_hash_build",
+          "piece_local_round_handoff",
+          "pose_repeat_solve_cache",
+          "post_assembly_phase_checkpoints",
+          "post_assembly_phase_resume",
+          "progress_counters",
+          "proposal_only_assembly",
+          "proxy_triangle_consistent_transfer",
+          "recovery_no_wall_under_work_budget",
+          "region_pack_witness_rounding_bound",
+          "relate_crack_seams_opt_in",
+          "restoration_closure_stall",
+          "restoration_give_up_unseparated",
+          "restoration_trace_fields",
+          "restoration_work_cap_stop",
+          "retained_growth_rim_accounting",
+          "retains_small_source_pieces",
+          "ribbon_display_select",
+          "ribbon_fibre_frame",
+          "ribbon_layer_fill",
+          "ribbon_piece_grow",
+          "shared_immutable_evidence_chunks",
+          "solid_membranes_per_group_handoff",
+          "source_disposition_report",
+          "source_export_display_minimum",
+          "source_only_winding_export",
+          "sparse_dedup_group_hash",
+          "sparse_frontier_seeds",
+          "stored_proposal_fused_wall_cut",
+          "streamed_combined_render_export",
+          "streamed_generated_exports",
+          "thread_local_exception_stack",
+          "triangle_window_index",
+          "verified_growth_checkpoint_migration",
+          "vesmesh2_64bit_faces_export",
           "whole_join_every_round_switch",
           "whole_join_fine_polish",
           "whole_join_fine_polish_untangle",
-          "generated_material_polish",
-          "stored_proposal_fused_wall_cut",
-          "bottom_up_no_escalation_switch",
-          "bottom_up_join_eject_switch",
-          "bottom_up_kept_verdict_ejection_fix",
-          "final_fill_growpatch_bridge",
-          "bottom_up_hybrid_reflatten",
-          "bottom_up_deterministic_parallel",
-          "restoration_give_up_unseparated",
-          "restoration_trace_fields",
-          "connection_metric_ratio_switch",
-          "source_disposition_report",
-          "connected_root_recovery_switch",
-          "connected_checkpoint_format6",
-          "absorbed_node_checkpoint_coordinates",
+          "winding_audit_case",
+          "windows_job_aware_memory_admission",
+          "windows_segment_heap",
+          "zarr_chunk_slot_index"
+        ],
+        "chart_min_area_within10_fraction": 0.9
+      },
+      "alternatives": [
+        {
+          "engine": "sheet_assemble_20261123_slab_grow_join",
+          "path": "build/engines/sheet_assemble_20261123_slab_grow_join/sheet_assemble.exe",
+          "sha256": "af1007b06ca388d9d3ac22b7c05daf5cc34794fce48944e019acc56aa90e6b76",
+          "capabilities": [
+            "ribbon_layer_fill",
+            "ribbon_fibre_frame",
+            "ribbon_piece_grow",
+            "retains_small_source_pieces",
+            "packing_preserves_charts",
+            "shared_immutable_evidence_chunks",
+            "event_driven_ordered_memory_admission",
+            "thread_local_exception_stack",
+            "streamed_combined_render_export",
+            "streamed_generated_exports",
+            "piece_local_round_handoff",
+            "sparse_frontier_seeds",
+            "triangle_window_index",
+            "compact_surface_bucket_index",
+            "retained_growth_rim_accounting",
+            "proxy_triangle_consistent_transfer",
+            "closed_grid_rim_transfer",
+            "fine_source_transfer_guard",
+            "maintained_target_mode",
+            "mapped_or_buffered_shared_evidence",
+            "compact_target_material_queries",
+            "complete_partial_open_hole_accounting",
+            "assembly_releases_parent_before_selection",
+            "growth_records_spooled_in_piece_order",
+            "windows_job_aware_memory_admission",
+            "proposal_only_assembly",
+            "owned_conflict_audit_report",
+            "layer-assembly-proposal-only",
+            "assembly-raw-fibre-axis",
+            "source_only_winding_export",
+            "fine_material_contact_transactions",
+            "frame_continued_generated_births",
+            "ct_measured_fill_only",
+            "conforming_growth_emission",
+            "complete_boundary_birth_contacts",
+            "complete_join_material_transfer",
+            "complete_cell_growth_metric",
+            "source_export_display_minimum",
+            "ribbon_display_select",
+            "progress_counters",
+            "parallel_generated_birth",
+            "post_assembly_phase_checkpoints",
+            "post_assembly_phase_resume",
+            "checkpoint_log_recovery",
+            "bounded_join_scratch",
+            "verified_growth_checkpoint_migration",
+            "checkpoint_finish",
+            "checkpoint_bench",
+            "join_fast",
+            "join_fast_v6",
+            "join_fast_v7",
+            "join_fast_v8",
+            "layer_inputs_preflight",
+            "layer_assembly_ring_cut",
+            "layer_assembly_child_rejoin_guarded",
+            "layer_assembly_fused_wall_cut",
+            "layer_assembly_unmeasured_pair_lower_bound",
+            "winding_audit_case",
+            "grow_join_whole_joins_off_by_default",
+            "grow_join_evidence_gate_switches",
+            "layer_final_fused_cut",
+            "layer_final_fused_cut_audit_view",
+            "grow_join_flex_switch",
+            "whole_join_every_round_switch",
+            "whole_join_fine_polish",
+            "whole_join_fine_polish_untangle",
+            "generated_material_polish",
+            "stored_proposal_fused_wall_cut",
+            "bottom_up_no_escalation_switch",
+            "bottom_up_join_eject_switch",
+            "bottom_up_kept_verdict_ejection_fix",
+            "final_fill_growpatch_bridge",
+            "bottom_up_hybrid_reflatten",
+            "bottom_up_deterministic_parallel",
+            "restoration_give_up_unseparated",
+            "restoration_trace_fields",
+            "connection_metric_ratio_switch",
+            "source_disposition_report",
+            "connected_root_recovery_switch",
+            "connected_checkpoint_format6",
+            "absorbed_node_checkpoint_coordinates",
+            "fused_cut_case_paths_v2",
+            "restoration_closure_stall",
+            "layer_cut_local_skip",
+            "hold_distortion_vetoes",
+            "clean_restoration",
+            "layer_slim_cap_reporting",
+            "hierarchy_overlap_fix",
+            "layer_slim_settled_test",
+            "asqp_mirrored_working_set_factor",
+            "restoration_work_cap_stop",
+            "pose_repeat_solve_cache",
+            "asqp_equilibrated_hessian",
+            "recovery_no_wall_under_work_budget",
+            "hierarchy_dataflow_rounds_canonical",
+            "clean2_local_tries",
+            "layer_hits_resume_record",
+            "cross_segment_join",
+            "held_no_eject",
+            "audit_metric_placement_precision"
+          ],
+          "why": "the engine the reference reconstructions (configs/region_jobs/fl_c32) pin; kept buildable from engines/reference/sheet_assemble_20261123_slab_grow_join so they reproduce at this revision"
+        }
+      ]
+    },
+    "asm_ribbon_assembly": {
+      "adopt": "next_stage",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "sheet_assemble_20261221_afgw8b_area90_field45",
+        "path": "build/engines/sheet_assemble_20261221_afgw8b_area90_field45/sheet_assemble.exe",
+        "sha256": "8c6bca90d17757228f19f15ceeec19383fab29ea775f734ba8e4bc138585ca75",
+        "capabilities": [
+          "chart_area_within10_90_percent",
+          "assembly-raw-fibre-axis",
           "fused_cut_case_paths_v2",
-          "restoration_closure_stall",
-          "layer_cut_local_skip",
-          "hold_distortion_vetoes",
-          "clean_restoration",
-          "layer_slim_cap_reporting",
-          "hierarchy_overlap_fix",
-          "layer_slim_settled_test",
-          "asqp_mirrored_working_set_factor",
-          "restoration_work_cap_stop",
-          "pose_repeat_solve_cache",
-          "asqp_equilibrated_hessian",
-          "recovery_no_wall_under_work_budget",
-          "hierarchy_dataflow_rounds_canonical",
-          "clean2_local_tries",
-          "layer_hits_resume_record",
-          "cross_segment_join",
-          "held_no_eject",
-          "audit_metric_placement_precision"
+          "proposal_only_assembly",
+          "layer-assembly-proposal-only",
+          "atlas_grouping_front18",
+          "afgw8b_layer_controls_175_257",
+          "assembly_counts_by_loop",
+          "ordered_chart_sweeps",
+          "layer_fit_step_counters",
+          "source_recheck_each_trial",
+          "ordered_group_incidence",
+          "restartable_group_barriers",
+          "restartable_large_fit_steps",
+          "layer_phase_events",
+          "ordered_layer_contacts",
+          "contact_phase_events",
+          "ordered_placement_queue",
+          "timed_group_steps",
+          "finite_trial_barrier",
+          "component_cut_index",
+          "qualification_reuse",
+          "frontal_wave_storage",
+          "wide_substitution",
+          "timed_reweighting_aa",
+          "shared_free_inputs",
+          "journal_trim_children",
+          "regroup_labels",
+          "four_column_updates",
+          "bounded_wave_teams",
+          "indexed_leaf_metrics",
+          "indexed_contact_split_members",
+          "field_team_serial_walk"
+        ],
+        "chart_min_area_within10_fraction": 0.9,
+        "max_rounds": 6
+      },
+      "release_policy": {
+        "chart_min_area_within10_fraction": 0.9,
+        "max_rounds": 6
+      }
+    },
+    "asm_ribbon_grow": {
+      "adopt": "next_stage",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "sheet_assemble_20261220_afgw8b_area90_grow_clean",
+        "path": "build/engines/sheet_assemble_20261220_afgw8b_area90_grow_clean/sheet_assemble.exe",
+        "sha256": "e482b32fb59d8e827b43942c5790e636267393223538bee532c6bade3fa172aa",
+        "capabilities": [
+          "chart_area_within10_90_percent",
+          "assembly-raw-fibre-axis",
+          "fused_cut_case_paths_v2",
+          "ribbon_piece_grow",
+          "grow_pieces_ledger",
+          "checkpoints_once_a_round",
+          "connected_checkpoint_format6",
+          "growth_records_spooled_in_piece_order",
+          "grow_clean_local_scratch",
+          "afgw8b_grow_controls_175_257",
+          "restart_round_two_control"
+        ],
+        "chart_min_area_within10_fraction": 0.9,
+        "max_rounds": 6
+      },
+      "release_policy": {
+        "chart_min_area_within10_fraction": 0.9,
+        "max_rounds": 6
+      }
+    },
+    "sheet_fuse": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "sheet_fuse_20261201_v12_labels2",
+        "path": "build/engines/sheet_fuse_20261201_v12_labels2/sheet_fuse.exe",
+        "sha256": "0b8b5ef45398118d11d8f2c9c0ab0fb5e333d993423d76bb1961b8e95630a055",
+        "capabilities": [
+          "sheet_fuse_v12",
+          "fused_render_label_charts",
+          "fuse_join_v12b",
+          "untangle_arm_off"
         ]
       }
     },
@@ -487,16 +764,18 @@
         "--selftest"
       ],
       "record": {
-        "engine": "ink_closeup_20261106_layer_gate_b662206",
-        "path": "build/engines/ink_closeup_20261106_layer_gate_b662206/ink_closeup.exe",
-        "sha256": "4ef77a650611c76457f328f9c8924705ff1b17ce2f405a453c53340644edaad2",
+        "engine": "ink_closeup_20261211_fc_speed_4014313d",
+        "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
+        "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
         "capabilities": [
           "closeup_physical_align_v1",
           "closeup_local_global_angular_v1",
           "closeup_complete_stage_v1",
           "closeup_complete_until_gain_v1",
           "closeup_complete_relax_v1",
-          "closeup_layer_gate_v1"
+          "closeup_layer_gate_v1",
+          "closeup_stream_ct_default_v1",
+          "closeup_cuda_fit_tile_v1"
         ]
       }
     },
@@ -621,6 +900,31 @@
         ]
       }
     },
+    "grower": {
+      "keys": [
+        "grower"
+      ],
+      "stages": [
+        "fixer"
+      ],
+      "adopt": "stage",
+      "selftest": [
+        "--selftest",
+        "selftest"
+      ],
+      "record": {
+        "engine": "pred_hysteresis_20261125_ridge_grow",
+        "path": "build/engines/pred_hysteresis_20261125_ridge_grow/pred_hysteresis.exe",
+        "sha256": "40864f702da8a1bad09774fe0fb39ab840b16e6382dad2a989f6c2757b776562",
+        "capabilities": [
+          "ridge_hysteresis_v1",
+          "binary_0_255_output",
+          "uint8_zarr_probability",
+          "strong_from_probability",
+          "layered_exact"
+        ]
+      }
+    },
     "spiral_cache": {
       "adopt": "next_run",
       "selftest": [
@@ -698,16 +1002,18 @@
         "--selftest"
       ],
       "record": {
-        "engine": "ink_closeup_20261106_layer_gate_b662206",
-        "path": "build/engines/ink_closeup_20261106_layer_gate_b662206/ink_closeup.exe",
-        "sha256": "4ef77a650611c76457f328f9c8924705ff1b17ce2f405a453c53340644edaad2",
+        "engine": "ink_closeup_20261211_fc_speed_4014313d",
+        "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
+        "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
         "capabilities": [
           "closeup_physical_align_v1",
           "closeup_local_global_angular_v1",
           "closeup_complete_stage_v1",
           "closeup_complete_until_gain_v1",
           "closeup_complete_relax_v1",
-          "closeup_layer_gate_v1"
+          "closeup_layer_gate_v1",
+          "closeup_stream_ct_default_v1",
+          "closeup_cuda_fit_tile_v1"
         ]
       }
     },
@@ -830,9 +1136,15 @@
         "--seed-selftest"
       ],
       "record": {
-        "engine": "closeup_seed_20261026_targeted_v3",
-        "path": "build/engines/closeup_seed_20261026_targeted_v3/closeup_seed.exe",
-        "sha256": "33bb4e5b27cba9d0d13a869547baca2fbdbdaa7ad3e8846a884b8a5a0618c0b0"
+        "engine": "closeup_seed_20261130_wide_port_69fb6b52",
+        "path": "build/engines/closeup_seed_20261130_wide_port_69fb6b52/closeup_seed.exe",
+        "sha256": "69fb6b52f963e57a6ab78c5527b1c72f7c2205d2ca9326e5cc98f05f89e8b56e",
+        "capabilities": [
+          "seed-rendered",
+          "seed-cache",
+          "seed-selftest",
+          "vesmesh2-render"
+        ]
       }
     },
     "vmesh_to_obj": {
@@ -852,37 +1164,40 @@
         "--selftest"
       ],
       "record": {
-        "engine": "closeup_place_20261122_config_lock_wait_b19f39e6",
-        "path": "build/engines/closeup_place_20261122_config_lock_wait_b19f39e6/sheet_strip.exe",
-        "sha256": "b19f39e6e68baac54c961413b8679cdeb85529a218d9ce3472e10727539d910a",
+        "engine": "closeup_place_20261209_fiber_seed32_798b8cc8",
+        "path": "build/engines/closeup_place_20261209_fiber_seed32_798b8cc8/sheet_strip.exe",
+        "sha256": "798b8cc811d255c99e135378513ff0c44b1dc6368853198e12992fe36febbf82",
         "capabilities": [
           "bounded_line_pixels",
           "closeup-accept",
+          "closeup-audit-depth-refine",
           "closeup-audit-inclusive-bounds",
           "closeup-audit-restore-aware",
           "closeup-basefit",
+          "closeup-basefit-interim-carry",
           "closeup-blit",
           "closeup-cancel",
           "closeup-chain",
+          "closeup-config-lock-wait",
           "closeup-discard",
           "closeup-ftfit",
           "closeup-history-wait",
           "closeup-ink-compute",
           "closeup-ink-offload",
+          "closeup-json-reader-retry",
           "closeup-labels",
+          "closeup-labels-atomic-png",
+          "closeup-lock-wait-claims",
+          "closeup-publish-wait",
           "closeup-pvft",
+          "closeup-replace-wait",
           "closeup-retry",
           "closeup-snap",
           "closeup-state-wait",
           "complete_material_bounds",
           "durable_writes_v1",
           "keep_prev_v1",
-          "short_block_masks",
-          "closeup-basefit-interim-carry",
-          "closeup-audit-depth-refine",
-          "closeup-labels-atomic-png",
-          "closeup-json-reader-retry",
-          "closeup-config-lock-wait"
+          "short_block_masks"
         ]
       }
     },
@@ -1050,9 +1365,9 @@
       ],
       "adopt": "next_run",
       "record": {
-        "engine": "closeup_seed_index_20261123_8cef92643d34",
-        "path": "build/engines/closeup_seed_index_20261123_8cef92643d34/closeup_seed_index.exe",
-        "sha256": "8cef92643d347989b1d35459ce760bcc95ce9894a0d32e5898d6ecc3c666bff5"
+        "engine": "closeup_seed_index_20261129_wide",
+        "path": "build/engines/closeup_seed_index_20261129_wide/closeup_seed_index.exe",
+        "sha256": "a79f4fc6bbf337319fd5b791d79a217d6be987033fac555487e9af9c09b28922"
       }
     }
   }

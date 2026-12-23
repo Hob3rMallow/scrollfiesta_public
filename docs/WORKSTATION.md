@@ -166,7 +166,7 @@ the controller. It uses a local GPU when available and otherwise uses the CPU.
 
 ## Build an engine of record
 
-The registry maps 47 roles to 45 engine records. Several roles use different
+The registry maps 52 roles to 50 engine records. Several roles use different
 revisions of `sheet_assemble`, `sheet_strip` or `sheet_layers`. Select the role
 when building so the input files, compile definitions and executable match.
 The build helper requires Python 3.11 or newer. On Windows, stage the native
@@ -176,6 +176,7 @@ with `include` and `lib` under `BLOSC2_ROOT`.
 ```sh
 python engines/build.py
 python engines/build.py asm_ribbon --register
+python engines/build.py asm_ribbon --engine sheet_assemble_20261123_slab_grow_join --register
 python scripts/engine_audit.py resolve asm_ribbon
 python engines/build.py closeup_ridgegrow --prepare-only
 ```
@@ -185,11 +186,59 @@ python engines/build.py closeup_ridgegrow --prepare-only
 in `configs/engines.local.json`. The shared registry preserves the original
 records' hashes. The ink entry also records the checksum of the public
 checkpoint after its three training paths were made portable.
-The November 23 `asm_ribbon` record includes the slab
-grow-join changes. Its Windows x64 build uses the LQA27 baseline. On Linux
-AArch64 the build helper selects the recorded LQA25 sources and applies the
-same optimizations. Both original executable digests are recorded in the
-registry and source recipes.
+`--engine` builds one of the role's alternatives instead of its record.
+
+The three reference reconstructions in `configs/region_jobs/fl_c32` pin the
+November `asm_ribbon`, `sheet_layers_blocks` and `tifxyz` engines. Those
+engines stay in the registry as alternatives of their roles, and their
+recipes are kept unchanged under `engines/reference/`.
+`reconstruct_scroll.py` and `fiesta.py` build and check the engine a profile
+pins. A build registered with `--engine` goes in the `alternatives` section
+of `configs/engines.local.json`. The `roles` section keeps the build of each
+role's record.
+
+The December 2026 records:
+
+- `asm_ribbon` (December 10) is the grow-join assembler with parallel layer
+  grouping. Its growth threads avoid the Windows heap lock with a per-thread
+  block cache and the segment heap, which the build embeds through
+  `segheap.manifest`. On Linux AArch64 the helper selects the recorded
+  sources without the Windows heap changes.
+- `asm_ribbon_assembly` (December 21) and `asm_ribbon_grow` (December 20)
+  are opt-in builds of the same assembler. The first proposes layer
+  assemblies only. The second runs the six-round grow and join only. Both
+  keep the release policy of at least 90% of each chart's 3-D area within
+  ±10% stretch and at most six rounds. They change dependency sources, so
+  their recipes overlay TAUCS files (`deps_overlay`). Their registry entries
+  adopt at a stage boundary, which the audit does not apply to a job: build
+  the role and name its executable in the job's tools.
+- `grower` (November 25) is `pred_hysteresis`. It grows a confident surface
+  mask along faint ridges of its own sub-threshold probability before repair.
+  It never fuses two components, and confident specks under 1,000 voxels do
+  not grow. Its self-test needs an existing scratch directory:
+  `pred_hysteresis --selftest selftest`.
+- `sheet_fuse` (December 1) fuses an assembled review directory, or a box
+  or list of its regions, into one surface. `--label-charts` gives every
+  vertex a source chart, so a close-up seed finds an owner for each rendered
+  vertex.
+- `tifxyz` (December 8) releases its scratch memory before the seam export.
+- `sheet_layers_blocks`, `closeup_seed` and `closeup_seed_index`
+  (November 29 and 30) read 64-bit VESMESH2 renders, for sheets past 2^31
+  vertices.
+- `ink_closeup` and `fiber_closeup` (December 11) share one engine with a
+  faster, leaner fibre completion. An optional CUDA fit companion builds
+  with `engines/ink_closeup/scripts/toolchain/build_closeup_fit_cuda.ps1`
+  in a Visual Studio x64 shell with CUDA 13. The engine uses it only when
+  `closeup_fit_cuda.dll` sits beside the executable and both
+  `VESUVIUS_CLOSEUP_CUDA_FIT=1` and `CUDA_VISIBLE_DEVICES` are set.
+- `closeup_place` (December 9) claims 32 GB for a fibre seed instead of 76.
+  `scripts/first_letters/closeup_fibers.py` carries the same step table.
+
+Each recipe rebuilds its record from the recorded source. The builds were
+checked against the record executables. They pass the same self-tests, and
+most matched byte for byte on real inputs. Where no small input exists
+(`closeup_place`, `closeup_seed`, `ink_closeup`), a rebuild at the record's
+path length gave identical machine code.
 
 All 16 project sources of the historical
 sheet-strip texture build were identified from its debug symbols. The

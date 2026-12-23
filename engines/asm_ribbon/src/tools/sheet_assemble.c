@@ -151,6 +151,7 @@ static void sa_usage(void)
         "       sheet_assemble --winding-ribbon-case|--winding-ribbon-export-case input.asr axis.csv output_dir minimum_piece_area wrap_index_dir   (a directory holding wrap_index.csv in the scan's place: the layout keyed by the solved windings)\n"
         "       sheet_assemble --sheet-review-case input.asr output_dir [axis.csv]\n"
         "       sheet_assemble --segment-export assembly_dir checkpoint.asr output_dir   (cross-segment assembly: a z-segment's two edge bands, keyed by cube and cube-mesh vertex, from its final export)\n"
+        "       sheet_assemble --assembly-merge out.asr section.asr [section.asr ...]   (the sections' layer assemblies as ONE checkpoint for one grow-join: inputs in priority order, a shared cube keeps the first input's charts, a later input's identical chart is an alias, the section-boundary seams become recorded tears for the grow-join's joins; <out>.merge.json)\n"
         "       sheet_assemble --segment-join output_dir segment_export_dir [segment_export_dir ...]   (cross-segment assembly: every boundary's piece-pair fits, the global layout and its tears)\n"
         "       sheet_assemble --growjoin-speed-bench report.json   (triangle-window identity/timing and narrow-feature probes)\n"
         "       sheet_assemble --growjoin-multigrid-bench report.json   (harmonic-extension research probe)\n"
@@ -1348,6 +1349,9 @@ int main(int argc, char **argv)
     if(argc==5 && !strcmp(argv[1],"--segment-export"))return AsmSegJoin_export_case(argv[2],argv[3],argv[4])!=0;
     if(argc>=4 && !strcmp(argv[1],"--segment-join"))return AsmSegJoin_join_case(argv[2],argc-3,(const char *const *)(argv+3))!=0;
     if(argc==2 && !strcmp(argv[1],"--segment-join-selftest"))return AsmSegJoin_selftest()!=0;
+    /* (2026-11-29) the assembly merge: the sections' checkpoints as one, for one grow-join (asm_segment_join.h) */
+    if(argc>=4 && !strcmp(argv[1],"--assembly-merge"))return AsmMerge_case(argv[2],argc-3,(const char *const *)(argv+3))!=0;
+    if(argc==2 && !strcmp(argv[1],"--assembly-merge-selftest"))return AsmMerge_selftest()!=0;
     if(argc==7 && (!strcmp(argv[1],"--winding-ribbon-export-case") || !strcmp(argv[1],"--winding-ribbon-case")) &&
        sa_wrap_index_dir(argv[6])){
         /* with a wrap index dir: the layout keyed by the solved windings (read-only keys) */

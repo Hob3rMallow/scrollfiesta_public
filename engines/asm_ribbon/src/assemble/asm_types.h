@@ -132,7 +132,7 @@ enum {
                                   * drops passed on 4 / 24 / 32 seams of the dragon smoke band's B / D / E arms; with
                                   * the guard 107 sole links were withheld in E's re-run).  Inventories written before the bit
                                   * existed get it from their stage2b_layer_cut.csv ledger. */
-    ASM_REL_RECON_GATED = 1u << 13 /* a RECONSTRUCTED source hypothesis (AsmContinuity_reconstruct) judged by relate's
+    ASM_REL_RECON_GATED = 1u << 13, /* a RECONSTRUCTED source hypothesis (AsmContinuity_reconstruct) judged by relate's
                                   * own verdict and gates at the bottom-up's start (AsmRelate_regate_reconstructed;
                                   * assembler quality review 2026-10-06).  Relate never pushed its outright rejections
                                   * into run->rels, so the reconstruction re-created pairs relate had measured and
@@ -140,6 +140,12 @@ enum {
                                   * unimodality gate fired, a veto as for relate's own seams.  Without: the source
                                   * hypothesis is withdrawn (ASM_CONT_SOURCE and ASM_CONT_REQUIRED cleared) because
                                   * relate rejected the pair or the rigid / length gates fail on its own samples. */
+    ASM_REL_CRACK     = 1u << 14  /* (2026-11-25, the user: "Make all changes, please") a seam ACROSS A NARROW IN-PLANE CRACK at a
+                                  * cube face: the two charts' boundaries face each other ASM_SEAM_MAX_VOX .. ASM_SEAM_CRACK_MAX_VOX
+                                  * apart, offset along the surface (not along the normal: that is the next wrap), and the pair
+                                  * has no exact seam.  Always with ASM_REL_WEAK (placement evidence; the layer assembly joins it
+                                  * after the exact seams and its minimum cuts take it first).  Its witnesses carry the measured
+                                  * gap, so a joined crack stays open in the layout; the export's crack closing bridges it. */
 };
 
 /* relations that are placement evidence only: exact anchors, never a pose-graph edge or a join */

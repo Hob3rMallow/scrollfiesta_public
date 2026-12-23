@@ -42,12 +42,16 @@ def check_profile(job):
     pins = read(PROFILES / job["engine_pins"])["roles"]
     repair = read(PROFILES / job["input_prediction"]["surface_recipe"])["repair_engine"]
     pins[repair["role"]] = repair
+    chosen = {}
     for role, pin in pins.items():
-        record = registry[role]["record"]
-        if any(record[k] != pin[k] for k in ("engine", "sha256")):
+        # the role's record, or the alternative a newer release keeps buildable for this reconstruction
+        entries = [registry[role]["record"], *registry[role].get("alternatives", [])]
+        match = next((e for e in entries if all(e[k] == pin[k] for k in ("engine", "sha256"))), None)
+        if match is None:
             raise ValueError(
                 f"{role} differs from the pinned reconstruction. Use its matching release revision."
             )
+        chosen[role] = match
     bounds = job["box_l0_zyx"]
     if (
         len(bounds) != 6
@@ -55,7 +59,7 @@ def check_profile(job):
         or any(b - a != 32 * 128 for a, b in zip(bounds[::2], bounds[1::2]))
     ):
         raise ValueError(f"Invalid 32-cube bounds in {job['id']}")
-    return {k: registry[k]["record"] for k in pins}
+    return chosen
 
 
 def executable(base, record):
@@ -254,7 +258,12 @@ def checked_binary(role, path, record):
     digest = sha(path)
     if digest != record["sha256"]:
         local = ROOT / "configs/engines.local.json"
-        entry = read(local)["roles"].get(role, {}) if local.is_file() else {}
+        builds = read(local) if local.is_file() else {}
+        # this machine's build of the role's record ("roles"), or of a pinned alternative ("alternatives")
+        entry = builds.get("roles", {}).get(role, {})
+        alt = builds.get("alternatives", {}).get(record["engine"], {})
+        if alt.get("sha256") == digest:
+            entry = alt
         if entry.get("sha256") != digest or (ROOT / entry.get("path", "")).resolve() != path.resolve():
             raise ValueError(
                 f"Unregistered build at {path}. Build this role with engines/build.py --register."
@@ -433,7 +442,8 @@ def main():
         built = set()
         for role, rec in records.items():
             if rec["engine"] not in built:
-                subprocess.run([sys.executable, ROOT / "engines/build.py", role, "--register"], check=True)
+                subprocess.run([sys.executable, ROOT / "engines/build.py", role, "--engine", rec["engine"],
+                                "--register"], check=True)
                 built.add(rec["engine"])
         return
     priors = dict(job["priors"])

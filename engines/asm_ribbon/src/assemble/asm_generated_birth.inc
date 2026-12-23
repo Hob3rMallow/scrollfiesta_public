@@ -117,20 +117,25 @@ static int agj_birth_groups(const AsmRun *run,size_t n_pieces,const size_t *memb
                             const ApgHash *hash,AlfOut *mems,const uint8_t *incomplete,
                             const uint8_t *gactive,AsmProgress *progress)
 {
-    int bad=0;long ng=(long)n_pieces;
+    int bad=0;
     size_t *start=NULL,*list=NULL;
+    /* (gw4) largest first, as the SOLID pass: agj_groups_largest_first; the merges stay in group order (the caller) */
+    size_t *border=NULL,n_border=0;
+    if(agj_groups_largest_first(run,members,first,count,gactive,n_pieces,&border,&n_border))return -1;
+    const long nbq=(long)n_border;
     /* A malformed global cut must still reach the original validator. */
     int indexed=!run->n_rels || !agj_cut_index_build(run,&start,&list);
     const AgjCutIndex cuts={start,list};
 #pragma omp parallel num_threads(alf_threads()) reduction(|:bad)
     {
-        Arena_T arena=Arena_new();ApgEvidence evidence={0};long p=0;
+        Arena_T arena=Arena_new();ApgEvidence evidence={0};long bq=0;
         /* bad is thread-private until the reduction: a failed worker skips
          * further groups, and no unsynchronized shared failure flag is read. */
         if(ev && apg_evidence_clone(ev,&evidence))bad=1;
 #pragma omp for schedule(dynamic,1)
-        for(p=0;p<ng;p++){
-            if(bad || !count[p] || (gactive&&!gactive[p]) || (!mems[p].nf&&!incomplete[p]))continue;
+        for(bq=0;bq<nbq;bq++){
+            const long p=(long)border[bq];
+            if(bad || (!mems[p].nf&&!incomplete[p]))continue;
             if(agj_birth_fine_fallback(arena,run,members+first[p],count[p],(int32_t)p,
                                       ev?&evidence:NULL,hash,mems+p,incomplete[p],indexed?&cuts:NULL))bad=1;
             alf_arena_renew(&arena);
@@ -138,7 +143,7 @@ static int agj_birth_groups(const AsmRun *run,size_t n_pieces,const size_t *memb
         }
         apg_evidence_free(&evidence);Arena_dispose(&arena);
     }
-    free(start);free(list);return bad?-1:0;
+    free(start);free(list);free(border);return bad?-1:0;
 }
 
 static int agj_birth_selftest(void)

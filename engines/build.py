@@ -1,5 +1,6 @@
 """Build one engine role from its recorded translation units and matching headers."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -27,6 +28,30 @@ def link_directory(source, dest):
         dest.symlink_to(source, target_is_directory=True)
 
 
+def link_deps(spec, variant, dest):
+    """deps/ as the repository's.  A recipe whose record changed dependency sources lists those packages in
+    "deps_overlay" and keeps its files in engines/<dir>/deps/<package>/: each such package is copied whole into the
+    stage and the recipe's files laid over it, so the package's own relative includes (TAUCS's wrappers include
+    ../../src/...) reach the recipe's files on every platform; the other packages stay linked."""
+    out = dest / "deps"
+    packages = spec.get("deps_overlay", [])
+    if not packages:
+        link_directory(ROOT / "deps", out)
+        return
+    if out.exists() and out.samefile(ROOT / "deps"):
+        raise ValueError(f"{out} links the shared deps; stage this recipe afresh")
+    out.mkdir(parents=True, exist_ok=True)
+    for entry in sorted((ROOT / "deps").iterdir()):
+        target = out / entry.name
+        if entry.name in packages:
+            shutil.copytree(entry, target, dirs_exist_ok=True)
+            shutil.copytree(variant / "deps" / entry.name, target, dirs_exist_ok=True)
+        elif entry.is_dir():
+            link_directory(entry, target)
+        elif not target.exists() or target.read_bytes() != entry.read_bytes():
+            shutil.copyfile(entry, target)
+
+
 def prepare(spec, dest):
     variant = HERE / spec["directory"]
     arch = platform.machine().lower()
@@ -43,7 +68,7 @@ def prepare(spec, dest):
         if not out.exists() or out.read_bytes() != src.read_bytes():
             shutil.copyfile(src, out)
     shutil.copyfile(variant / spec["project"], dest / spec["project"])
-    link_directory(ROOT / "deps", dest / "deps")
+    link_deps(spec, variant, dest)
     link_directory(ROOT / "docs", dest / "docs")
     shutil.copyfile(HERE / "cmake/Record.cmake", dest / "CMakeLists.txt")
 
@@ -56,6 +81,24 @@ def msbuild():
     return subprocess.check_output([vswhere, "-latest", "-products", "*", "-requires",
                                     "Microsoft.Component.MSBuild", "-find", "MSBuild/Current/Bin/MSBuild.exe"],
                                    text=True).strip()
+
+
+def windows_sdk_tool(name):
+    exe = shutil.which(name)
+    if exe:
+        return exe
+    kits = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits/10/bin"
+    found = sorted(kits.glob(f"10.*/x64/{name}.exe"))
+    if not found:
+        raise FileNotFoundError(f"{name}.exe (Windows SDK) not found")
+    return str(found[-1])
+
+
+def embed_manifest(spec, exe):
+    """Replace the executable's manifest with the recipe's, as the record was built (mt.exe ...;#1)."""
+    manifest = HERE / spec["directory"] / spec["embed_manifest"]
+    subprocess.run([windows_sdk_tool("mt"), "-nologo", "-manifest", str(manifest),
+                    f"-outputresource:{exe};#1"], check=True)
 
 
 def villa_renderer(spec, prepare_only, cmake_args):
@@ -89,10 +132,40 @@ def villa_renderer(spec, prepare_only, cmake_args):
     return next(build_dir.rglob(name))
 
 
-def build(role, prepare_only=False, register=False, cmake_args=()):
-    record = ROLES[role]["record"]
+def choose(role, engine=None):
+    """(entry, is_record): the role's record, or the alternative named `engine` (an engine a reference
+    reconstruction still pins, kept buildable under engines/reference/)."""
+    r = ROLES[role]
+    if engine in (None, r["record"]["engine"]):
+        return r["record"], True
+    for alt in r.get("alternatives", []):
+        if alt["engine"] == engine:
+            return alt, False
+    known = [r["record"]["engine"]] + [a["engine"] for a in r.get("alternatives", [])]
+    raise SystemExit(f"{role} has no engine {engine}; it builds {', '.join(known)}")
+
+
+def register_alternative(role, entry, exe):
+    """This machine's build of an alternative engine, in the "alternatives" section of configs/engines.local.json
+    (gitignored). The "roles" section, which engine_audit resolves, keeps the build of the role's record."""
+    path = ROOT / "configs/engines.local.json"
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    with exe.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+    doc.setdefault("alternatives", {})[entry["engine"]] = {
+        "role": role, "path": exe.resolve().relative_to(ROOT.resolve()).as_posix(), "sha256": digest,
+        "built_from": head.stdout.strip() if head.returncode == 0 else "",
+        "registered": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    path.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+
+
+def build(role, prepare_only=False, register=False, cmake_args=(), engine_name=None):
+    record, is_record = choose(role, engine_name)
     engine = record["engine"]
     spec = SOURCES[engine]
+    if not is_record and "directory" not in spec:
+        raise SystemExit(f"{engine} is not a recipe build; only the role's record builds from the shared tree")
     if role == "vc_render":
         exe = villa_renderer(spec, prepare_only, cmake_args)
         if prepare_only:
@@ -128,7 +201,7 @@ def build(role, prepare_only=False, register=False, cmake_args=()):
         if os.name == "nt":
             env = os.environ.copy()
             libdir = None
-            if spec["directory"] == "asm_ribbon":
+            if spec["directory"] == "asm_ribbon" or "metis" in spec.get("needs", ()):
                 libdir = ROOT / "build/record-metis"
                 subprocess.run(["cmake", "-S", HERE / "metis", "-B", libdir, "-A", "x64"], check=True)
                 subprocess.run(["cmake", "--build", libdir, "--config", "Release"], check=True)
@@ -142,6 +215,8 @@ def build(role, prepare_only=False, register=False, cmake_args=()):
                 cmd.append("/p:BloscRoot=" + os.environ["BLOSC2_ROOT"])
             subprocess.run(cmd, cwd=stage, check=True, env=env)
             exe = out / (target + ".exe")
+            if spec.get("embed_manifest"):
+                embed_manifest(spec, exe)
         else:
             cfg = stage / "build"
             subprocess.run(["cmake", "-S", stage, "-B", cfg, f"-DRECORD_MODULES={HERE / 'cmake'}",
@@ -152,7 +227,9 @@ def build(role, prepare_only=False, register=False, cmake_args=()):
     if not exe.is_file():
         raise FileNotFoundError(exe)
     print(exe, flush=True)
-    if register:
+    if register and not is_record:
+        register_alternative(role, record, exe)
+    elif register:
         audit = ROOT / "scripts/engine_audit.py"
         for key, entry in ROLES.items():
             if entry["record"]["engine"] == engine:
@@ -162,12 +239,15 @@ def build(role, prepare_only=False, register=False, cmake_args=()):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("role", nargs="?", choices=sorted(ROLES))
+    ap.add_argument("--engine", help="build this alternative of the role instead of its record (default: the record)")
     ap.add_argument("--prepare-only", action="store_true")
     ap.add_argument("--register", action="store_true", help="use this build for the role on this machine")
     ap.add_argument("--cmake-arg", action="append", default=[], help="extra CMake configure argument for vc_render")
     args = ap.parse_args()
     if args.role:
-        build(args.role, args.prepare_only, args.register, args.cmake_arg)
+        build(args.role, args.prepare_only, args.register, args.cmake_arg, args.engine)
     else:
         for role, entry in ROLES.items():
             print(f"{role:25} {entry['record']['engine']}")
+            for alt in entry.get("alternatives", []):
+                print(f"{'':25} {alt['engine']} (alternative: --engine)")

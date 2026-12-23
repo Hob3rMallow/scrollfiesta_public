@@ -15,7 +15,10 @@ and the dates are when the ledger recorded the awards. [Prize ledger](../configs
 | PHerc0211 | Nov 14, 2026 | 9.362 µm | 6656–10752 / 1664–5760 / 1408–5504 | [PHerc0211 JSON](../configs/region_jobs/fl_c32/pherc0211_c32_z06656b.json) |
 
 The jobs share 13 reconstruction *engine records*. Each record identifies
-the version of a compiled program that performed a stage of the run. The
+the version of a compiled program that performed a stage of the run.
+Three of these roles, `asm_ribbon`, `sheet_layers_blocks` and `tifxyz`, have
+newer records since December. The registry keeps the pinned engines as
+alternatives, and the build stage builds them from `engines/reference/`. The
 surface recipe also identifies F0, the model that predicts papyrus in the
 scan, and the repair program that fills short gaps in its prediction. The
 recipe specifies the 16 overlapping depth windows where that repair runs.

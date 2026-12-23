@@ -49,7 +49,13 @@ static const CpChStep CH_NORMAL[5] = {{"closeup", 76, 16, "none", 0}, {"render",
                                       {"preview", 8, 4, "none", 0}, {"ink", 24, 8, "any", 1}, {"stage", 32, 8, "none", 0}};
 static const CpChStep CH_FINAL[4] = {{"fiber_final_seed", 16, 2, "none", 0}, {"fiber_final_field", 24, 4, "any", 0},
                                      {"fiber_final_align", 32, 4, "none", 0}, {"fiber_final_reframe", 16, 2, "none", 0}};
-static const CpChStep CH_GEOMETRY[4] = {{"fiber_seed", 76, 16, "none", 0}, {"fiber_field", 24, 4, "any", 0},
+/* 2026-12-09 (the user: "yes", to a fiber_seed cold start of 32 GB, not 76): only the cold start -- the orchestrator's
+ * autopilot sizes each step from its sheet's measured peaks (mem_mode auto; fiber_seed's 12 GB floor in job_resources).
+ * Every fiber_seed that ended since 2026-10-16 (~2,330 on 29 sheets): medians 1.3-3.4 GB, the highest peak 31.1 GB, no
+ * OOM; PHerc1545 42^3: 237 runs, max 4.5 GB.  Once a sheet's jobs are archived the autopilot forgets them, and 76 GB
+ * beside a 206 GB take-in claim ran one at a time and stalled 570 close-ups.  32 covers every measured peak and is the
+ * orchestrator's 32 GB backfill size.  Twin: closeup_fibers.steps (scripts/first_letters/closeup_fibers.py). */
+static const CpChStep CH_GEOMETRY[4] = {{"fiber_seed", 32, 16, "none", 0}, {"fiber_field", 24, 4, "any", 0},
                                         {"fiber_align", 32, 4, "none", 0}, {"fiber_reframe", 16, 2, "none", 0}};
 static const CpChStep CH_COMPLETE = {"fiber_complete", 40, 32, "none", 0};
 static const CpChStep CH_QUADRIBBON = {"quadribbon", 16, 1, "none", 0};

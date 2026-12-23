@@ -29,23 +29,11 @@
     "project": "obj_bake_raw.vcxproj",
     "revision": "cbf368be"
   },
-  "vmesh_tifxyz_20261119_overlap_9f556ded": {
-    "target": "vmesh_tifxyz",
-    "directory": "tifxyz",
-    "project": "vmesh_tifxyz.vcxproj",
-    "revision": "frozen overlap export source, 9f556ded"
-  },
   "sheet_layers_20261106_colour": {
     "target": "sheet_layers",
     "directory": "sheet_layers",
     "project": "sheet_layers.vcxproj",
     "revision": "b86b4a0b"
-  },
-  "sheet_layers_20261104_render_order": {
-    "target": "sheet_layers",
-    "directory": "sheet_layers_blocks",
-    "project": "sheet_layers.vcxproj",
-    "revision": "449065d6"
   },
   "sheet_strip_20261103_record_cbf368b": {
     "target": "sheet_strip",
@@ -72,29 +60,11 @@
     "project": "sheet_assemble.vcxproj",
     "revision": "b7cc3a6b"
   },
-  "sheet_assemble_20261123_slab_grow_join": {
-    "target": "sheet_assemble",
-    "directory": "asm_ribbon",
-    "project": "sheet_assemble.vcxproj",
-    "revision": "37ad737a + LQA27 + slab grow-join",
-    "platform_overlays": {
-      "linux-aarch64": "linux-aarch64"
-    },
-    "linux_aarch64_revision": "37ad737a + LQA25 + slab grow-join",
-    "linux_aarch64_record_sha256": "4aaa70327cdb091e308ccdf40ab413e6ea3df843534ceb2f09c83a8ab6b6021f",
-    "grow_join_patch_sha256": "89d6e37b716491e867659b209862680722b3f13e94914c43fe383d530d21ab42"
-  },
   "sheet_assemble_20261006_subregion2": {
     "target": "sheet_assemble",
     "directory": "asm_subregion",
     "project": "sheet_assemble.vcxproj",
     "revision": "3269323"
-  },
-  "ink_closeup_20261106_layer_gate_b662206": {
-    "target": "ink_closeup",
-    "directory": "ink_closeup",
-    "project": "ink_closeup.vcxproj",
-    "revision": "b6622068"
   },
   "vc_render": {
     "target": "vc_render_tifxyz",
@@ -106,10 +76,6 @@
   "inkaudit_20261103_record_cbf368b": {
     "target": "inkaudit",
     "source": "src/inkaudit"
-  },
-  "orchestrator_20261117_archived_after": {
-    "target": "orchestrator",
-    "source": "src/orchestrator"
   },
   "sheet_strip_texture_20260929": {
     "target": "sheet_strip",
@@ -200,12 +166,6 @@
     "project": "closeup_strip_turn.vcxproj",
     "revision": "cbf368be"
   },
-  "closeup_seed_20261026_targeted_v3": {
-    "target": "closeup_seed",
-    "directory": "closeup_seed",
-    "project": "ink_closeup.vcxproj",
-    "revision": "frozen targeted seed source, v3"
-  },
   "vmesh_to_obj_20261103_record_cbf368b": {
     "target": "vmesh_to_obj",
     "directory": "vmesh_to_obj",
@@ -260,19 +220,140 @@
     "project": "tifxyz_snap.vcxproj",
     "revision": "frozen November 18 sheet-scale snap"
   },
-  "closeup_place_20261122_config_lock_wait_b19f39e6": {
-    "target": "sheet_strip",
-    "directory": "closeup_place",
-    "project": "sheet_strip.vcxproj",
-    "revision": "e52b2e90 + CONFIG_LOCK_WAIT"
-  },
   "annotator_20261124_fiber_status_e654ef2c": {
     "target": "annotator",
     "source": "src/annotator"
   },
-  "closeup_seed_index_20261123_8cef92643d34": {
+  "orchestrator_20261117_archived_after": {
+    "target": "orchestrator",
+    "source": "src/orchestrator"
+  },
+  "closeup_seed_index_20261129_wide": {
     "target": "closeup_seed_index",
-    "source": "src/tools/closeup_seed_index.c",
-    "cmake_output": "."
+    "directory": "closeup_seed_index",
+    "project": "closeup_seed_index.vcxproj",
+    "revision": "58fe787d + the record's seven sources (WIDE.patch: VESMESH2 seed index)"
+  },
+  "sheet_assemble_20261210_afgw8b_area90_gjheap2seg": {
+    "target": "sheet_assemble",
+    "directory": "asm_ribbon",
+    "project": "sheet_assemble.vcxproj",
+    "needs": [
+      "metis"
+    ],
+    "revision": "a24468db + gjheap2.patch, segment-heap manifest",
+    "embed_manifest": "segheap.manifest",
+    "platform_overlays": {
+      "linux-aarch64": "linux-aarch64"
+    },
+    "linux_aarch64_revision": "a24468db (the parallel-groups build: gjheap2 and the segment heap are Windows heap fixes)",
+    "linux_aarch64_record_sha256": "493708f3ef53e6410ac2b335c6721ce4839ce8081fae48b1db815de44c76fdc4",
+    "source_patch_sha256": "cd05c3388f12cd01f6a1fd6670bf882985711be4066331392021e1101570fd9e"
+  },
+  "sheet_assemble_20261221_afgw8b_area90_field45": {
+    "target": "sheet_assemble",
+    "directory": "asm_ribbon_assembly",
+    "project": "sheet_assemble.vcxproj",
+    "needs": [
+      "metis"
+    ],
+    "revision": "a24468db + assembly-grow + prefix-search (atlas_arm_check29 source archive) + layer.patch",
+    "source_archive_sha256": "4c98c27e24830a7fb74f58ab3dbf5da89a9434801490bdeeeef8afecbdb1b606",
+    "source_patch_sha256": "4a0eab621735ad325174e919389517212d0e64b3c897d59f8a4df7a79999c38f",
+    "deps_overlay": [
+      "taucs"
+    ],
+    "linux_aarch64_revision": "the same source as x64",
+    "linux_aarch64_record_sha256": "894eae33dd6ade7c717124021cd7ab81dbb839d7f7714e95f812303b789e7bf4"
+  },
+  "sheet_assemble_20261220_afgw8b_area90_grow_clean": {
+    "target": "sheet_assemble",
+    "directory": "asm_ribbon_grow",
+    "project": "sheet_assemble.vcxproj",
+    "needs": [
+      "metis"
+    ],
+    "revision": "a24468db + assembly-grow + prefix-search (atlas_arm_check29 source archive) + gjheap2.patch + grow-clean.patch, segment-heap manifest",
+    "source_archive_sha256": "4c98c27e24830a7fb74f58ab3dbf5da89a9434801490bdeeeef8afecbdb1b606",
+    "source_patch_sha256": "a18cd84a25781a6c7252b25239173eac301bf4995691ef4041d9d080cfc1756b",
+    "windows_patch_sha256": "cd05c3388f12cd01f6a1fd6670bf882985711be4066331392021e1101570fd9e",
+    "embed_manifest": "segheap.manifest",
+    "deps_overlay": [
+      "taucs"
+    ],
+    "platform_overlays": {
+      "linux-aarch64": "linux-aarch64"
+    },
+    "linux_aarch64_revision": "the source archive + grow-clean.patch (no gjheap2: the Windows heap fixes)",
+    "linux_aarch64_record_sha256": "8cf3f1f947382ddb437b8a1153e4d38756748f1b225facc0d27dac34a2c3e3fc"
+  },
+  "closeup_place_20261209_fiber_seed32_798b8cc8": {
+    "target": "sheet_strip",
+    "directory": "closeup_place",
+    "project": "sheet_strip.vcxproj",
+    "revision": "e52b2e90 + CONFIG_LOCK_WAIT + LOCK_WAITS + REPLACE_WAIT + FIBER_SEED_32"
+  },
+  "closeup_seed_20261130_wide_port_69fb6b52": {
+    "target": "closeup_seed",
+    "directory": "closeup_seed",
+    "project": "ink_closeup.vcxproj",
+    "revision": "targeted v3 + WIDE_PORT"
+  },
+  "ink_closeup_20261211_fc_speed_4014313d": {
+    "target": "ink_closeup",
+    "directory": "ink_closeup",
+    "project": "ink_closeup.vcxproj",
+    "revision": "707fb827 + fc_speed source.patch"
+  },
+  "pred_hysteresis_20261125_ridge_grow": {
+    "target": "pred_hysteresis",
+    "directory": "grower",
+    "project": "pred_hysteresis.vcxproj",
+    "revision": "01dc6ff2 + the record common diff (tiff_io float volumes) + ridge hysteresis from ad2f87ec, 2026-11-25"
+  },
+  "sheet_fuse_20261201_v12_labels2": {
+    "target": "sheet_fuse",
+    "directory": "sheet_fuse",
+    "project": "sheet_fuse.vcxproj",
+    "revision": "e272b9c3 (v12 labels2)"
+  },
+  "sheet_layers_20261129_render_order_wide2": {
+    "target": "sheet_layers",
+    "directory": "sheet_layers_blocks",
+    "project": "sheet_layers.vcxproj",
+    "revision": "cbf368be + WIDE.patch"
+  },
+  "vmesh_tifxyz_bounded_20261208_9f556ded": {
+    "target": "vmesh_tifxyz",
+    "directory": "tifxyz",
+    "project": "vmesh_tifxyz.vcxproj",
+    "revision": "frozen overlap export source 9f556ded + bounded export scratch"
+  },
+  "sheet_assemble_20261123_slab_grow_join": {
+    "target": "sheet_assemble",
+    "directory": "reference/sheet_assemble_20261123_slab_grow_join",
+    "project": "sheet_assemble.vcxproj",
+    "revision": "37ad737a + LQA27 + slab grow-join",
+    "platform_overlays": {
+      "linux-aarch64": "linux-aarch64"
+    },
+    "linux_aarch64_revision": "37ad737a + LQA25 + slab grow-join",
+    "linux_aarch64_record_sha256": "4aaa70327cdb091e308ccdf40ab413e6ea3df843534ceb2f09c83a8ab6b6021f",
+    "grow_join_patch_sha256": "89d6e37b716491e867659b209862680722b3f13e94914c43fe383d530d21ab42",
+    "needs": [
+      "metis"
+    ]
+  },
+  "sheet_layers_20261104_render_order": {
+    "target": "sheet_layers",
+    "directory": "reference/sheet_layers_20261104_render_order",
+    "project": "sheet_layers.vcxproj",
+    "revision": "449065d6"
+  },
+  "vmesh_tifxyz_20261119_overlap_9f556ded": {
+    "target": "vmesh_tifxyz",
+    "directory": "reference/vmesh_tifxyz_20261119_overlap_9f556ded",
+    "project": "vmesh_tifxyz.vcxproj",
+    "revision": "frozen overlap export source, 9f556ded"
   }
 }

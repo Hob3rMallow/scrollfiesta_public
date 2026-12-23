@@ -340,7 +340,9 @@ def steps(operation, normal, post_alignment=False):
                       dict(mem_gb=16, threads=2, gpu='none')), ({}, {}, {}, {})))
     if operation == 'closeup':
         return normal[:1] + final + normal[1:] if post_alignment else normal
-    geometry = [('fiber_seed', dict(mem_gb=76, threads=16, gpu='none'), {}),
+    # 2026-12-09: fiber_seed's cold-start claim 32 GB, not 76 -- the twin of closeup_place_chain.inc CH_GEOMETRY (see
+    # its note: ~2,330 measured fiber_seeds, highest peak 31.1 GB; 32 = the orchestrator's backfill size).
+    geometry = [('fiber_seed', dict(mem_gb=32, threads=16, gpu='none'), {}),
                 ('fiber_field', dict(mem_gb=24, threads=4, gpu='any'), {}),
                 ('fiber_align', dict(mem_gb=32, threads=4, gpu='none'), {}),
                 ('fiber_reframe', dict(mem_gb=16, threads=2, gpu='none'), {})]

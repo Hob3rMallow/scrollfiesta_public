@@ -2036,7 +2036,7 @@ static int act_uv_locked_direction(Arena_T arena, const AsmChart *saved, const A
                 AsmMetric_measure(c,metric[i].ref,uv,&measured);
                 if (!AsmMetric_preserved(&metric[i].before,&measured)) {
                     shape_ok = chart_ok = 0;
-                    int band10 = measured.within10 < fmin(.95*measured.area,metric[i].before.within10);
+                    int band10 = measured.within10 < fmin(ASM_CHART_WITHIN10_MIN_FRACTION*measured.area,metric[i].before.within10);
                     int band25 = measured.within25 < fmin(.99*measured.area,metric[i].before.within25);
                     for (size_t f = 0; f < c->nf; f++) {
                         AsmChart triangle = *c; AsmMetricStats was, now;

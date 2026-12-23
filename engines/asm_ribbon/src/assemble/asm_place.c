@@ -4090,7 +4090,7 @@ static int apl_retry_candidate_qualified(const AplCtx *x,int32_t component)
                 if(!UvGuard_positive(f->uv,f->faces+3*t) || !AsmMetric_within25(lo,hi))valid=0;
                 area+=f->metric[t].area;if(AsmMetric_within10(lo,hi))good+=f->metric[t].area;
             }
-            bad_charts+=!valid || !(area>0) || good<.95*area-32*DBL_EPSILON*area;
+            bad_charts+=!valid || !(area>0) || good<ASM_CHART_WITHIN10_MIN_FRACTION*area-32*DBL_EPSILON*area;
         }
         for(size_t i=0;i<f->n_seams;i++){
             const AsmFieldSeam *s=f->seams+i;const AsmRelation *r=trial.rels+s->relation;

@@ -115,10 +115,41 @@ static void sheet_inward(Arena_T arena, const AsmAxis *axis, const float *verts,
     }
 }
 
+/* (2026-11-29, the PHerc0358 column as one sheet: the user, "One sheet on the worker") Corner k of face f as a vertex number,
+ * whatever the render's width.  A VESMESH2 render (past 2^31 vertices: an entire column's) is read by the wide reader into
+ * faces64 (faces NULL) and only ever exported in blocks (--window / --windows); a block's own mesh is small and int32.
+ * Every other mesh keeps faces, so its exports are the same bytes as before. */
+static inline size_t sl_corner(const MeshBinData *m, size_t f, int k)
+{
+    return m->faces64 != NULL ? (size_t)m->faces64[f * 3 + (size_t)k] : (size_t)m->faces[f * 3 + (size_t)k];
+}
+
+/* The windows' shared face-number list: 4-byte entries while the render's face count fits (every VESMESH1 render, so its
+ * memory is as before), 8-byte entries past that.  Exactly one array is set. */
+typedef struct SlFaceList {
+    uint32_t *u32;
+    uint64_t *u64;
+} SlFaceList;
+
+static inline size_t sl_face_at(const SlFaceList *l, size_t i)
+{
+    return l->u64 != NULL ? (size_t)l->u64[i] : (size_t)l->u32[i];
+}
+
+static void sl_face_list_free(SlFaceList *l)
+{
+    free(l->u32); free(l->u64);
+    l->u32 = NULL; l->u64 = NULL;
+}
+
+/* SELFTESTS ONLY: bucket into 8-byte face-number entries whatever the face count (windows_bucket's wide list). */
+static int sl_force_wide_list = 0;
+
 /* Keep the faces whose UV bounding box meets u in [ulo, uhi) and the vertices they use (compacted,
  * faces remapped); the replaced arrays are freed.  0 = ok, -1 = out of memory. */
 /* The faces whose U span meets [ulo, uhi), their vertices compacted in first-use order, as a NEW mesh (*out; the input
- * is not changed).  2026-10-13: --windows crops every block from one loaded mesh. */
+ * is not changed).  2026-10-13: --windows crops every block from one loaded mesh.  The new mesh is int32 (a block);
+ * -1 when it would not be. */
 static int sheet_crop_u_copy(const MeshBinData *m, double ulo, double uhi, MeshBinData *out)
 {
     int32_t *remap = (int32_t *)malloc((m->nv ? m->nv : 1) * sizeof *remap);
@@ -133,15 +164,18 @@ static int sheet_crop_u_copy(const MeshBinData *m, double ulo, double uhi, MeshB
         double lo = 0.0, hi = 0.0;
         int k = 0;
         for (k = 0; k < 3; k++) {
-            double u = MeshBin_uv(m, (size_t)m->faces[f * 3 + (size_t)k] * 2);
+            double u = MeshBin_uv(m, sl_corner(m, f, k) * 2);
             if (k == 0 || u < lo) lo = u;
             if (k == 0 || u > hi) hi = u;
         }
         if (hi < ulo || lo >= uhi) continue;
         keep[f] = 1; kf++;
         for (k = 0; k < 3; k++) {
-            size_t w = (size_t)m->faces[f * 3 + (size_t)k];
-            if (remap[w] < 0) remap[w] = (int32_t)kv++;
+            size_t w = sl_corner(m, f, k);
+            if (remap[w] < 0) {
+                if (kv >= (size_t)INT32_MAX) { free(remap); free(keep); return -1; }   /* not a block */
+                remap[w] = (int32_t)kv++;
+            }
         }
     }
     nverts = (float *)malloc((kv ? kv : 1) * 3 * sizeof *nverts);
@@ -163,7 +197,7 @@ static int sheet_crop_u_copy(const MeshBinData *m, double ulo, double uhi, MeshB
     for (f = 0, kf = 0; f < m->nf; f++) {
         int k = 0;
         if (!keep[f]) continue;
-        for (k = 0; k < 3; k++) nfaces[kf * 3 + (size_t)k] = remap[(size_t)m->faces[f * 3 + (size_t)k]];
+        for (k = 0; k < 3; k++) nfaces[kf * 3 + (size_t)k] = remap[sl_corner(m, f, k)];
         kf++;
     }
     memset(out, 0, sizeof *out);
@@ -177,7 +211,7 @@ static int sheet_crop_u(MeshBinData *m, double ulo, double uhi)
 {
     MeshBinData c;
     if (sheet_crop_u_copy(m, ulo, uhi, &c) != 0) return -1;
-    free(m->verts); free(m->faces); free(m->uv); free(m->uv64);
+    free(m->verts); free(m->faces); free(m->uv); free(m->uv64); free(m->faces64);
     *m = c;
     return 0;
 }
@@ -553,7 +587,7 @@ static void face_u_span(const MeshBinData *m, size_t f, double *lo, double *hi)
 {
     int k = 0;
     for (k = 0; k < 3; k++) {
-        double u = MeshBin_uv(m, (size_t)m->faces[f * 3 + (size_t)k] * 2);
+        double u = MeshBin_uv(m, sl_corner(m, f, k) * 2);
         if (k == 0 || u < *lo) *lo = u;
         if (k == 0 || u > *hi) *hi = u;
     }
@@ -573,13 +607,15 @@ static size_t window_first_past(const ExportWindow *w, size_t nw, double lo)
 /* 2026-10-25 (the PHerc0358 32^3: 569 windows of a 1.26 G-face mesh, each crop ~45 s = 7 h of the prep): every face
  * bucketed into the windows it meets in ONE pass over the faces (a face meets a window when its U span [lo, hi] meets
  * the window's padded range, exactly sheet_crop_u_copy's test), in face order, so each window's face list is the crop's
- * face subset in the crop's order.  Two passes (count, fill) and no per-face storage.  *list_out: the shared int32 face
- * list (every window's run), freed by the caller.  0 = ok, -1 = out of memory. */
-static int windows_bucket(const MeshBinData *m, ExportWindow *w, size_t nw, int32_t **list_out)
+ * face subset in the crop's order.  Two passes (count, fill) and no per-face storage.  *list_out: the shared face list
+ * (every window's run; 4-byte entries while the face count fits, else 8), freed by the caller.  0 = ok, -1 = out of
+ * memory. */
+static int windows_bucket(const MeshBinData *m, ExportWindow *w, size_t nw, SlFaceList *list_out)
 {
     size_t f = 0, i = 0, total = 0;
-    int32_t *list = NULL;
+    SlFaceList list = { NULL, NULL };
     size_t *fill = NULL;
+    const int wide = sl_force_wide_list || m->nf > (size_t)UINT32_MAX;
     for (i = 0; i < nw; i++) w[i].n = 0;
     for (f = 0; f < m->nf; f++) {
         double lo = 0.0, hi = 0.0;
@@ -587,13 +623,17 @@ static int windows_bucket(const MeshBinData *m, ExportWindow *w, size_t nw, int3
         for (i = window_first_past(w, nw, lo); i < nw && w[i].ulo <= hi; i++) w[i].n++;
     }
     for (i = 0; i < nw; i++) { w[i].off = total; total += w[i].n; }
-    list = (int32_t *)malloc((total ? total : 1) * sizeof *list);
+    if (wide) list.u64 = (uint64_t *)malloc((total ? total : 1) * sizeof *list.u64);
+    else list.u32 = (uint32_t *)malloc((total ? total : 1) * sizeof *list.u32);
     fill = (size_t *)calloc(nw ? nw : 1, sizeof *fill);
-    if (list == NULL || fill == NULL) { free(list); free(fill); return -1; }
+    if ((list.u32 == NULL && list.u64 == NULL) || fill == NULL) { sl_face_list_free(&list); free(fill); return -1; }
     for (f = 0; f < m->nf; f++) {
         double lo = 0.0, hi = 0.0;
         face_u_span(m, f, &lo, &hi);
-        for (i = window_first_past(w, nw, lo); i < nw && w[i].ulo <= hi; i++) list[w[i].off + fill[i]++] = (int32_t)f;
+        for (i = window_first_past(w, nw, lo); i < nw && w[i].ulo <= hi; i++) {
+            size_t at = w[i].off + fill[i]++;
+            if (wide) list.u64[at] = (uint64_t)f; else list.u32[at] = (uint32_t)f;
+        }
     }
     free(fill);
     *list_out = list;
@@ -602,21 +642,27 @@ static int windows_bucket(const MeshBinData *m, ExportWindow *w, size_t nw, int3
 
 /* The window's mesh from its face list: the faces in list order, their vertices compacted in first-use order -- what
  * sheet_crop_u_copy builds for the same faces.  remap: nv entries, all -1 on entry and on exit (only the touched entries
- * are reset, so a window costs its own size, not the mesh's).  0 = ok, -1 = out of memory. */
-static int window_mesh(const MeshBinData *m, const int32_t *faces, size_t n, int32_t *remap, MeshBinData *out)
+ * are reset, so a window costs its own size, not the mesh's).  faces: the list, the window's run at [off, off + n).
+ * The window's mesh is int32 (a block); -1 when it would not be.  0 = ok, -1 = out of memory. */
+static int window_mesh(const MeshBinData *m, const SlFaceList *faces, size_t off, size_t n, int32_t *remap,
+                       MeshBinData *out)
 {
     float *nverts = NULL, *nuv = NULL;
     double *nuv64 = NULL;
     int32_t *nfaces = NULL;
     size_t i = 0, kv = 0;
     int k = 0;
+    int too_big = 0;
     for (i = 0; i < n; i++)                               /* the vertex count: first uses */
         for (k = 0; k < 3; k++) {
-            size_t v = (size_t)m->faces[(size_t)faces[i] * 3 + (size_t)k];
-            if (remap[v] < 0) remap[v] = (int32_t)kv++;
+            size_t v = sl_corner(m, sl_face_at(faces, off + i), k);
+            if (remap[v] < 0) {
+                if (kv >= (size_t)INT32_MAX) too_big = 1; else remap[v] = (int32_t)kv++;
+            }
         }
     for (i = 0; i < n; i++)                               /* back to -1 before the real assignment below */
-        for (k = 0; k < 3; k++) remap[(size_t)m->faces[(size_t)faces[i] * 3 + (size_t)k]] = -1;
+        for (k = 0; k < 3; k++) remap[sl_corner(m, sl_face_at(faces, off + i), k)] = -1;
+    if (too_big || n > (size_t)INT32_MAX) return -1;      /* not a block */
     nverts = (float *)malloc((kv ? kv : 1) * 3 * sizeof *nverts);
     nfaces = (int32_t *)malloc((n ? n : 1) * 3 * sizeof *nfaces);
     if (m->uv64 != NULL) nuv64 = (double *)malloc((kv ? kv : 1) * 2 * sizeof *nuv64);
@@ -628,7 +674,7 @@ static int window_mesh(const MeshBinData *m, const int32_t *faces, size_t n, int
     kv = 0;
     for (i = 0; i < n; i++) {
         for (k = 0; k < 3; k++) {
-            size_t v = (size_t)m->faces[(size_t)faces[i] * 3 + (size_t)k];
+            size_t v = sl_corner(m, sl_face_at(faces, off + i), k);
             if (remap[v] < 0) {
                 size_t w = kv++;
                 remap[v] = (int32_t)w;
@@ -640,7 +686,7 @@ static int window_mesh(const MeshBinData *m, const int32_t *faces, size_t n, int
         }
     }
     for (i = 0; i < n; i++)                               /* leave remap all -1 for the next window */
-        for (k = 0; k < 3; k++) remap[(size_t)m->faces[(size_t)faces[i] * 3 + (size_t)k]] = -1;
+        for (k = 0; k < 3; k++) remap[sl_corner(m, sl_face_at(faces, off + i), k)] = -1;
     memset(out, 0, sizeof *out);
     out->verts = nverts; out->faces = nfaces; out->uv = nuv; out->uv64 = nuv64; out->nv = kv; out->nf = n;
     return 0;
@@ -666,7 +712,8 @@ static int export_windows(const MeshBinData *m, const RawtexPlan *full, const ch
     Arena_T axa = NULL;
     AsmAxis *axis = NULL;
     ExportWindow *w = NULL;
-    int32_t *list = NULL, *remap = NULL;
+    SlFaceList list = { NULL, NULL };
+    int32_t *remap = NULL;
     size_t nw = 0, cap = 0, i = 0, v = 0;
     int n = 0, bad = 0;
     double t0 = ves_clock_sec();
@@ -726,7 +773,7 @@ static int export_windows(const MeshBinData *m, const RawtexPlan *full, const ch
         MeshBinData mc;
         double tw = ves_clock_sec();
         memset(&mc, 0, sizeof mc);
-        if (w[i].n == 0 || window_mesh(m, list + w[i].off, w[i].n, remap, &mc) != 0) {
+        if (w[i].n == 0 || window_mesh(m, &list, w[i].off, w[i].n, remap, &mc) != 0) {
             fprintf(stderr, "ERROR: no faces in window [%ld, %ld) (or out of memory)\n", w[i].c0, w[i].c1);
             MeshBin_dispose(&mc);
             bad++;
@@ -749,20 +796,203 @@ static int export_windows(const MeshBinData *m, const RawtexPlan *full, const ch
                     cubetable_resident_chunks(), (double)cubetable_resident_bytes() / 1073741824.0);
     }
     for (i = 0; i < nw; i++) free(w[i].out);
-    free(w); free(list); free(remap);
+    free(w); sl_face_list_free(&list); free(remap);
     Arena_dispose(&axa);
     fprintf(stderr, "[sheet_layers] SUMMARY windows=%d failed=%d\n", n, bad);
     return n > 0 && bad == 0 ? 0 : 1;
 }
 
+/* The block file of --split-windows: one window's columns, the full sheet grid to the last bit (%.17g round-trips a
+ * double exactly), and the name the export records as its mesh.  Written beside <id>_block.vmesh. */
+static int block_json_write(const char *path, const ExportWindow *w, const RawtexPlan *full, const char *source_name,
+                            const MeshBinData *m, const MeshBinData *mc)
+{
+    char tmp[4200], js_src[4200], js_id[1300];
+    FILE *f = NULL;
+    if (snprintf(tmp, sizeof tmp, "%s.%d.tmp", path, ves_getpid()) >= (int)sizeof tmp) return -1;
+    json_str(js_src, sizeof js_src, source_name);
+    json_str(js_id, sizeof js_id, w->id);
+    f = fopen(tmp, "wb");
+    if (f == NULL) return -1;
+    fprintf(f, "{\"schema\": \"sheet-layers-block-v1\", \"id\": %s, \"c0\": %ld, \"c1\": %ld, \"source_name\": %s,\n"
+               " \"source_nv\": %zu, \"source_nf\": %zu, \"block_nv\": %zu, \"block_nf\": %zu,\n"
+               " \"plan\": {\"umin\": %.17g, \"umax\": %.17g, \"vmin\": %.17g, \"vmax\": %.17g, \"W\": %zu, \"H\": %zu,"
+               " \"need_du\": %.17g, \"need_dv\": %.17g, \"max_px\": %zu, \"ok\": %d}}\n",
+            js_id, w->c0, w->c1, js_src, m->nv, m->nf, mc->nv, mc->nf, full->umin, full->umax, full->vmin, full->vmax,
+            full->W, full->H, full->need_du, full->need_dv, full->max_px, full->ok);
+    if (fclose(f) != 0) { remove(tmp); return -1; }
+    remove(path);
+    if (rename(tmp, path) != 0) { remove(tmp); return -1; }
+    return 0;
+}
+
+/* --split-windows RENDER LIST OUT [--source-name NAME] (2026-11-29, vesuvius-c-1f; the PHerc0358 column as ONE sheet on
+ * the worker, the user's choice): the heavy half of `--tifxyz --windows`.  ONE load of the render (a VESMESH2 render read
+ * wide), the full grid planned exactly as --windows plans it, every face bucketed into the listed windows
+ * (windows_bucket), and each window's own mesh (window_mesh: int32, VESMESH1, the render's UV width) written as
+ * OUT/<id>_block.vmesh with OUT/<id>_block.json.  `--tifxyz --block OUT/<id>_block.json` on that block mesh then
+ * writes what `--tifxyz --windows` writes for the window: the same mesh, grid, columns and recorded mesh name reach
+ * export_window_one.  NAME (default: the render's path) is the mesh the exports record -- the take-in's own path of
+ * the render, so a split made on another host leaves the same ledgers.  A list line is "<c0> <c1> <id>"; anything
+ * after the id is ignored.  "[sheet_layers] block <id> written" as each lands.  0 = every block written. */
+static int split_windows_main(int argc, char **argv)
+{
+    const char *render = NULL, *list_path = NULL, *out_dir = NULL, *source_name = NULL;
+    char vmesh[4096], line[4096], path[4200];
+    MeshBinData m;
+    RawtexPlan full;
+    ExportWindow *w = NULL;
+    SlFaceList list = { NULL, NULL };
+    int32_t *remap = NULL;
+    size_t nw = 0, cap = 0, v = 0;
+    int bad = 0, wide = 0, i = 0;
+    double t0 = ves_clock_sec();
+    FILE *lf = NULL;
+    MeshBinHeader hh;
+    if (argc < 5) {
+        fprintf(stderr, "usage: sheet_layers --split-windows <render.vmesh> <list> <out_dir> [--source-name NAME]\n");
+        return 1;
+    }
+    render = argv[2]; list_path = argv[3]; out_dir = argv[4];
+    for (i = 5; i < argc; i++) {
+        if (strcmp(argv[i], "--source-name") == 0 && i + 1 < argc) source_name = argv[++i];
+        else { fprintf(stderr, "unknown option %s\n", argv[i]); return 1; }
+    }
+    memset(&m, 0, sizeof m);
+    if (MeshBin_companion_path(render, vmesh, sizeof vmesh) != 0) { fprintf(stderr, "ERROR: cannot read %s\n", render); return 1; }
+    if (source_name == NULL) source_name = vmesh;
+    wide = MeshBin_header(vmesh, &hh) == 0 && (hh.flags & MESH_BIN_FACES_I64) != 0;
+    if ((wide ? MeshBin_read_wide_malloc(vmesh, &m) : MeshBin_read_precise_malloc(vmesh, &m)) != 0 ||
+        (m.uv == NULL && m.uv64 == NULL) || m.nv == 0 || m.nf == 0) {
+        fprintf(stderr, "ERROR: cannot read a UV-carrying mesh from %s\n", render);
+        MeshBin_dispose(&m);
+        return 1;
+    }
+    for (v = 0; v < m.nv * 3; v++)
+        if (!isfinite(m.verts[v])) { fprintf(stderr, "ERROR: non-finite vertex coordinate\n"); MeshBin_dispose(&m); return 1; }
+    fprintf(stderr, "[sheet_layers] split %s (%s): %zu verts, %zu faces -> %s\n", vmesh, wide ? "VESMESH2" : "VESMESH1",
+            m.nv, m.nf, out_dir);
+    if (Rawtex_plan_field((RawtexUv){ m.uv64 ? NULL : m.uv, m.uv64 }, m.nv, 1.0, 1.0, (size_t)6000000000ULL,
+                          NULL, &full) != 0) {
+        fprintf(stderr, "ERROR: the sheet's plan failed\n");
+        MeshBin_dispose(&m);
+        return 1;
+    }
+    lf = fopen(list_path, "rb");
+    if (lf == NULL) { fprintf(stderr, "ERROR: cannot read the window list %s\n", list_path); MeshBin_dispose(&m); return 1; }
+    while (fgets(line, sizeof line, lf) != NULL) {
+        long c0 = 0, c1 = 0;
+        size_t L = strlen(line);
+        while (L > 0 && (line[L - 1] == '\n' || line[L - 1] == '\r' || line[L - 1] == ' ')) line[--L] = '\0';
+        if (L == 0 || line[0] == '#') continue;
+        if (nw == cap) {
+            ExportWindow *grown = (ExportWindow *)realloc(w, (cap ? cap * 2 : 64) * sizeof *w);
+            if (grown == NULL) { fprintf(stderr, "ERROR: out of memory\n"); bad++; break; }
+            w = grown; cap = cap ? cap * 2 : 64;
+        }
+        memset(&w[nw], 0, sizeof w[nw]);
+        if (sscanf(line, "%ld %ld %599s", &c0, &c1, w[nw].id) != 3 || c0 < 0 || c1 <= c0 || (size_t)c1 > full.W) {
+            fprintf(stderr, "ERROR: bad window line '%s' (want: c0 c1 id; columns inside the sheet's %zu)\n", line, full.W);
+            bad++;
+            continue;
+        }
+        w[nw].c0 = c0; w[nw].c1 = c1;
+        w[nw].ulo = full.umin + (double)c0 - SHEET_LAYERS_WINDOW_PAD_PX;
+        w[nw].uhi = full.umin + (double)c1 + SHEET_LAYERS_WINDOW_PAD_PX;
+        nw++;
+    }
+    fclose(lf);
+    if (nw > 0 && bad == 0) {
+        qsort(w, nw, sizeof *w, window_by_c0);
+        remap = (int32_t *)malloc((m.nv ? m.nv : 1) * sizeof *remap);
+        if (remap == NULL || windows_bucket(&m, w, nw, &list) != 0) {
+            fprintf(stderr, "ERROR: out of memory bucketing %zu windows\n", nw);
+            bad += (int)nw;
+            nw = 0;
+        } else {
+            for (v = 0; v < m.nv; v++) remap[v] = -1;
+            fprintf(stderr, "[sheet_layers] %zu windows: faces bucketed in one pass (%.1fs)\n", nw, ves_clock_sec() - t0);
+        }
+    } else if (bad) {
+        nw = 0;                                          /* a bad list writes nothing */
+    }
+    for (v = 0; v < nw; v++) {
+        MeshBinData mc;
+        int rc = 0;
+        memset(&mc, 0, sizeof mc);
+        if (w[v].n == 0 || window_mesh(&m, &list, w[v].off, w[v].n, remap, &mc) != 0) {
+            fprintf(stderr, "ERROR: no faces in window [%ld, %ld) (or out of memory)\n", w[v].c0, w[v].c1);
+            MeshBin_dispose(&mc);
+            bad++;
+            continue;
+        }
+        if (snprintf(path, sizeof path, "%s/%s_block.vmesh", out_dir, w[v].id) >= (int)sizeof path) rc = -1;
+        else rc = mc.uv64 ? MeshBin_write_uv64(path, mc.verts, mc.nv, mc.faces, mc.nf, mc.uv64)
+                          : MeshBin_write(path, mc.verts, mc.nv, mc.faces, mc.nf, mc.uv);
+        if (rc == 0 && snprintf(path, sizeof path, "%s/%s_block.json", out_dir, w[v].id) < (int)sizeof path)
+            rc = block_json_write(path, &w[v], &full, source_name, &m, &mc);
+        if (rc != 0) { fprintf(stderr, "ERROR: cannot write block %s\n", w[v].id); bad++; }
+        else fprintf(stderr, "[sheet_layers] block %s written (%zu faces, %zu verts)\n", w[v].id, mc.nf, mc.nv);
+        MeshBin_dispose(&mc);
+    }
+    free(w); sl_face_list_free(&list); free(remap);
+    MeshBin_dispose(&m);
+    fprintf(stderr, "[sheet_layers] SUMMARY split windows=%zu failed=%d (%.1fs)\n", nw, bad, ves_clock_sec() - t0);
+    return nw > 0 && bad == 0 ? 0 : 1;
+}
+
+/* The block of --split-windows for --tifxyz --block: the full grid, the window's columns and the recorded mesh name,
+ * checked against the loaded block mesh.  0 = ok. */
+static int block_json_read(const char *path, const MeshBinData *m, RawtexPlan *full, long *c0, long *c1,
+                           char *source_name, size_t cap)
+{
+    Arena_T a = Arena_new();
+    const char *err = NULL;
+    const JsonValue *j = Json_parse_file(a, path, &err), *p = NULL;
+    const char *schema = NULL, *src = NULL;
+    double v = 0.0;
+    int rc = -1;
+    if (j == NULL) { fprintf(stderr, "ERROR: cannot parse %s: %s\n", path, err ? err : "?"); goto done; }
+    schema = Json_as_string(Json_object_get(j, "schema"));
+    src = Json_as_string(Json_object_get(j, "source_name"));
+    p = Json_object_get(j, "plan");
+    if (schema == NULL || strcmp(schema, "sheet-layers-block-v1") != 0 || src == NULL || p == NULL ||
+        strlen(src) + 1 > cap) { fprintf(stderr, "ERROR: %s is not a sheet-layers-block-v1 record\n", path); goto done; }
+    memset(full, 0, sizeof *full);
+    full->umin = Json_member_double(p, "umin", NAN); full->umax = Json_member_double(p, "umax", NAN);
+    full->vmin = Json_member_double(p, "vmin", NAN); full->vmax = Json_member_double(p, "vmax", NAN);
+    full->need_du = Json_member_double(p, "need_du", NAN); full->need_dv = Json_member_double(p, "need_dv", NAN);
+    v = Json_member_double(p, "W", -1); full->W = v >= 0 ? (size_t)v : 0;
+    v = Json_member_double(p, "H", -1); full->H = v >= 0 ? (size_t)v : 0;
+    v = Json_member_double(p, "max_px", -1); full->max_px = v >= 0 ? (size_t)v : 0;
+    full->ok = (int)Json_member_double(p, "ok", 0);
+    *c0 = (long)Json_member_double(j, "c0", -1); *c1 = (long)Json_member_double(j, "c1", -1);
+    if (!isfinite(full->umin) || !isfinite(full->vmin) || full->W == 0 || full->H == 0 || *c0 < 0 || *c1 <= *c0 ||
+        (size_t)*c1 > full->W) { fprintf(stderr, "ERROR: %s: bad grid or columns\n", path); goto done; }
+    if ((size_t)Json_member_double(j, "block_nv", -1) != m->nv || (size_t)Json_member_double(j, "block_nf", -1) != m->nf) {
+        fprintf(stderr, "ERROR: %s names a block of %.0f verts / %.0f faces, the mesh has %zu / %zu\n", path,
+                Json_member_double(j, "block_nv", -1), Json_member_double(j, "block_nf", -1), m->nv, m->nf);
+        goto done;
+    }
+    memcpy(source_name, src, strlen(src) + 1);
+    rc = 0;
+done:
+    Arena_dispose(&a);
+    return rc;
+}
+
 /* windows_bucket + window_mesh against sheet_crop_u_copy: a mesh of 60 faces at U spans scattered over 0..300 (some
- * straddling a window edge, some inside a pad), three windows -> the same faces, the same vertices, the same order. */
+ * straddling a window edge, some inside a pad), three windows -> the same faces, the same vertices, the same order.
+ * (2026-11-29) Three ways: int32 faces and a 4-byte list (every VESMESH1 render); the same faces as faces64 (a VESMESH2
+ * render read wide); faces64 with the 8-byte list (past 2^32 faces).  Every way's blocks equal the int32 mesh's crop. */
 static int windows_bucket_selftest(void)
 {
-    int fails = 0;
+    int fails = 0, mode = 0;
     MeshBinData m;
     ExportWindow w[3];
-    int32_t *list = NULL, *remap = NULL;
+    SlFaceList list = { NULL, NULL };
+    int32_t *remap = NULL, *faces32 = NULL;
+    int64_t *faces64 = NULL;
     size_t f = 0, v = 0, i = 0;
     unsigned seed = 12345u;
     memset(&m, 0, sizeof m);
@@ -787,26 +1017,48 @@ static int windows_bucket_selftest(void)
         }
     }
     m.faces[7 * 3 + 1] = 2 * 3;                                                  /* two faces sharing a vertex */
+    faces32 = m.faces;
+    faces64 = (int64_t *)malloc(m.nf * 3 * sizeof *faces64);
+    if (faces64 == NULL) { fprintf(stderr, "  FAIL: alloc\n"); return 1; }
+    for (f = 0; f < m.nf * 3; f++) faces64[f] = (int64_t)faces32[f];
     for (i = 0; i < 3; i++) { w[i].c0 = (long)i * 100; w[i].c1 = (long)(i + 1) * 100; w[i].ulo = (double)w[i].c0 - SHEET_LAYERS_WINDOW_PAD_PX; w[i].uhi = (double)w[i].c1 + SHEET_LAYERS_WINDOW_PAD_PX; }
-    if (windows_bucket(&m, w, 3, &list) != 0) { fprintf(stderr, "  FAIL: windows_bucket\n"); fails++; }
-    else {
-        for (v = 0; v < m.nv; v++) remap[v] = -1;
-        for (i = 0; i < 3 && !fails; i++) {
-            MeshBinData a, b;
-            memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
-            if (sheet_crop_u_copy(&m, w[i].ulo, w[i].uhi, &a) != 0 || (w[i].n > 0 && window_mesh(&m, list + w[i].off, w[i].n, remap, &b) != 0)) {
-                fprintf(stderr, "  FAIL: window %zu crops\n", i); fails++;
-            } else if (a.nf != b.nf || a.nv != b.nv || (a.nf && memcmp(a.faces, b.faces, a.nf * 3 * sizeof(int32_t)) != 0) ||
-                       (a.nv && (memcmp(a.verts, b.verts, a.nv * 3 * sizeof(float)) != 0 || memcmp(a.uv64, b.uv64, a.nv * 2 * sizeof(double)) != 0))) {
-                fprintf(stderr, "  FAIL: window %zu: bucketed mesh (%zu faces, %zu verts) differs from the crop (%zu, %zu)\n", i, b.nf, b.nv, a.nf, a.nv);
-                fails++;
-            } else if (a.nf == 0) { fprintf(stderr, "  FAIL: window %zu holds no faces (a poor test)\n", i); fails++; }
-            for (v = 0; v < m.nv && !fails; v++) if (remap[v] != -1) { fprintf(stderr, "  FAIL: remap not reset\n"); fails++; }
-            MeshBin_dispose(&a); MeshBin_dispose(&b);
+    for (mode = 0; mode < 3 && !fails; mode++) {
+        m.faces = mode == 0 ? faces32 : NULL;
+        m.faces64 = mode == 0 ? NULL : faces64;
+        sl_force_wide_list = mode == 2;
+        if (windows_bucket(&m, w, 3, &list) != 0 || (mode == 2) != (list.u64 != NULL)) {
+            fprintf(stderr, "  FAIL: windows_bucket (way %d)\n", mode); fails++;
+        } else {
+            for (v = 0; v < m.nv; v++) remap[v] = -1;
+            for (i = 0; i < 3 && !fails; i++) {
+                MeshBinData a, b, ref;
+                memset(&a, 0, sizeof a); memset(&b, 0, sizeof b); memset(&ref, 0, sizeof ref);
+                ref = m; ref.faces = faces32; ref.faces64 = NULL;                /* the reference: the int32 mesh's crop */
+                if (sheet_crop_u_copy(&ref, w[i].ulo, w[i].uhi, &a) != 0 || (w[i].n > 0 && window_mesh(&m, &list, w[i].off, w[i].n, remap, &b) != 0)) {
+                    fprintf(stderr, "  FAIL: window %zu crops (way %d)\n", i, mode); fails++;
+                } else if (a.nf != b.nf || a.nv != b.nv || (a.nf && memcmp(a.faces, b.faces, a.nf * 3 * sizeof(int32_t)) != 0) ||
+                           (a.nv && (memcmp(a.verts, b.verts, a.nv * 3 * sizeof(float)) != 0 || memcmp(a.uv64, b.uv64, a.nv * 2 * sizeof(double)) != 0))) {
+                    fprintf(stderr, "  FAIL: window %zu (way %d): bucketed mesh (%zu faces, %zu verts) differs from the crop (%zu, %zu)\n", i, mode, b.nf, b.nv, a.nf, a.nv);
+                    fails++;
+                } else if (a.nf == 0) { fprintf(stderr, "  FAIL: window %zu holds no faces (a poor test)\n", i); fails++; }
+                if (!fails && mode > 0) {                                        /* the wide mesh's own crop: the same block */
+                    MeshBinData c;
+                    memset(&c, 0, sizeof c);
+                    if (sheet_crop_u_copy(&m, w[i].ulo, w[i].uhi, &c) != 0 || c.nf != a.nf || c.nv != a.nv ||
+                        (a.nf && memcmp(a.faces, c.faces, a.nf * 3 * sizeof(int32_t)) != 0)) {
+                        fprintf(stderr, "  FAIL: window %zu: the wide crop differs (way %d)\n", i, mode); fails++;
+                    }
+                    MeshBin_dispose(&c);
+                }
+                for (v = 0; v < m.nv && !fails; v++) if (remap[v] != -1) { fprintf(stderr, "  FAIL: remap not reset\n"); fails++; }
+                MeshBin_dispose(&a); MeshBin_dispose(&b);
+            }
         }
+        sl_face_list_free(&list);
     }
-    free(list); free(remap); free(m.verts); free(m.uv64); free(m.faces);
-    fprintf(stderr, "  windows bucket selftest: %s\n", fails ? "FAIL" : "ok");
+    sl_force_wide_list = 0;
+    free(remap); free(m.verts); free(m.uv64); free(faces32); free(faces64);
+    fprintf(stderr, "  windows bucket selftest (int32 / VESMESH2 faces / 8-byte list): %s\n", fails ? "FAIL" : "ok");
     return fails;
 }
 
@@ -1446,7 +1698,7 @@ typedef struct CoverageUvCache {
     uint64_t tags[COVERAGE_UV_CACHE_SLOTS];
 } CoverageUvCache;
 
-static int coverage_vertex_column(CoverageUvCache *cache, int32_t vertex, uint32_t *column)
+static int coverage_vertex_column(CoverageUvCache *cache, int64_t vertex, uint32_t *column)
 {
     if (vertex < 0 || (uint64_t)vertex >= cache->header->nv) return -1;
     uint64_t block = (uint64_t)vertex / COVERAGE_UV_BLOCK_VERTS;
@@ -1476,9 +1728,11 @@ static int coverage_columns_run(const char *in_path, const char *out_dir)
     double t0 = ves_clock_sec();
     MeshBinHeader h;
     if (MeshBin_header(in_path, &h) != 0 || !(h.flags & MESH_BIN_HAS_UV) || h.nv == 0) {
-        fprintf(stderr, "[coverage-columns] %s: not a complete VESMESH1 file with UVs\n", in_path);
+        fprintf(stderr, "[coverage-columns] %s: not a complete VESMESH1/VESMESH2 file with UVs\n", in_path);
         return 1;
     }
+    /* (2026-11-28, an entire scroll) a VESMESH2 render (past 2^31 vertices) stores 64-bit faces: read at their width */
+    const size_t index_bytes = (size_t)MeshBin_index_bytes(&h);
     FILE *f = fopen(in_path, "rb");
     if (f == NULL || coverage_seek(f, h.uv_offset) != 0) {
         fprintf(stderr, "[coverage-columns] cannot read %s\n", in_path);
@@ -1532,17 +1786,18 @@ static int coverage_columns_run(const char *in_path, const char *out_dir)
         if (!cache.file || !cache.data || coverage_seek(f, h.faces_offset) != 0) {
             fprintf(stderr, "[coverage-columns] cannot prepare bounded face/UV reads\n"); goto done;
         }
-        const size_t per_face = per * cache.stride / (3 * sizeof(int32_t)); /* reuse the sequential buffer */
+        const size_t per_face = per * cache.stride / (3 * index_bytes); /* reuse the sequential buffer */
         for (uint64_t at = 0; at < h.nf; ) {
             size_t n = h.nf - at < per_face ? (size_t)(h.nf - at) : per_face;
-            if (fread(buf, sizeof(int32_t), 3 * n, f) != 3 * n) {
+            if (fread(buf, index_bytes, 3 * n, f) != 3 * n) {
                 fprintf(stderr, "[coverage-columns] short face read in %s\n", in_path); goto done;
             }
             for (size_t k = 0; k < n; k++) {
                 uint32_t lo = UINT32_MAX, hi = 0;
                 for (size_t j = 0; j < 3; j++) {
                     uint32_t c;
-                    if (coverage_vertex_column(&cache, ((const int32_t *)buf)[3 * k + j], &c) != 0) {
+                    const int64_t vertex = index_bytes == 8 ? ((const int64_t *)buf)[3 * k + j] : ((const int32_t *)buf)[3 * k + j];
+                    if (coverage_vertex_column(&cache, vertex, &c) != 0) {
                         fprintf(stderr, "[coverage-columns] face %llu: invalid index/UV or unreadable UV block in %s\n",
                                 (unsigned long long)(at + k), in_path);
                         goto done;                        /* unknown material must not become an empty band */
@@ -1646,7 +1901,7 @@ static int coverage_refinement_selftest(const char *dir)
     int32_t faces[32 * 3];
     char path[700];
     int fails = 0;
-    for (int mode = 0; mode < 4; mode++) {
+    for (int mode = 0; mode < 6; mode++) {                /* (2026-11-28) modes 4, 5: the same, written as VESMESH2 */
         int columns = mode % 2 ? 17 : 2;
         size_t nv = 2 * (size_t)columns, nf = 2 * (size_t)(columns - 1);
         for (int col = 0; col < columns; col++) for (int row = 0; row < 2; row++) {
@@ -1662,10 +1917,16 @@ static int coverage_refinement_selftest(const char *dir)
             memcpy(faces + 6 * col, pair, sizeof pair);
         }
         snprintf(path, sizeof path, "%s/rectangle_%d.vmesh", dir, mode);
-        int rc = mode < 2 ? MeshBin_write_uv64(path, xyz, nv, faces, nf, uv64) :
-                            MeshBin_write(path, xyz, nv, faces, nf, uv32);
+        uint64_t threshold = mode >= 4 ? MeshBin_test_wide_threshold(2) : 0;
+        int rc = mode < 2 || mode >= 4 ? MeshBin_write_uv64(path, xyz, nv, faces, nf, uv64) :
+                                         MeshBin_write(path, xyz, nv, faces, nf, uv32);
+        if (mode >= 4) {
+            MeshBinHeader wide;
+            MeshBin_test_wide_threshold(threshold);
+            if (rc || MeshBin_header(path, &wide) || !(wide.flags & MESH_BIN_FACES_I64)) { fails++; continue; }
+        }
         if (rc || coverage_columns_run(path, dir)) { fails++; continue; }
-        fails += coverage_grid_selftest(dir, (RawtexUv){mode < 2 ? NULL : uv32, mode < 2 ? uv64 : NULL}, nv);
+        fails += coverage_grid_selftest(dir, (RawtexUv){mode < 2 || mode >= 4 ? NULL : uv32, mode < 2 || mode >= 4 ? uv64 : NULL}, nv);
         uint8_t mask[34];
         snprintf(path, sizeof path, "%s/coverage_columns.u8", dir);
         FILE *f = fopen(path, "rb");
@@ -1674,7 +1935,7 @@ static int coverage_refinement_selftest(const char *dir)
         if (n != 33) fails++;
         else for (size_t col = 0; col < n; col++) if (mask[col] != 1) { fails++; break; }
     }
-    fprintf(stderr, "  coverage sparse/refined rectangle, UV32/UV64: %s\n", fails ? "FAIL" : "ok");
+    fprintf(stderr, "  coverage sparse/refined rectangle, UV32/UV64, VESMESH2: %s\n", fails ? "FAIL" : "ok");
     return fails;
 }
 
@@ -1819,10 +2080,122 @@ static int resident_store_selftest(void)
     return fails;
 }
 
+/* --split-windows round trip (2026-11-29): a 60-face render (the bucket test's, scattered U spans) written as VESMESH1
+ * and as VESMESH2 (the wide threshold forced down), split into three windows; each <id>_block.vmesh is exactly
+ * window_mesh's mesh of the int32 render, and each <id>_block.json gives back the full grid to the bit, the columns and
+ * the source name -- what export_window_one receives from --tifxyz --windows.  A block json that names another block's
+ * counts is refused. */
+static int split_windows_selftest(void)
+{
+    char dir[1024], render[1200], render64[1200], lst[1200], out[1200], out64[1200], path[1400];
+    int fails = 0, way = 0;
+    size_t nv = 180, nf = 60, f = 0, v = 0;
+    unsigned seed = 777u;
+    float *xyz = (float *)calloc(nv * 3, sizeof(float));
+    double *uv = (double *)calloc(nv * 2, sizeof(double));
+    int32_t *faces = (int32_t *)calloc(nf * 3, sizeof(int32_t));
+    if (xyz == NULL || uv == NULL || faces == NULL || ves_selftest_dir(dir, sizeof dir, "sheet_layers_split") != 0) {
+        free(xyz); free(uv); free(faces);
+        fprintf(stderr, "  split windows selftest: FAIL (setup)\n");
+        return 1;
+    }
+    for (f = 0; f < nf; f++) {
+        double base = 0.0;
+        seed = seed * 1103515245u + 12345u;
+        base = (double)(seed % 29000u) / 100.0;
+        for (v = 0; v < 3; v++) {
+            size_t k = f * 3 + v;
+            faces[k] = (int32_t)k;
+            xyz[k * 3] = (float)k; xyz[k * 3 + 1] = (float)f; xyz[k * 3 + 2] = 1.0f;
+            seed = seed * 1103515245u + 12345u;
+            uv[k * 2] = base + (double)(seed % 1200u) / 100.0;
+            uv[k * 2 + 1] = (double)f + 0.25;
+        }
+    }
+    faces[7 * 3 + 1] = 2 * 3;
+    snprintf(render, sizeof render, "%s/render.vmesh", dir); snprintf(render64, sizeof render64, "%s/render64.vmesh", dir);
+    snprintf(lst, sizeof lst, "%s/windows.txt", dir);
+    snprintf(out, sizeof out, "%s/blocks", dir); snprintf(out64, sizeof out64, "%s/blocks64", dir);
+    ves_mkdir(out); ves_mkdir(out64);
+    {
+        uint64_t th = MeshBin_test_wide_threshold(4);
+        if (MeshBin_write_uv64(render64, xyz, nv, faces, nf, uv) != 0) fails++;
+        MeshBin_test_wide_threshold(th);
+    }
+    if (MeshBin_write_uv64(render, xyz, nv, faces, nf, uv) != 0) fails++;
+    {
+        FILE *lf = fopen(lst, "wb");
+        if (lf == NULL) fails++;
+        else { fprintf(lf, "0 100 w_a ignored\n100 200 w_b\n# a comment\n200 290 w_c x y z\n"); fclose(lf); }   /* the grid is 292 wide */
+    }
+    for (way = 0; way < 2 && !fails; way++) {
+        MeshBinData full_mesh;
+        RawtexPlan plan;
+        ExportWindow w[3];
+        SlFaceList list = { NULL, NULL };
+        int32_t *remap = NULL;
+        const char *ids[3] = { "w_a", "w_b", "w_c" };
+        char *argv_split[7] = { "sheet_layers", "--split-windows", way ? render64 : render, lst, way ? out64 : out,
+                                "--source-name", "D:/takein/render.vmesh" };
+        int i = 0;
+        if (split_windows_main(7, argv_split) != 0) { fails++; break; }
+        memset(&full_mesh, 0, sizeof full_mesh);
+        if (MeshBin_read_precise_malloc(render, &full_mesh) != 0 ||
+            Rawtex_plan_field((RawtexUv){ NULL, full_mesh.uv64 }, full_mesh.nv, 1.0, 1.0, (size_t)6000000000ULL, NULL, &plan) != 0) {
+            fails++; MeshBin_dispose(&full_mesh); break;
+        }
+        memset(w, 0, sizeof w);
+        for (i = 0; i < 3; i++) {
+            w[i].c0 = 100L * i; w[i].c1 = i < 2 ? 100L * (i + 1) : 290L;
+            w[i].ulo = plan.umin + (double)w[i].c0 - SHEET_LAYERS_WINDOW_PAD_PX;
+            w[i].uhi = plan.umin + (double)w[i].c1 + SHEET_LAYERS_WINDOW_PAD_PX;
+        }
+        remap = (int32_t *)malloc(nv * sizeof *remap);
+        if (remap == NULL || windows_bucket(&full_mesh, w, 3, &list) != 0) { fails++; free(remap); MeshBin_dispose(&full_mesh); break; }
+        for (v = 0; v < nv; v++) remap[v] = -1;
+        for (i = 0; i < 3 && !fails; i++) {
+            MeshBinData want, got;
+            RawtexPlan back;
+            long c0 = 0, c1 = 0;
+            char src[600];
+            memset(&want, 0, sizeof want); memset(&got, 0, sizeof got);
+            snprintf(path, sizeof path, "%s/%s_block.vmesh", way ? out64 : out, ids[i]);
+            if (window_mesh(&full_mesh, &list, w[i].off, w[i].n, remap, &want) != 0 || MeshBin_read_precise_malloc(path, &got) != 0 ||
+                got.nv != want.nv || got.nf != want.nf || got.uv64 == NULL ||
+                memcmp(got.verts, want.verts, want.nv * 3 * sizeof(float)) != 0 ||
+                memcmp(got.faces, want.faces, want.nf * 3 * sizeof(int32_t)) != 0 ||
+                memcmp(got.uv64, want.uv64, want.nv * 2 * sizeof(double)) != 0) {
+                fprintf(stderr, "  FAIL: block %s (way %d) is not window_mesh's mesh\n", ids[i], way); fails++;
+            }
+            snprintf(path, sizeof path, "%s/%s_block.json", way ? out64 : out, ids[i]);
+            if (!fails && (block_json_read(path, &got, &back, &c0, &c1, src, sizeof src) != 0 ||
+                           memcmp(&back.umin, &plan.umin, sizeof(double)) != 0 || memcmp(&back.umax, &plan.umax, sizeof(double)) != 0 ||
+                           memcmp(&back.vmin, &plan.vmin, sizeof(double)) != 0 || memcmp(&back.vmax, &plan.vmax, sizeof(double)) != 0 ||
+                           back.W != plan.W || back.H != plan.H || back.max_px != plan.max_px || back.ok != plan.ok ||
+                           c0 != w[i].c0 || c1 != w[i].c1 || strcmp(src, "D:/takein/render.vmesh") != 0)) {
+                fprintf(stderr, "  FAIL: block %s (way %d): its json does not give back the grid, columns and name\n", ids[i], way); fails++;
+            }
+            if (!fails && i == 0) {                      /* another block's counts: refused */
+                MeshBinData other = got;
+                other.nf = got.nf + 1;
+                if (block_json_read(path, &other, &back, &c0, &c1, src, sizeof src) == 0) {
+                    fprintf(stderr, "  FAIL: a block json naming other counts was accepted\n"); fails++;
+                }
+            }
+            MeshBin_dispose(&want); MeshBin_dispose(&got);
+        }
+        sl_face_list_free(&list); free(remap); MeshBin_dispose(&full_mesh);
+    }
+    free(xyz); free(uv); free(faces);
+    fprintf(stderr, "  split windows selftest (VESMESH1 / VESMESH2 render -> blocks): %s\n", fails ? "FAIL" : "ok");
+    if (!fails) ves_selftest_clean(dir);
+    return fails;
+}
+
 static int selftest(void)
 {
     int fails = coverage_columns_selftest() + windows_bucket_selftest() + resident_store_selftest() +
-                BlockList_selftest() + sheet_compose_selftest();
+                BlockList_selftest() + sheet_compose_selftest() + split_windows_selftest();
     Arena_T arena = Arena_new();
     /* straight axis along +z through (y,x) = (0,0): a vertex at (5, 10, 0) looks toward -y */
     double point[3] = { 0.0, 0.0, 0.0 }, dir[3] = { 1.0, 0.0, 0.0 };
@@ -1920,6 +2293,7 @@ int main(int argc, char **argv)
     long win_c0 = 0, win_c1 = 0;
     int want_win = 0, trim_rows = 0;
     const char *windows_path = NULL;
+    const char *block_path = NULL;           /* --tifxyz --block: one block of a --split-windows (2026-11-29) */
     RawtexWindow win;
     RawtexPlan full;
     size_t full_nv = 0, full_nf = 0;
@@ -1989,6 +2363,7 @@ int main(int argc, char **argv)
     if (argc >= 2 && strcmp(argv[1], "--stretch-window") == 0) return stretch_window_main(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "--sheet-compose") == 0) return sheet_compose_main(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "--sheet-paste") == 0) return sheet_paste_main(argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "--split-windows") == 0) return split_windows_main(argc, argv);
     if (argc < 5) {
         fprintf(stderr, "usage: sheet_layers <in.vmesh> <raw_dir|raw.zarr> <axis.csv> <out_dir> [--id NAME] "
                         "[--geometry] [--apron] [--smooth] [--stepblend] [--v8in] [--window C0 C1] | [--tifxyz "
@@ -2003,6 +2378,9 @@ int main(int argc, char **argv)
                         "       sheet_layers --render-order-repair <job.json>\n"
                         "       sheet_layers --annotator-pack <job.json>\n"
                         "       sheet_layers --coverage-columns <in.vmesh> <out_dir>\n"
+                        "       sheet_layers --split-windows <render.vmesh> <list> <out_dir> [--source-name NAME]\n"
+                        "       sheet_layers <id>_block.vmesh <raw> <axis.csv> <out_dir> --id NAME --tifxyz --block <id>_block.json "
+                        "[--trim-empty-rows]\n"
                         "       sheet_layers --selftest\n");
         return 1;
     }
@@ -2017,6 +2395,7 @@ int main(int argc, char **argv)
         else if (strcmp(argv[i], "--tifxyz") == 0) want_tifxyz = 1;
         else if (strcmp(argv[i], "--trim-empty-rows") == 0) trim_rows = 1;
         else if (strcmp(argv[i], "--windows") == 0 && i + 1 < argc) windows_path = argv[++i];
+        else if (strcmp(argv[i], "--block") == 0 && i + 1 < argc) block_path = argv[++i];
         else if (strcmp(argv[i], "--window") == 0 && i + 2 < argc) {
             char *e0 = NULL, *e1 = NULL;
             win_c0 = strtol(argv[i + 1], &e0, 10); win_c1 = strtol(argv[i + 2], &e1, 10); i += 2;
@@ -2032,16 +2411,64 @@ int main(int argc, char **argv)
     }
     memset(&m, 0, sizeof m);
     memset(&hand, 0, sizeof hand);
-    if (MeshBin_companion_path(in_path, vmesh, sizeof vmesh) != 0 ||
-        MeshBin_read_precise_malloc(vmesh, &m) != 0 || (m.uv == NULL && m.uv64 == NULL) ||
-        m.nv == 0 || m.nf == 0) {
+    if (MeshBin_companion_path(in_path, vmesh, sizeof vmesh) != 0) {
         fprintf(stderr, "ERROR: cannot read a UV-carrying mesh from %s\n", in_path);
         return 1;
+    }
+    {
+        /* (2026-11-29) A VESMESH2 render (64-bit faces: past 2^31 vertices, an entire column's) is read wide and exported
+         * in blocks only; each block's mesh is small and int32.  Every VESMESH1 render takes the precise reader as before. */
+        MeshBinHeader hh;
+        int wide = MeshBin_header(vmesh, &hh) == 0 && (hh.flags & MESH_BIN_FACES_I64) != 0;
+        if (wide && !(want_tifxyz && (windows_path != NULL || want_win))) {
+            fprintf(stderr, "ERROR: %s is a VESMESH2 render (64-bit faces): it is exported in blocks only "
+                            "(--tifxyz --window C0 C1 or --tifxyz --windows LIST)\n", vmesh);
+            return 1;
+        }
+        if ((wide ? MeshBin_read_wide_malloc(vmesh, &m) : MeshBin_read_precise_malloc(vmesh, &m)) != 0 ||
+            (m.uv == NULL && m.uv64 == NULL) || m.nv == 0 || m.nf == 0) {
+            fprintf(stderr, "ERROR: cannot read a UV-carrying mesh from %s\n", in_path);
+            return 1;
+        }
+        if (wide) fprintf(stderr, "  VESMESH2 render: 64-bit faces, exported block by block\n");
     }
     for (size_t v = 0; v < m.nv * 3; v++)
         if (!isfinite(m.verts[v])) { fprintf(stderr, "ERROR: non-finite vertex coordinate\n"); return 1; }
     fprintf(stderr, "[sheet_layers] in=%s raw=%s axis=%s out=%s id=%s\n", vmesh, raw_dir, axis_path, out_dir, id);
     fprintf(stderr, "  loaded %zu verts, %zu faces\n", m.nv, m.nf);
+    if (block_path != NULL) {            /* --tifxyz --block: one block of a --split-windows (2026-11-29) */
+        RawtexPlan bfull;
+        long bc0 = 0, bc1 = 0;
+        char src[4096], b_in[4200], b_raw[4200], b_axis[4200];
+        Arena_T ba = NULL;
+        AsmAxis *bax = NULL;
+        if (!want_tifxyz || want_win || windows_path != NULL) {
+            fprintf(stderr, "ERROR: --block exports one --split-windows block with --tifxyz (no --window/--windows)\n");
+            MeshBin_dispose(&m);
+            return 1;
+        }
+        if (block_json_read(block_path, &m, &bfull, &bc0, &bc1, src, sizeof src) != 0) { MeshBin_dispose(&m); return 1; }
+        ba = Arena_new();
+        bax = AsmAxis_load(ba, axis_path);
+        if (bax == NULL) {
+            fprintf(stderr, "ERROR: cannot load axis table %s\n", axis_path);
+            Arena_dispose(&ba);
+            MeshBin_dispose(&m);
+            return 1;
+        }
+        json_str(b_in, sizeof b_in, src);
+        json_str(b_raw, sizeof b_raw, raw_dir);
+        json_str(b_axis, sizeof b_axis, axis_path);
+        fprintf(stderr, "[sheet_layers] block %s -> %s\n", id, out_dir);
+        fprintf(stderr, "  window: columns [%ld, %ld) of the full %zu x %zu grid (origin u %.17g, v %.17g); "
+                "%zu faces, %zu verts (a --split-windows block of %s)\n", bc0, bc1, bfull.W, bfull.H, bfull.umin, bfull.vmin,
+                m.nf, m.nv, src);
+        rc = export_window_one(&m, bax, raw_dir, out_dir, id, b_in, b_raw, b_axis, depth, &bfull, bc0, bc1, trim_rows);
+        if (rc == 0) fprintf(stderr, "[sheet_layers] window %s done\n", id);
+        Arena_dispose(&ba);
+        MeshBin_dispose(&m);
+        return rc == 0 ? 0 : 1;
+    }
     if (windows_path != NULL) {          /* --windows: every listed block from this one load (export_windows) */
         if (!want_tifxyz || want_win) {
             fprintf(stderr, "ERROR: --windows exports --tifxyz blocks and replaces --window\n");

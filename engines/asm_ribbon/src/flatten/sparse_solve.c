@@ -10,6 +10,7 @@
 #endif
 
 #include "taucs.h"
+#include "ves_blas_simd.h"   /* (gw4) two FP64 lanes, separate multiply and subtract: sp_dense_spd */
 
 /* (2026-10-28, vesuvius-c-22) Every allocation of this file from the calling thread's private heap, as TAUCS's own blocks
  * (taucs_malloc.c under SPARSE_TAUCS_THREAD_SAFE; the C library's functions elsewhere).  On the process heap, PHerc0211
@@ -545,7 +546,7 @@ static int sp_solve_spd_once(taucs_ccs_matrix *A, int use_amd, const double *b, 
 int Sparse_spd_dense_limit(void)
 { return SPARSE_DENSE_MAX > 0 ? SPARSE_DENSE_MAX : 0; }
 
-static int sp_dense_spd(int n, int nt, const int *rows, const int *cols, const double *vals, const double *b, double *x)
+static int sp_dense_spd_ref(int n, int nt, const int *rows, const int *cols, const double *vals, const double *b, double *x)
 {
     double *L = (double *)calloc((size_t)n * (size_t)n, sizeof(double)), *y = (double *)malloc((size_t)n * sizeof(double));
     int rc = -1;
@@ -575,6 +576,72 @@ static int sp_dense_spd(int n, int nt, const int *rows, const int *cols, const d
         double v = y[i];
         for (int k = i + 1; k < n; k++) v -= L[(size_t)k * (size_t)n + (size_t)i] * x[k];
         x[i] = v / L[(size_t)i * (size_t)n + (size_t)i];
+    }
+    rc = 0;
+out:
+    free(L); free(y);
+    return rc;
+}
+
+/* (gw4, 2026-11-29) sp_dense_spd_ref's arithmetic, bit for bit, without its serial dependency chains.  The reference keeps
+ * L row-major and makes each entry by one dot product (v -= L[i][k] L[j][k], k ascending): every term waits for the one
+ * before, ~8 cycles each (a multiply and a subtract in sequence).  Here L is column-major, so column j's rows below the
+ * diagonal take each k's term as one axpy over contiguous memory -- two lanes a SIMD register (ves_blas_simd.h), the rows
+ * independent of one another -- k ascending: every entry receives the reference's terms in the reference's order, each a
+ * separate multiply and subtract (the builds contract nothing: /fp:precise, -ffp-contract=off), no zero skipped (a skip
+ * would flip a signed zero).  The diagonal, the forward substitution (column by column: y[i] receives L[i][k] y[k] for
+ * k = 0 .. i-1 in order, then its division) and the backward one (its dot product a contiguous column here) are the
+ * reference's operations too.  The same refusals, at the same column; x is written only on success.  The selftest
+ * compares the two bitwise over every n <= SPARSE_DENSE_MAX. */
+static void sp_axmy(int m, double t, const double *a, double *c)     /* c[i] -= a[i] * t, i < m */
+{
+    int i = 0;
+#if VES_BLAS_SIMD2
+    const VbDouble2 tv = vb_splat2(t);
+    for (; i + 4 <= m; i += 4) {
+        VbDouble2 c0 = vb_load2(c + i), c1 = vb_load2(c + i + 2);
+        vb_store2(c + i, vb_sub2(c0, vb_mul2(vb_load2(a + i), tv)));
+        vb_store2(c + i + 2, vb_sub2(c1, vb_mul2(vb_load2(a + i + 2), tv)));
+    }
+#endif
+    for (; i < m; i++) c[i] -= a[i] * t;
+}
+
+static int sp_dense_spd(int n, int nt, const int *rows, const int *cols, const double *vals, const double *b, double *x)
+{
+    const size_t N = (size_t)n;
+    double *L = (double *)calloc(N * N, sizeof(double)), *y = (double *)malloc(N * sizeof(double));
+    int rc = -1;
+    if (!L || !y) goto out;
+    for (int t = 0; t < nt; t++) {
+        int r = rows[t], c = cols[t];
+        if (c < 0 || r < c || r >= n) goto out;
+        L[(size_t)c * N + (size_t)r] += vals[t];                  /* the lower triangle, column-major: L[r][c] at c n + r */
+    }
+    for (int j = 0; j < n; j++) {
+        double *cj = L + (size_t)j * N, d = cj[j];
+        for (int k = 0; k < j; k++) { const double l = L[(size_t)k * N + (size_t)j]; d -= l * l; }
+        if (!(d > 0.0)) goto out;
+        const double djj = sqrt(d);
+        cj[j] = djj;
+        const int m = n - j - 1;                                     /* the rows below the diagonal: j+1 .. n-1 */
+        double *below = cj + j + 1;
+        for (int k = 0; k < j; k++) {
+            const double *ck = L + (size_t)k * N;
+            sp_axmy(m, ck[j], ck + j + 1, below);                    /* L[i][j] -= L[i][k] L[j][k] */
+        }
+        for (int i = 0; i < m; i++) below[i] = below[i] / djj;
+    }
+    for (int i = 0; i < n; i++) y[i] = b[i];                       /* L y = b, a column at a time */
+    for (int k = 0; k < n; k++) {
+        const double *ck = L + (size_t)k * N;
+        y[k] = y[k] / ck[k];
+        sp_axmy(n - k - 1, y[k], ck + k + 1, y + k + 1);             /* y[i] -= L[i][k] y[k] */
+    }
+    for (int i = n - 1; i >= 0; i--) {                              /* L^T x = y */
+        const double *ci = L + (size_t)i * N; double v = y[i];
+        for (int k = i + 1; k < n; k++) v -= ci[k] * x[k];
+        x[i] = v / ci[i];
     }
     rc = 0;
 out:
@@ -1741,6 +1808,51 @@ int Sparse_selftest(void)
         }
         if (bad) { fprintf(stderr, "sparse selftest: dense small-system path disagrees with TAUCS\n"); return -1; }
         fprintf(stderr, "sparse selftest: dense path for n <= %d agrees with TAUCS (worst %.1e)\n", SPARSE_DENSE_MAX, worst);
+    }
+    /* (gw4) the column-major dense LL^T against the row-major reference, BITWISE: every n 1..SPARSE_DENSE_MAX, three value
+     * sets each (a banded random part, duplicates, exact zeros and negative zeros among the entries and the right-hand
+     * side), then refusals (not positive definite at the first, a middle and the last column) at the same point, x untouched */
+    {
+        unsigned long long st = 0xD1B54A32D192ED03ull;
+        int bad = 0, cases = 0;
+        for (int n = 1; n <= SPARSE_DENSE_MAX && !bad; n++) {
+            for (int rep = 0; rep < 3 && !bad; rep++) {
+                int cap = n * 16 + 4, nt = 0;
+                int *r = (int *)malloc((size_t)cap * sizeof(int)), *c = (int *)malloc((size_t)cap * sizeof(int));
+                double *v = (double *)malloc((size_t)cap * sizeof(double)), *b = (double *)malloc((size_t)n * sizeof(double));
+                double *x1 = (double *)malloc((size_t)n * sizeof(double)), *x2 = (double *)malloc((size_t)n * sizeof(double));
+                if (!r || !c || !v || !b || !x1 || !x2) bad = 1;
+                for (int i = 0; i < n && !bad; i++) {
+                    r[nt] = i; c[nt] = i; v[nt] = 2.0 + (double)(i % 7) * 0.37; nt++;
+                    if (rep == 1) { r[nt] = i; c[nt] = i; v[nt] = 0.75; nt++; }               /* a duplicate */
+                    for (int k = 1; k <= 6 && i - k >= 0; k++) {
+                        st ^= st << 13; st ^= st >> 7; st ^= st << 17;
+                        double w = ((double)(st >> 11) / 9007199254740992.0 - 0.5) * (rep == 2 ? 0.5 : 0.3);
+                        if ((st & 15u) == 3u) w = 0.0;                                    /* exact zeros */
+                        if ((st & 15u) == 7u) w = -0.0;                                   /* and negative ones */
+                        r[nt] = i; c[nt] = i - k; v[nt] = w; nt++;
+                    }
+                    st ^= st << 13; st ^= st >> 7; st ^= st << 17;
+                    b[i] = (st & 31u) == 5u ? -0.0 : (double)(st >> 11) / 9007199254740992.0 - 0.5;
+                }
+                for (int i = 0; i < n && !bad; i++) { x1[i] = 1234.5; x2[i] = 1234.5; }
+                int e1 = bad ? -1 : sp_dense_spd_ref(n, nt, r, c, v, b, x1), e2 = bad ? -1 : sp_dense_spd(n, nt, r, c, v, b, x2);
+                if (!bad && (e1 != e2 || memcmp(x1, x2, (size_t)n * sizeof *x1))) bad = 1;
+                cases++;
+                if (!bad && n >= 3) {                                     /* refused at the same column, x untouched */
+                    int at = rep == 0 ? 0 : rep == 1 ? n / 2 : n - 1;
+                    for (int q = 0; q < nt; q++) if (r[q] == at && c[q] == at) v[q] = -50.0;
+                    for (int i = 0; i < n; i++) { x1[i] = 1234.5; x2[i] = 1234.5; }
+                    e1 = sp_dense_spd_ref(n, nt, r, c, v, b, x1); e2 = sp_dense_spd(n, nt, r, c, v, b, x2);
+                    if (e1 != -1 || e2 != -1 || memcmp(x1, x2, (size_t)n * sizeof *x1) || x2[0] != 1234.5) bad = 1;
+                    cases++;
+                }
+                free(r); free(c); free(v); free(b); free(x1); free(x2);
+            }
+        }
+        if (bad) { fprintf(stderr, "sparse selftest: (gw4) the column-major dense LL^T differs from the reference\n"); return -1; }
+        fprintf(stderr, "sparse selftest: (gw4) column-major dense LL^T bitwise the reference over n 1..%d (%d cases, refusals at the same column): ok\n",
+                SPARSE_DENSE_MAX, cases);
     }
 #if SPARSE_ORDER_AMD
     /* (2026-10-22) AMD against GENMMD: 2-D grid systems with 3 unknowns a

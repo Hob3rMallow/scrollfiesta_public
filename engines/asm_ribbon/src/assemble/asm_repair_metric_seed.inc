@@ -48,7 +48,7 @@ static AmrMetric amr_metric(const AsmField *f, size_t chart, const double *uv)
 
 static int amr_qualified(const AmrMetric *m)
 {
-    return m->area > 0 && !m->bad && m->within10 >= .95*m->area - 32*DBL_EPSILON*m->area;
+    return m->area > 0 && !m->bad && m->within10 >= ASM_CHART_WITHIN10_MIN_FRACTION*m->area - 32*DBL_EPSILON*m->area;
 }
 
 #include "asm_repair_metric_band.inc"

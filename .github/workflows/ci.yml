@@ -62,10 +62,11 @@ jobs:
       - name: no library TU includes <omp.h>
         # Engine-only sources (.github/omp-engine-only.txt) are compiled solely by their pinned engine recipes, never
         # by CMake, and keep their recorded includes. Each exemption must still be an engine source outside CMake.
+        # engines/reference/ holds the recipes of engines a reference reconstruction still pins.
         # The recipes are committed with CRLF line ends (engines/build.py reads them with splitlines), so strip CRs.
         run: |
           allow=$(tr -d '\r' < .github/omp-engine-only.txt | grep -v -e '^#' -e '^$')
-          recipes=$(cat engines/*/sources.txt | tr -d '\r')
+          recipes=$(cat engines/*/sources.txt engines/reference/*/sources.txt | tr -d '\r')
           for f in $allow; do
             grep -qxF "$f" <<<"$recipes" || { echo "$f is exempt, but no engine recipe lists it"; exit 1; }
             ! grep -qF "${f#src/}" CMakeLists.txt || { echo "$f is exempt, but CMakeLists.txt builds it"; exit 1; }
