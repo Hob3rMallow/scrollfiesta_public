@@ -1,5 +1,16 @@
 # Release notes
 
+## December 2026 local preview
+
+- Inspect a PHerc0343 seam offline and rebuild the same real geometry
+  with [one command](FIRST_MESH.md). The package uses the November engine records.
+- Convert bounded grids and local Zarr predictions to checked tifxyz.
+  Optional CT inputs produce three scanner-space views. Empty grids are
+  set aside with their native audits. [Stage segments for VC3D](../integrations/vc3d/README.md).
+- Rebuild and score [six boundary comparisons](DECEMBER.md) on two scans.
+  The full-size recorded jobs and their calibration requirements are unchanged.
+- [Test the release with an independent operator](FIELD_TEST.md).
+
 ## November 2026 workstation release
 
 - The production `main_p30m` ink checkpoint ships with all 157 holdout arrays,

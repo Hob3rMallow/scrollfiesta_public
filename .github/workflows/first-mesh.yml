@@ -1,0 +1,40 @@
+name: First mesh
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'fiesta.py'
+      - 'scripts/first_letters/**'
+      - 'examples/first_mesh/**'
+      - 'integrations/vc3d/**'
+      - 'engines/**'
+      - 'configs/region_jobs/fl_c32/**'
+      - 'tests/test_first_mesh.py'
+      - '.github/workflows/first-mesh.yml'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build from a checkout without model weights
+        run: python fiesta.py demo
+      - run: python fiesta.py doctor
+      - run: python fiesta.py demo --no-stitch --no-build
+      - run: python fiesta.py vc3d output/first-mesh output/handoff/segments --prefix sf_ci
+      - run: python -m pip install numpy scipy tifffile zarr
+      - run: python tests/test_first_mesh.py
+      - run: python examples/first_mesh/verify.py
+      - run: python integrations/vc3d/focus.py integrations/vc3d/example.json 4992 3904 11968 --plan

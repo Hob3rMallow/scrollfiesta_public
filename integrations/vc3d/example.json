@@ -1,0 +1,8 @@
+{
+  "scroll": "PHerc0343",
+  "voxel_um": 8.64,
+  "size_zyx": [1, 1, 2],
+  "mode": "tiles",
+  "grid": "../../examples/first_mesh/grid",
+  "out": "../../output/vc3d"
+}

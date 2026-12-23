@@ -1,0 +1,1 @@
+participant_code,role,os,package_sha256,elapsed_to_ct_s,elapsed_to_demo_s,elapsed_to_reader_s,active_minutes,assistance,first_blocker,demo_reproduced,own_region_run,downstream_use,baseline,scan,box_zyx,receipt_sha256,permission_to_share,notes

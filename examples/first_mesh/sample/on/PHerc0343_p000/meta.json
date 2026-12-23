@@ -1,0 +1,11 @@
+{
+  "bbox": [[4864.448242, 3857.739258, 11904.005859], [5119.542969, 3957.042480, 12031.996094]],
+  "type": "seg",
+  "uuid": "PHerc0343_p000",
+  "format": "tifxyz",
+  "scale": [1.00000000, 1.00000000],
+  "uv_origin": [460.44183223742652, 0],
+  "contested_tolerance_vox": 1.5000,
+  "invalid_contested_cells": 0,
+  "invalid_discontinuous_cells": 0
+}

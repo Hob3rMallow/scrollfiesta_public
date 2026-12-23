@@ -1,5 +1,36 @@
 # ScrollFiesta
 
+**Make a papyrus segment you can open in VC3D.** Start with a surface prediction.
+Export a flat grid whose points still tell you where to look in the original CT.
+
+1. **Inspect the seam.** Open [the offline comparison](examples/first_mesh/OPEN.html)
+   in a browser after downloading the example. Toggle the CT and check where two
+   pieces of PHerc0343 meet. The [tifxyz segment](examples/first_mesh/sample/on/PHerc0343_p003)
+   is ready to inspect. GitHub displays the HTML source, so open the local file.
+2. **Make the mesh.** From the repository or Windows kit root, run the command
+   below with Python 3.11+. The source build also needs a compiler and CMake.
+   The two prepared prediction cubes are included. This CPU demo needs no CT
+   download, model weights, scheduler or additional Python packages.
+3. **Try your own region.** [Choose a grid or Zarr box](docs/FIRST_MESH.md)
+   and [stage the result for VC3D](integrations/vc3d/README.md).
+
+```sh
+python fiesta.py demo
+```
+
+The Windows reference run made **7 segments and 170,884 valid points** in about
+18 seconds after setup. Look in `output/first-mesh/segments`. These surfaces
+need visual review. [All six comparisons](docs/DECEMBER.md) include one where
+stitching increased fragmentation.
+
+**Other tasks** · [Build prerequisites](docs/FIRST_MESH.md#setup)
+· [Large reference jobs](docs/REFERENCE_SCROLLS.md)
+· [Read ink](models/main_p30m/README.md)
+· [Annotate](docs/WORKSTATION.md)
+· [Documentation map](docs/README.md)
+
+## Why trace a sheet in 3D?
+
 The Herculaneum scrolls preserve writing inside rolls of carbonized papyrus
 too fragile to open. Given a three-dimensional X-ray computed tomography
 (CT) scan of a roll, we want to recover a flat image of the writing on one
@@ -257,7 +288,12 @@ for snapping and texture baking. Filenames encode the cube's world-space
 carve both trees from OME-Zarr sources and rejects an accidentally all-zero RAW
 carve. See [python/README.md](python/README.md) for that optional workflow.
 
-## Minimal end-to-end run
+<a id="minimal-end-to-end-run"></a>
+
+## Earlier scroll_unroll workflow
+
+Use this path to reproduce earlier atlas results. For new tifxyz segments
+start with [First mesh](docs/FIRST_MESH.md).
 
 With Windows release binaries and a prepared `GRID` directory:
 
@@ -277,7 +313,12 @@ The detailed stages, expected artifacts, overlap repair, ribbon fitting, and
 review requirements are documented in
 [docs/PIPELINE.md](docs/PIPELINE.md).
 
-## Public configuration
+<a id="public-configuration"></a>
+
+## Historical PHerc0139 configuration
+
+The figures here describe the older 100-cube calibration. December's small
+region workflow uses the recorded geometry engines and separate scan priors.
 
 [`configs/default.json`](configs/default.json) is the single configuration for
 the native sheet assembler and optional quadribbon tool. It uses PHerc0139

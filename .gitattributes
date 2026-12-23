@@ -15,3 +15,9 @@ scripts/ink/*.sh text eol=lf
 
 # Preserve the bytes identified by the original compiler debug records.
 engines/sheet_strip_texture/src/** -text
+
+# Keep release evidence hashes stable across platforms.
+examples/first_mesh/**/*.tif -text
+examples/first_mesh/*.zip -text
+integrations/vc3d/VC3D.patch text eol=lf
+docs/december-*.csv text eol=crlf

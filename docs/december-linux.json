@@ -1,0 +1,44 @@
+{
+  "off": {
+    "expected_points": 170228,
+    "actual_points": 170227,
+    "expected_segments": 9,
+    "segments": 9,
+    "expected_components": 10,
+    "components": 10,
+    "expected_quads": 167030,
+    "quads": 167029,
+    "reference_to_run": {
+      "within_one_voxel": 1.0,
+      "maximum": 0.9947824261354341,
+      "median": 0.000244140625
+    },
+    "run_to_reference": {
+      "within_one_voxel": 1.0,
+      "maximum": 0.003813598474563796,
+      "median": 0.000244140625
+    },
+    "matches": true
+  },
+  "on": {
+    "expected_points": 170884,
+    "actual_points": 170885,
+    "expected_segments": 7,
+    "segments": 7,
+    "expected_components": 7,
+    "components": 7,
+    "expected_quads": 168230,
+    "quads": 168231,
+    "reference_to_run": {
+      "within_one_voxel": 1.0,
+      "maximum": 0.9864151415823709,
+      "median": 0.00048828125
+    },
+    "run_to_reference": {
+      "within_one_voxel": 1.0,
+      "maximum": 0.9925851100299038,
+      "median": 0.00048828125
+    },
+    "matches": true
+  }
+}

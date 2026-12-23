@@ -5,6 +5,10 @@ and vendored research code. They do not all have the same stability.
 
 ## Current interfaces and workflows
 
+Start with [your first segment](FIRST_MESH.md), [VC3D handoff](../integrations/vc3d/README.md)
+or [the December comparisons](DECEMBER.md). The [field test](FIELD_TEST.md) covers
+the independent runs we still need.
+
 | Document | Use it for |
 |---|---|
 | [`README.md`](../README.md) | Project overview, build instructions, quick start, and repository map. |

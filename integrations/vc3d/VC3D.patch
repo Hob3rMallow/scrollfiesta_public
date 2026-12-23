@@ -1,0 +1,62 @@
+--- a/volume-cartographer/apps/VC3D/CWindow.cpp
++++ b/volume-cartographer/apps/VC3D/CWindow.cpp
+@@ -1,4 +1,8 @@
+ #include "CWindow.hpp"
++#include <QFileDialog>
++#include <QMenu>
++#include <QMenuBar>
++#include <QProcess>
+ #include "VolumeDisplayNames.hpp"
+ #include "OpenDataCoordinateIdentity.hpp"
+ #include "OpenDataLasagna.hpp"
+@@ -2928,6 +2932,50 @@
+     // create menus/actions controller
+     _menuController = std::make_unique<MenuActionController>(this);
+     _menuController->populateMenus(menuBar());
++    // Optional external ScrollFiesta checkout. Never write to the active volume package.
++    const auto sfRoot = qEnvironmentVariable("SCROLLFIESTA_ROOT");
++    if (!sfRoot.isEmpty()) {
++        auto* sfMenu = menuBar()->addMenu(tr("ScrollFiesta"));
++        auto* sfAction = sfMenu->addAction(tr("Make segments at focus…"));
++        connect(sfAction, &QAction::triggered, this, [this, sfRoot, sfAction]() {
++            const POI* point = _state ? _state->poi("focus") : nullptr;
++            if (!point) {
++                QMessageBox::warning(this, tr("ScrollFiesta"), tr("Set the volume focus first."));
++                return;
++            }
++            const QStringList xyz{QString::number(point->p[0], 'g', 9),
++                                  QString::number(point->p[1], 'g', 9),
++                                  QString::number(point->p[2], 'g', 9)};
++            const auto cfg = QFileDialog::getOpenFileName(this, tr("Choose settings for this scan"),
++                                                           sfRoot, tr("Region settings (*.json)"));
++            if (cfg.isEmpty()) return;
++            if (QMessageBox::question(this, tr("ScrollFiesta"),
++                    tr("Confirm that %1 matches the active scan and resolution.\n"
++                       "Make unverified segments around level-0 XYZ %2?").arg(cfg, xyz.join(", ")))
++                != QMessageBox::Yes) return;
++            auto* job = new QProcess(this);
++            job->setProcessChannelMode(QProcess::MergedChannels);
++            sfAction->setEnabled(false);
++            connect(job, &QProcess::errorOccurred, this, [this, job, sfAction](QProcess::ProcessError error) {
++                if (error != QProcess::FailedToStart) return;
++                sfAction->setEnabled(true);
++                QMessageBox::warning(this, tr("ScrollFiesta"), job->errorString());
++                job->deleteLater();
++            });
++            connect(job, &QProcess::finished, this, [this, job, sfAction](int code, QProcess::ExitStatus status) {
++                sfAction->setEnabled(true);
++                const auto log = QString::fromUtf8(job->readAllStandardOutput()).right(2000);
++                if (code == 0 && status == QProcess::NormalExit)
++                    QMessageBox::information(this, tr("Unverified ScrollFiesta segments"), log);
++                else
++                    QMessageBox::warning(this, tr("ScrollFiesta could not finish"), log);
++                job->deleteLater();
++            });
++            const auto python = qEnvironmentVariable("SCROLLFIESTA_PYTHON", QStringLiteral("python"));
++            job->start(python, QStringList{QStringLiteral("-X"), QStringLiteral("utf8"),
++                       sfRoot + QStringLiteral("/integrations/vc3d/focus.py"), cfg} + xyz);
++        });
++    }
+     // Wire the Actions -> Merge tifxyz... menu entry to the handler.
+     // Has to happen here (not inside CreateWidgets) because
+     // _menuController is created after CreateWidgets() returns.

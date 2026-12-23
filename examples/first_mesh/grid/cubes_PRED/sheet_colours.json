@@ -1,0 +1,6 @@
+{
+  "policy": "decouple_v1",
+  "stem_policy": "whole",
+  "tiles": {"count": 2, "core_cubes": 1, "halo_cubes": 1, "class_colours": 31},
+  "note": "PHerc0343. Each cube is an unchanged edge cube from a different eight-cube tile. Only this shared face is in the demonstration."
+}

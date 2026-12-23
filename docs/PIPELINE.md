@@ -1,5 +1,9 @@
 # Supported pipeline
 
+For the December path from surface predictions to tifxyz, follow
+[First mesh](FIRST_MESH.md). The commands below describe the standalone
+native tools, including the earlier atlas pipeline.
+
 This document expands the quick start in the
 [repository README](../README.md). It describes the supported native
 whole-scroll workflow and the artifacts expected from a reviewable run.
