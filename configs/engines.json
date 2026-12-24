@@ -1369,6 +1369,25 @@
         "path": "build/engines/closeup_seed_index_20261129_wide/closeup_seed_index.exe",
         "sha256": "a79f4fc6bbf337319fd5b791d79a217d6be987033fac555487e9af9c09b28922"
       }
+    },
+    "global_closeup": {
+      "selftest": [
+        "--selftest-joints"
+      ],
+      "adopt": "next_run",
+      "record": {
+        "engine": "global_closeup_20261214_preserved_565f185d",
+        "path": "build/engines/global_closeup_20261214_preserved_565f185d/global_closeup.exe",
+        "sha256": "565f185d33c2f5e1295d4cde2948350d11eed9c293ef11b4c6398dc7ec5c19c4",
+        "manifest_sha256": "aa4d60d1088d62d39e8c6c3585005a45a29b6a978f44571e8564bc449c075d7e",
+        "capabilities": [
+          "global_closeup_v4",
+          "connected_charts",
+          "native_layers",
+          "review_selection",
+          "preserved_joins"
+        ]
+      }
     }
   }
 }

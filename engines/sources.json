@@ -355,5 +355,29 @@
     "directory": "reference/vmesh_tifxyz_20261119_overlap_9f556ded",
     "project": "vmesh_tifxyz.vcxproj",
     "revision": "frozen overlap export source, 9f556ded"
+  },
+  "global_closeup_20261214_preserved_565f185d": {
+    "target": "global_closeup",
+    "directory": "global_closeup",
+    "project": "CMakeLists.txt",
+    "cmake": true,
+    "libraries": {
+      "win32-amd64": [
+        "global_closeup_layers.dll",
+        "global_closeup_pixels.dll"
+      ],
+      "linux-x86_64": [
+        "libglobal_closeup_pixels.so"
+      ],
+      "linux-aarch64": [
+        "libglobal_closeup_pixels.so"
+      ]
+    },
+    "deps_overlay": [
+      "taucs",
+      "clapack"
+    ],
+    "profile": "global_closeup.json",
+    "revision": "33ac01c4 + the uncommitted tree of the record's build (2026-12-15 03:08:54Z), recovered from its compiler logs and checked object by object (docs/GLOBAL_CLOSEUP.md)"
   }
 }

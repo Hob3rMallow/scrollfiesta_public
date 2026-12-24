@@ -135,6 +135,13 @@ sheet_assemble -> ink_closeup -> closeup_repair / fiber_flatten / vmesh_fiber_ri
 
 [Close-up tools and settings](docs/CLOSEUPS.md)
 
+A *Global close-up* rebuilds a whole sheet as one atlas. `global_closeup`
+refits the pieces too small to read and attaches them where the scan
+supports a contact, then joins qualifying sheets. Every original triangle
+is kept, and no piece grows past six rounds. On PHerc0175A at 42³ the
+record joined 174 groups onto main charts and made 154 previously hidden
+groups visible, with no overlaps. [Global close-ups](docs/GLOBAL_CLOSEUP.md)
+
 To separate touching turns before meshing, run `sheet_decouple` on the
 prediction. A grid wider than 12 cubes per axis is processed in tiles. The
 stitch step reconciles the sheet labels at tile boundaries.

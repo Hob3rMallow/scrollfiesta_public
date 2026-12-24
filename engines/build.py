@@ -52,11 +52,14 @@ def link_deps(spec, variant, dest):
             shutil.copyfile(entry, target)
 
 
+def platform_key():
+    arch = platform.machine().lower()
+    return f"{sys.platform}-{'aarch64' if arch == 'arm64' else arch}"
+
+
 def prepare(spec, dest):
     variant = HERE / spec["directory"]
-    arch = platform.machine().lower()
-    platform_key = f"{sys.platform}-{'aarch64' if arch == 'arm64' else arch}"
-    overlay = spec.get("platform_overlays", {}).get(platform_key)
+    overlay = spec.get("platform_overlays", {}).get(platform_key())
     roots = [variant, HERE / "base", ROOT]
     if overlay:
         roots.insert(0, variant / overlay)
@@ -70,7 +73,39 @@ def prepare(spec, dest):
     shutil.copyfile(variant / spec["project"], dest / spec["project"])
     link_deps(spec, variant, dest)
     link_directory(ROOT / "docs", dest / "docs")
-    shutil.copyfile(HERE / "cmake/Record.cmake", dest / "CMakeLists.txt")
+    if not spec.get("cmake"):
+        shutil.copyfile(HERE / "cmake/Record.cmake", dest / "CMakeLists.txt")
+
+
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def cmake_recipe(spec, engine, stage):
+    """A recipe that is its record's own CMake project ("cmake": true; its project is the CMakeLists.txt): build the
+    target, whose dependencies bring its libraries, and install the executable with the libraries spec["libraries"]
+    names for this platform side by side in build/engines/<engine>/. A recipe with a "profile" also gets the
+    record's profile there, rewritten with this build's digests (the record's own stay under "record")."""
+    cfg = stage / "build"
+    configure = ["cmake", "-S", stage, "-B", cfg, f"-DRECORD_MODULES={(HERE / 'cmake').as_posix()}"]
+    configure += ["-A", "x64"] if os.name == "nt" else ["-DCMAKE_BUILD_TYPE=Release"]
+    subprocess.run(configure, check=True)
+    subprocess.run(["cmake", "--build", cfg, "--config", "Release", "--parallel", "--target", spec["target"]],
+                   check=True)
+    out = ROOT / "build/engines" / engine
+    out.mkdir(parents=True, exist_ok=True)
+    names = [spec["target"] + (".exe" if os.name == "nt" else "")]
+    names += spec.get("libraries", {}).get(platform_key(), [])
+    for name in names:
+        shutil.copy2(cfg / "bin" / name, out / name)
+    if spec.get("profile"):
+        template = json.loads((HERE / spec["directory"] / spec["profile"]).read_text(encoding="utf-8"))
+        profile = dict(template, sha256=sha256(out / names[0]),
+                       libraries={name: sha256(out / name) for name in template["libraries"] if (out / name).is_file()},
+                       record=dict(sha256=template["sha256"], libraries=template["libraries"]))
+        (out / spec["profile"]).write_text(json.dumps(profile, indent=1) + "\n", encoding="utf-8")
+    return out / names[0]
 
 
 def msbuild():
@@ -189,6 +224,13 @@ def build(role, prepare_only=False, register=False, cmake_args=(), engine_name=N
             installed.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(exe, installed)
             exe = installed
+    elif spec.get("cmake"):
+        stage = ROOT / "build/engine-src" / spec["directory"]
+        prepare(spec, stage)
+        if prepare_only:
+            print(stage)
+            return
+        exe = cmake_recipe(spec, engine, stage)
     else:
         stage = ROOT / "build/engine-src" / spec["directory"]
         prepare(spec, stage)

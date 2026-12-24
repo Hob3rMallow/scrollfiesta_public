@@ -166,7 +166,7 @@ the controller. It uses a local GPU when available and otherwise uses the CPU.
 
 ## Build an engine of record
 
-The registry maps 52 roles to 50 engine records. Several roles use different
+The registry maps 53 roles to 51 engine records. Several roles use different
 revisions of `sheet_assemble`, `sheet_strip` or `sheet_layers`. Select the role
 when building so the input files, compile definitions and executable match.
 The build helper requires Python 3.11 or newer. On Windows, stage the native
@@ -233,6 +233,11 @@ The December 2026 records:
   `VESUVIUS_CLOSEUP_CUDA_FIT=1` and `CUDA_VISIBLE_DEVICES` are set.
 - `closeup_place` (December 9) claims 32 GB for a fibre seed instead of 76.
   `scripts/first_letters/closeup_fibers.py` carries the same step table.
+- `global_closeup` (December 14) rebuilds a whole sheet as one atlas and
+  joins intact groups while preserving both sides of every join. Its recipe
+  is the record's CMake project with a TAUCS and CLAPACK overlay. It
+  installs the engine, its two libraries and its profile. Run
+  `global_closeup.exe --selftest-joints`. [Global close-ups](GLOBAL_CLOSEUP.md)
 
 Each recipe rebuilds its record from the recorded source. The builds were
 checked against the record executables. They pass the same self-tests, and

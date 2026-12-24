@@ -1,0 +1,42 @@
+{
+  "engine": "global_closeup_20261214_preserved_565f185d",
+  "sha256": "565f185d33c2f5e1295d4cde2948350d11eed9c293ef11b4c6398dc7ec5c19c4",
+  "libraries": {
+    "global_closeup_layers.dll": "965b6aa729f37207b833f289c3577f9f0270ecfd9b9f0847496c4c65dd2d6115",
+    "global_closeup_pixels.dll": "59662977b5189e1126702c4f8c04950380019545d678331b94b8251a79200bdc"
+  },
+  "selection": {
+    "minimum_pixels": 1024,
+    "minimum_faces": 3
+  },
+  "campaign": {
+    "recover": true,
+    "converge": true,
+    "recovery_passes": 6,
+    "groups_first": true,
+    "recover_scan": true,
+    "contour_poses": true,
+    "small_pieces": true,
+    "portion_support": true,
+    "pair_edges": true,
+    "refit_whole": true,
+    "receiver_fits": true,
+    "reroute": true,
+    "fit_joints": true,
+    "radius": 32.0,
+    "neighbours": 6,
+    "step": 4,
+    "halo": 8,
+    "min_links": 2,
+    "preserve_joins": true
+  },
+  "qualification_sha256": "4c364146e697eba95a244537ecb5c2b4ba04142ff75e0f43ad36888639dd72b8",
+  "reference": {
+    "ledger": "6522fd231039b54a84217cd2ae855f51ccc10b1421401013af6ac9ef7078e612",
+    "ownership": "949a80418dfac21990589e8d96dee25fe3a3b4e4da84c8477315d7e3fb15ad51",
+    "drivers": {
+      "global_closeup_review.py": "2e0b1ca7cccc351001f6a088aac24d0aee1e0028c8e021cf60b2796020ac658e",
+      "global_closeup_components.py": "0c66a1f3444ba97b038e04e7aabbb06ae63835be63d65555f1243ec8e907d94d"
+    }
+  }
+}

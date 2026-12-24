@@ -2,6 +2,14 @@
 
 ## December 2026 update
 
+- Rebuild whole sheets as [Global close-ups](GLOBAL_CLOSEUP.md). The
+  `global_closeup` record attaches small pieces and joins qualifying sheets
+  while keeping every original triangle. Its last pass joins intact groups
+  and preserves both sides of every join within six rounds. On PHerc0175A
+  at 42³ it joined 174 groups and made 154 hidden groups visible, with no
+  overlaps and no chart losing area. The recipe rebuilds the record's
+  objects identically, and the release includes the drivers of the
+  PHerc0175A reference run and 13 test suites.
 - Inspect a PHerc0343 seam offline and rebuild the same real geometry
   with [one command](FIRST_MESH.md). The demo builds and checks the engines
   pinned by the PHerc0343 reference reconstruction.
@@ -11,14 +19,15 @@
 - Rebuild and score [six boundary comparisons](DECEMBER.md) on two scans.
   The full-size recorded jobs and their calibration requirements are unchanged.
 - [Test the release with an independent operator](FIELD_TEST.md).
-- The 52 engine roles resolve to 50 records. The new records cover the
+- The 53 engine roles resolve to 51 records. The new records cover the
   grow-join assembler with parallel layer grouping and growth threads off the
   Windows heap lock (`asm_ribbon`), its opt-in layer-assembly and grow-only
   builds (`asm_ribbon_assembly`, `asm_ribbon_grow`), the ridge grower
   (`grower`), `sheet_fuse`, the bounded tifxyz export, 64-bit VESMESH2
   renders in `sheet_layers_blocks` and the close-up seed tools, the faster
   fibre completion in `ink_closeup`, and the 32 GB fibre-seed claim in
-  `closeup_place`. [Engine records](WORKSTATION.md#build-an-engine-of-record)
+  `closeup_place`, and the Global close-up engine (`global_closeup`).
+  [Engine records](WORKSTATION.md#build-an-engine-of-record)
 - The three reference reconstructions still build and check their pinned
   November engines. Those engines are alternatives of their roles, and
   `engines/build.py --engine` builds them from `engines/reference/`.
