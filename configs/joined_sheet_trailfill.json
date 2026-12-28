@@ -1,0 +1,43 @@
+{
+  "schema": "joined-sheet-trailfill-v1",
+  "status": "record",
+  "stage": "after_segment_compose_before_reader_import",
+  "scope": "all protected sheets including trays",
+  "input": "completed joined layout",
+  "reports": [
+    {
+      "file": "line22/REPORT.html",
+      "sha256": "9ef571e1a5ac62b3eabd838b552eabe23ba91bd75cf25e97db5e7f324ad347fd"
+    },
+    {
+      "file": "trailfill_20261225/REPORT.html",
+      "sha256": "748e5163b98bb4a5ec22f88d2b6dfc537279a44e9bb2797f4594f07b283fe54d"
+    }
+  ],
+  "roles": {
+    "closeup_trailfill": "d9f33ccba1c07d041504b689e489d9bfd6bdd79c76fc3b630f49aa6ac13e3744",
+    "closeup_trailfill_export": "5ee7a07492ee71c3a329fdcad7a49458ef12a0f266a9ff062b9b43e95d7f0b63"
+  },
+  "params": {
+    "rounds": 2,
+    "reach_vox": 90,
+    "weld_vox": 14,
+    "tension_nodes": 10,
+    "cuts": 1,
+    "heal": 1,
+    "slim_iterations": 400
+  },
+  "clearance_vox": 3,
+  "display_repaired": true,
+  "retain_support_classes": true,
+  "keep_open_banks": true,
+  "locked_retry_on_measurement_change": true,
+  "lattice_vox": 2,
+  "halo_nodes": 128,
+  "core_nodes": 1792,
+  "output": "additive interior faces registered to the original reader grid",
+  "ink": {
+    "tag": "main_p30m",
+    "sha256": "ca4a2064eeaff35b1d8c3d9fb138bbb5a0693c755d73e398277c29737790bb31"
+  }
+}

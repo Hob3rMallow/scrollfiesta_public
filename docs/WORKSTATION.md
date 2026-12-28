@@ -166,7 +166,7 @@ the controller. It uses a local GPU when available and otherwise uses the CPU.
 
 ## Build an engine of record
 
-The registry maps 53 roles to 51 engine records. Several roles use different
+The registry maps 59 roles to 57 engine records. Several roles use different
 revisions of `sheet_assemble`, `sheet_strip` or `sheet_layers`. Select the role
 when building so the input files, compile definitions and executable match.
 The build helper requires Python 3.11 or newer. On Windows, stage the native
@@ -197,6 +197,11 @@ pins. A build registered with `--engine` goes in the `alternatives` section
 of `configs/engines.local.json`. The `roles` section keeps the build of each
 role's record.
 
+The [PHerc0139 workflow](PHERC0139.md) describes the paired prediction,
+Atlas augmentation and native fitter, the open-cut exporter and both levels
+of hole repair. Use the local registrations to bind these builds together.
+The mesher comparison uses the two named alternatives.
+
 The December 2026 records:
 
 - `asm_ribbon` (December 10) is the grow-join assembler with parallel layer
@@ -204,7 +209,7 @@ The December 2026 records:
   block cache and the segment heap, which the build embeds through
   `segheap.manifest`. On Linux AArch64 the helper selects the recorded
   sources without the Windows heap changes.
-- `asm_ribbon_assembly` (December 21) and `asm_ribbon_grow` (December 20)
+- `asm_ribbon_assembly` (December 26) and `asm_ribbon_grow` (December 20)
   are opt-in builds of the same assembler. The first proposes layer
   assemblies only. The second runs the six-round grow and join only. Both
   keep the release policy of at least 90% of each chart's 3-D area within
@@ -225,7 +230,7 @@ The December 2026 records:
 - `sheet_layers_blocks`, `closeup_seed` and `closeup_seed_index`
   (November 29 and 30) read 64-bit VESMESH2 renders, for sheets past 2^31
   vertices.
-- `ink_closeup` and `fiber_closeup` (December 11) share one engine with a
+- `ink_closeup` and `fiber_closeup` (December 26) share one engine with a
   faster, leaner fibre completion. An optional CUDA fit companion builds
   with `engines/ink_closeup/scripts/toolchain/build_closeup_fit_cuda.ps1`
   in a Visual Studio x64 shell with CUDA 13. The engine uses it only when
@@ -258,3 +263,13 @@ to extract it, or `python engines/build.py vc_render --register` with the
 upstream dependencies installed. The helper accepts `--cmake-arg=-D...` for
 custom dependency locations. On Windows it uses `VCPKG_ROOT` when set.
 [Upstream notices](../engines/vc_render/NOTICE)
+
+
+### Verify seams before promoting a ribbon build
+
+Promotion of an assembly or grow candidate checks the [seam catalogs](../configs/assembly_seams)
+against the build that actually ran. Pass one `--seam-plan PLAN` for each
+review scope to the promote command. The current PHerc0139 catalogs cover the
+ordinary joined review and the y5632 rim. A missing plan, different engine
+identity or failed replay stops promotion before the registry changes. Building
+a local engine with `--register` leaves the shared release unchanged.

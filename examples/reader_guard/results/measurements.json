@@ -1,0 +1,89 @@
+{
+ "scan": "20260102150214",
+ "box_zyx": [
+  [
+   3712,
+   9088
+  ],
+  [
+   256,
+   5632
+  ],
+  [
+   768,
+   6144
+  ]
+ ],
+ "segments": 38,
+ "working_microns": 9.596,
+ "systematic": {
+  "samples": 2650221,
+  "valid": 2376247,
+  "face3": 2047400,
+  "missing6": 114256,
+  "close_served": 1940482,
+  "far": 4677,
+  "aligned": 1918649,
+  "far_jump": 557,
+  "far_owner": 4607,
+  "far_guard": 4621,
+  "lost_jump": 328,
+  "lost_owner": 6012,
+  "lost_guard": 6130,
+  "withheld": 17507
+ },
+ "all_reader_pixels": {
+  "original": 4100935999,
+  "excluded": 34865233,
+  "conflict": 34384535,
+  "jump": 5133611,
+  "both": 4652913
+ },
+ "segments_with_failures": 38,
+ "segments_helped": 38,
+ "maximum_center_difference": 0.0009765625,
+ "fixed_model_ink": {
+  "n": 177778,
+  "reader": [
+   97134,
+   19491,
+   11209,
+   49944
+  ],
+  "human": [
+   98008,
+   18617,
+   11745,
+   49408
+  ],
+  "wrong_on_both": 24306
+ },
+ "targeted_mesher": {
+  "original_faces": 285342,
+  "missing_faces": 0,
+  "new_faces": 36320,
+  "gains6": 130,
+  "losses6": 0,
+  "precise": 64,
+  "ranked": 87,
+  "regained_ranked": 87,
+  "cubes": 8,
+  "target_samples": 3658,
+  "target_cubes": 1560
+ },
+ "source": "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/index.html#PHerc0139/segments/",
+ "sha256": {
+  "query.npy": "8071ce1a8b32aefb7b0e0bd17fb3a7498db931221e5f30c45d8f342ac4cc89f3",
+  "reference.json": "865b63e304853243f2a0a85dade3b2cf74239d43e63bd6517ed172691634ad03",
+  "located.npz": "8e65bb505345503d3424d189ec3174ba4b5e30ebe5076f80e93fc973362e7b98",
+  "render.npz": "98114e7e3108845fdb84ae7c7454aee7b16a75c4a276976abb36efb5c4c154d1",
+  "nodes.npy": "582fa65c227c91e0ebb744f26792c1fcd1350cd48aeedc68017324d72551c8d9",
+  "reason.npy": "9052201c7755dd8b8043725267f0dae8eef28a9d5374a248ff1802592b323fc0",
+  "geometry_by_block.csv": "56ad369af71b4e0be122f459b2b8a72bc57dfc2be42e4b81a4821b19ba692ede",
+  "by_winding.csv": "8c58afd06ce485923c6c9bede931031501c442177faf16db51d745e35a788f91",
+  "human.npz": "5a2a5dcc0ffb001a52b490d16ce509aa11b54c4463cefb647ac174ff29a96e5d",
+  "summary.json": "1ffa92e7bffff2dc2d0cad8248d169643b7f0a3c2229585ff61688d3798aaed7",
+  "removed.npy": "d1ed7466e0bdc173d548b620a4767b0af63eb669040c6b450e1349605cf95e08",
+  "components3.csv": "565ffa5a009458a535c705e949dac985bfff52bbc75d155331a6768e6c52785b"
+ }
+}

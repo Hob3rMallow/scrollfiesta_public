@@ -1,6 +1,6 @@
 {
   "schema": "vesuvius-engine-registry-v1",
-  "updated_utc": "2026-12-21T22:10:20+00:00",
+  "updated_utc": "2026-12-28T05:45:00+00:00",
   "roles": {
     "mesher": {
       "keys": [
@@ -17,7 +17,19 @@
         "engine": "cube_mesh_20261103_bk_v2_vmesh_colourcc",
         "path": "build/engines/cube_mesh_20261103_bk_v2_vmesh_colourcc/cube_mesh.exe",
         "sha256": "44b1aa05dfe2eb0dc623117e8b05e87cecab73f6d51bc411df300ed126748a85"
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "cube_mesh_bk2c_baseline",
+          "path": "build/engines/cube_mesh_bk2c_baseline/cube_mesh.exe",
+          "sha256": "50fa918bfe6c32a8f8464b93601bf45e13a7adc267c452fd0175f35233a9f125"
+        },
+        {
+          "engine": "cube_mesh_bk2c_uncapped",
+          "path": "build/engines/cube_mesh_bk2c_uncapped/cube_mesh.exe",
+          "sha256": "6971fc7bdf4d9e9b1cfc108cde27c1fde8b8e8eb14548f80a25d5153c5ac7b86"
+        }
+      ]
     },
     "grid": {
       "keys": [
@@ -648,9 +660,9 @@
         "--selftest"
       ],
       "record": {
-        "engine": "sheet_assemble_20261221_afgw8b_area90_field45",
-        "path": "build/engines/sheet_assemble_20261221_afgw8b_area90_field45/sheet_assemble.exe",
-        "sha256": "8c6bca90d17757228f19f15ceeec19383fab29ea775f734ba8e4bc138585ca75",
+        "engine": "sheet_assemble_20261226_afgw8b_area90_zones2",
+        "path": "build/engines/sheet_assemble_20261226_afgw8b_area90_zones2/sheet_assemble.exe",
+        "sha256": "92e5a51cdc51ea9a543f4c6b648ce504832c62bc27a06c1f820fccbbd70ce052",
         "capabilities": [
           "chart_area_within10_90_percent",
           "assembly-raw-fibre-axis",
@@ -684,7 +696,19 @@
           "bounded_wave_teams",
           "indexed_leaf_metrics",
           "indexed_contact_split_members",
-          "field_team_serial_walk"
+          "field_team_serial_walk",
+          "layer_numbering_one_solve",
+          "layer_number_table",
+          "layer_prices_from_the_box",
+          "layer_ring_price",
+          "layer_outward_sides",
+          "layer_scan_across_joins",
+          "layer_overlaps_set_aside",
+          "layer_joins_closed_again",
+          "layer_rigid_start",
+          "layer_neighbourhood_fit",
+          "layer_join_ledger",
+          "audit_in_tiles"
         ],
         "chart_min_area_within10_fraction": 0.9,
         "max_rounds": 6
@@ -692,7 +716,51 @@
       "release_policy": {
         "chart_min_area_within10_fraction": 0.9,
         "max_rounds": 6
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "sheet_assemble_20261221_afgw8b_area90_field45",
+          "path": "build/engines/sheet_assemble_20261221_afgw8b_area90_field45/sheet_assemble.exe",
+          "sha256": "8c6bca90d17757228f19f15ceeec19383fab29ea775f734ba8e4bc138585ca75",
+          "capabilities": [
+            "chart_area_within10_90_percent",
+            "assembly-raw-fibre-axis",
+            "fused_cut_case_paths_v2",
+            "proposal_only_assembly",
+            "layer-assembly-proposal-only",
+            "atlas_grouping_front18",
+            "afgw8b_layer_controls_175_257",
+            "assembly_counts_by_loop",
+            "ordered_chart_sweeps",
+            "layer_fit_step_counters",
+            "source_recheck_each_trial",
+            "ordered_group_incidence",
+            "restartable_group_barriers",
+            "restartable_large_fit_steps",
+            "layer_phase_events",
+            "ordered_layer_contacts",
+            "contact_phase_events",
+            "ordered_placement_queue",
+            "timed_group_steps",
+            "finite_trial_barrier",
+            "component_cut_index",
+            "qualification_reuse",
+            "frontal_wave_storage",
+            "wide_substitution",
+            "timed_reweighting_aa",
+            "shared_free_inputs",
+            "journal_trim_children",
+            "regroup_labels",
+            "four_column_updates",
+            "bounded_wave_teams",
+            "indexed_leaf_metrics",
+            "indexed_contact_split_members",
+            "field_team_serial_walk"
+          ],
+          "chart_min_area_within10_fraction": 0.9,
+          "max_rounds": 6
+        }
+      ]
     },
     "asm_ribbon_grow": {
       "adopt": "next_stage",
@@ -764,9 +832,9 @@
         "--selftest"
       ],
       "record": {
-        "engine": "ink_closeup_20261211_fc_speed_4014313d",
-        "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
-        "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
+        "engine": "ink_closeup_20261226_adopt_window_2b52c796",
+        "path": "build/engines/ink_closeup_20261226_adopt_window_2b52c796/ink_closeup.exe",
+        "sha256": "2b52c796a605b5459fb9b433e16e00ca32f745b8816f0a6a9b86b716d5fb130c",
         "capabilities": [
           "closeup_physical_align_v1",
           "closeup_local_global_angular_v1",
@@ -775,9 +843,27 @@
           "closeup_complete_relax_v1",
           "closeup_layer_gate_v1",
           "closeup_stream_ct_default_v1",
-          "closeup_cuda_fit_tile_v1"
+          "closeup_cuda_fit_tile_v1",
+          "closeup_adopt_window_v1"
         ]
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "ink_closeup_20261211_fc_speed_4014313d",
+          "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
+          "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
+          "capabilities": [
+            "closeup_physical_align_v1",
+            "closeup_local_global_angular_v1",
+            "closeup_complete_stage_v1",
+            "closeup_complete_until_gain_v1",
+            "closeup_complete_relax_v1",
+            "closeup_layer_gate_v1",
+            "closeup_stream_ct_default_v1",
+            "closeup_cuda_fit_tile_v1"
+          ]
+        }
+      ]
     },
     "vc_render": {
       "adopt": "next_run",
@@ -1002,9 +1088,9 @@
         "--selftest"
       ],
       "record": {
-        "engine": "ink_closeup_20261211_fc_speed_4014313d",
-        "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
-        "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
+        "engine": "ink_closeup_20261226_adopt_window_2b52c796",
+        "path": "build/engines/ink_closeup_20261226_adopt_window_2b52c796/ink_closeup.exe",
+        "sha256": "2b52c796a605b5459fb9b433e16e00ca32f745b8816f0a6a9b86b716d5fb130c",
         "capabilities": [
           "closeup_physical_align_v1",
           "closeup_local_global_angular_v1",
@@ -1013,9 +1099,27 @@
           "closeup_complete_relax_v1",
           "closeup_layer_gate_v1",
           "closeup_stream_ct_default_v1",
-          "closeup_cuda_fit_tile_v1"
+          "closeup_cuda_fit_tile_v1",
+          "closeup_adopt_window_v1"
         ]
-      }
+      },
+      "alternatives": [
+        {
+          "engine": "ink_closeup_20261211_fc_speed_4014313d",
+          "path": "build/engines/ink_closeup_20261211_fc_speed_4014313d/ink_closeup.exe",
+          "sha256": "4014313d2f554fe757d4f8fc872f79c22b2a464f4570a6fa1da7e060718a2100",
+          "capabilities": [
+            "closeup_physical_align_v1",
+            "closeup_local_global_angular_v1",
+            "closeup_complete_stage_v1",
+            "closeup_complete_until_gain_v1",
+            "closeup_complete_relax_v1",
+            "closeup_layer_gate_v1",
+            "closeup_stream_ct_default_v1",
+            "closeup_cuda_fit_tile_v1"
+          ]
+        }
+      ]
     },
     "closeup_window": {
       "keys": [
@@ -1387,6 +1491,110 @@
           "review_selection",
           "preserved_joins"
         ]
+      }
+    },
+    "atlas_quadribbon": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest-global-ribbon-fit"
+      ],
+      "record": {
+        "engine": "atlas_quadribbon_3e245ce3ed90",
+        "path": "build/engines/atlas_quadribbon_3e245ce3ed90/quadribbon.exe",
+        "sha256": "3e245ce3ed903d49e86720e0a435f21d7a811a9ffe32f33de0738f1741366f78",
+        "capabilities": [
+          "global_ribbon_fit",
+          "fixed_controls"
+        ]
+      }
+    },
+    "closeup_trailfill_export": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "vmesh_tifxyz_20261226_open_cuts_5ee7a074",
+        "path": "build/engines/vmesh_tifxyz_20261226_open_cuts_5ee7a074/vmesh_tifxyz.exe",
+        "sha256": "5ee7a07492ee71c3a329fdcad7a49458ef12a0f266a9ff062b9b43e95d7f0b63",
+        "capabilities": [
+          "physical_grid_continuity_v1",
+          "grid_continuity_repair_v1",
+          "bridge_overlap_open_v1",
+          "tifxyz_release_export_scratch_v1",
+          "open_cut_marks_v1"
+        ]
+      }
+    },
+    "closeup_trailfill": {
+      "adopt": "next_run",
+      "selftest": [
+        "--fill-trails-selftest"
+      ],
+      "record": {
+        "engine": "ink_closeup_20261227_trailfill_d9f33ccb",
+        "path": "build/engines/ink_closeup_20261227_trailfill_d9f33ccb/ink_closeup.exe",
+        "sha256": "d9f33ccba1c07d041504b689e489d9bfd6bdd79c76fc3b630f49aa6ac13e3744",
+        "capabilities": [
+          "closeup_fill_trails_v1",
+          "closeup_cut_marks_v1",
+          "closeup_fill_steps_v1",
+          "trailfill_evidence_v1"
+        ]
+      }
+    },
+    "atlas_augmentation": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "atlas_augmentation_f253bcd791cc",
+        "path": "build/engines/atlas_augmentation_f253bcd791cc/atlas_augmentation.pyz",
+        "sha256": "f253bcd791cc23ca78378f58d36989218bc2d3fcf849004df7503dae681dbd78",
+        "capabilities": [
+          "fixed_f0",
+          "placed_hybrid",
+          "four_phases",
+          "staggered_rim",
+          "curved_inset",
+          "pinned_quadribbon",
+          "observed_only_review",
+          "metric_charts",
+          "bounded_alignment"
+        ]
+      }
+    },
+    "joined_sheet_trailfill": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "joined_sheet_trailfill_e37cfc3e6fe7",
+        "path": "build/engines/joined_sheet_trailfill_e37cfc3e6fe7/joined_sheet_trailfill.pyz",
+        "sha256": "e37cfc3e6fe79625b59020ddc865ec9406ca442b8e9929ed819fb20fcd4af245",
+        "capabilities": [
+          "joined_sheet_repair",
+          "open_banks",
+          "six_node_stencil",
+          "competing_owners",
+          "edit_provenance",
+          "support_classes",
+          "resumable_windows",
+          "registered_prefill"
+        ]
+      }
+    },
+    "surface_prediction": {
+      "adopt": "next_run",
+      "selftest": [
+        "--selftest"
+      ],
+      "record": {
+        "engine": "socratic_atlas_20261216_fast",
+        "path": "build/engines/socratic_atlas_20261216_fast/socratic_atlas.pyz",
+        "sha256": "ca8c305ed33b8e8e68d8ad2fa29f6aadc6acf96bcb1b595eb909639ee008bcd6"
       }
     }
   }

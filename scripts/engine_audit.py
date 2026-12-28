@@ -1421,7 +1421,7 @@ def register_local(src, role=None, path=None, registry=None, hasher=None):
     return out
 
 
-def promote(role, engine, why=None, path=None):
+def promote(role, engine, why=None, path=None, *, seam_plans=None):
     """A candidate (by engine name or path) becomes the record; the old record moves to superseded."""
     path = Path(path or REGISTRY)
     reg = json.loads(path.read_text(encoding='utf-8'))
@@ -1431,6 +1431,16 @@ def promote(role, engine, why=None, path=None):
         raise SystemExit(f'promote: {engine} names {len(hit)} candidates of {role}')
     new = hit[0]
     old = dict(r['record'])
+    proof = None
+    if role in ('asm_ribbon', 'asm_ribbon_assembly', 'asm_ribbon_grow'):
+        if __package__:
+            from .assemble.check_assembly_seams import qualification
+        else:
+            from assemble.check_assembly_seams import qualification
+        # Run every catalog against the executed candidate before changing the registry.
+        proof = qualification(role, new, seam_plans, ROOT / 'configs/assembly_seams', previous=old)
+    elif seam_plans:
+        raise ValueError('Seam plans apply only to assembly or grow releases')
     old['why'] = (old.get('why', '') + f' -- superseded {now_utc()[:10]} by {new.get("engine")}').strip(' -')
     r['candidates'] = [c for c in r.get('candidates', []) if c is not new]
     r['alternatives'] = [c for c in r.get('alternatives', []) if c is not new]
@@ -1438,6 +1448,8 @@ def promote(role, engine, why=None, path=None):
     new.pop('status', None)
     if why:
         new['why'] = why
+    if proof is not None:
+        new['seam_replay'] = proof
     new['promoted_utc'] = now_utc()
     r['record'] = new
     r.setdefault('superseded', []).insert(0, old)
@@ -1696,7 +1708,7 @@ def selftest():
             (jobs / f).unlink()
         for f in jobs.glob('j5_before_adopt_*.json'):
             f.unlink()
-        # a frozen job whose EXP lives outside the repo (the 9.362 um boxes under D:/vesuvius/scrolls, 2026-10-13):
+        # a frozen job whose EXP lives outside the repo (the 9.362 um boxes in separate storage, 2026-10-13):
         # adopt plans and applies with the absolute folder (its plan text used to crash on relative_to(ROOT))
         with ST.scratch('engine_audit_external') as od:
             exp7 = Path(od) / 'jobs' / 'j7'
@@ -1891,6 +1903,8 @@ def main():
     ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--as', dest='as_', default='candidate', choices=['candidate', 'record', 'alternative', 'superseded'])
     ap.add_argument('--why')
+    ap.add_argument('--seam-plan', action='append', type=Path,
+                    help='candidate take-in plan for a seam catalog, repeat for each review scope')
     ap.add_argument('--status')
     a = ap.parse_args()
     if a.selftest:
@@ -1916,7 +1930,7 @@ def main():
         print(f'{len(got)} engine(s) in {"/".join(LOCAL_REGISTRY)}; resolve() now returns them on this machine')
         return 0
     if a.cmd == 'promote':
-        new, old = promote(a.args[0], a.args[1], a.why)
+        new, old = promote(a.args[0], a.args[1], a.why, seam_plans=a.seam_plan)
         print(f'{a.args[0]}: record {old["path"]} -> {new["path"]} (the old one is superseded)')
         return 0
     if a.cmd == 'adopt':

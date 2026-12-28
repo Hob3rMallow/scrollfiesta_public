@@ -379,5 +379,150 @@
     ],
     "profile": "global_closeup.json",
     "revision": "33ac01c4 + the uncommitted tree of the record's build (2026-12-15 03:08:54Z), recovered from its compiler logs and checked object by object (docs/GLOBAL_CLOSEUP.md)"
+  },
+  "atlas_quadribbon_3e245ce3ed90": {
+    "target": "quadribbon",
+    "directory": "atlas_quadribbon",
+    "project": "quadribbon.vcxproj",
+    "revision": "Atlas final fit with fixed controls and geometry checks",
+    "inherits": "quadribbon_repair"
+  },
+  "vmesh_tifxyz_20261226_open_cuts_5ee7a074": {
+    "target": "vmesh_tifxyz",
+    "directory": "trailfill_export",
+    "project": "vmesh_tifxyz.vcxproj",
+    "revision": "Export with open cuts and preserved bank separation",
+    "inherits": "tifxyz"
+  },
+  "ink_closeup_20261226_adopt_window_2b52c796": {
+    "target": "ink_closeup",
+    "directory": "ink_window",
+    "project": "ink_closeup.vcxproj",
+    "revision": "Local adoption windows and chart index construction",
+    "inherits": "ink_closeup"
+  },
+  "ink_closeup_20261227_trailfill_d9f33ccb": {
+    "target": "ink_closeup",
+    "directory": "trailfill",
+    "project": "ink_closeup.vcxproj",
+    "revision": "Two-pass repair with contact evidence, locked walls and cut marks",
+    "inherits": "ink_closeup"
+  },
+  "atlas_augmentation_f253bcd791cc": {
+    "python_sources": [
+      "scripts/selftest_scratch.py",
+      "scripts/wrap_separation/atlas_alignment.py",
+      "scripts/wrap_separation/atlas_augment.py",
+      "scripts/wrap_separation/atlas_augment_test.py",
+      "scripts/wrap_separation/atlas_curved.py",
+      "scripts/wrap_separation/atlas_extra_surface.py",
+      "scripts/wrap_separation/atlas_extra_surface_test.py",
+      "scripts/wrap_separation/atlas_inset.py",
+      "scripts/wrap_separation/atlas_late_fit.py",
+      "scripts/wrap_separation/atlas_local_chart.py",
+      "scripts/wrap_separation/atlas_local_chart_test.py",
+      "scripts/wrap_separation/atlas_mesh_first.py",
+      "scripts/wrap_separation/atlas_mesh_first_test.py",
+      "scripts/wrap_separation/atlas_mesh_sequence.py",
+      "scripts/wrap_separation/atlas_record.py",
+      "scripts/wrap_separation/atlas_reference_review.py"
+    ],
+    "revision": "Mesh F0, constrain Atlas observations by the placed hybrid, fit with a pinned native quadribbon"
+  },
+  "joined_sheet_trailfill_e37cfc3e6fe7": {
+    "python_sources": [
+      "scripts/assemble/joined_audit.py",
+      "scripts/assemble/joined_main.py",
+      "scripts/assemble/joined_sheet_trailfill.py",
+      "scripts/assemble/sheet_trail_grid.py",
+      "scripts/assemble/sheet_trail_guard.py",
+      "scripts/assemble/sheet_trail_plan.py",
+      "scripts/assemble/sheet_trail_prefill.py",
+      "scripts/assemble/sheet_trail_publish.py",
+      "scripts/assemble/sheet_trail_registered.py",
+      "scripts/assemble/sheet_trail_render.py",
+      "scripts/assemble/sheet_trail_run.py",
+      "scripts/assemble/sheet_trail_test.py",
+      "scripts/first_letters/trailfill_guard.py",
+      "scripts/first_letters/trailfill_qualify.py"
+    ],
+    "revision": "Joined-sheet repair with optional registered inputs and the public intake adapter",
+    "source_sha256": "e37cfc3e6fe79625b59020ddc865ec9406ca442b8e9929ed819fb20fcd4af245"
+  },
+  "sheet_assemble_20261226_afgw8b_area90_zones2": {
+    "target": "sheet_assemble",
+    "directory": "assembly_zones",
+    "project": "sheet_assemble.vcxproj",
+    "needs": [
+      "metis"
+    ],
+    "revision": "afgw8b area90 zones2, per-chart stretch check and six grow/join rounds",
+    "deps_overlay": [
+      "taucs"
+    ],
+    "inherits": "asm_ribbon_assembly",
+    "source_archive_sha256": "a08e3581f3070e53b48f53c379206cdfba20931c413d4d8f7dd42d24ca3a660b",
+    "linux_aarch64_record_sha256": "62cb3da6d96d06f893672f6016aab57686617c2bca4e6adfeae4410f3e70ac1a"
+  },
+  "cube_mesh_bk2c_baseline": {
+    "target": "cube_mesh",
+    "directory": "mesher_rank20",
+    "project": "cube_mesh.vcxproj",
+    "inherits": "mesher",
+    "shared": "mesher_recut",
+    "revision": "PHerc0139 BK overlap recut, baseline"
+  },
+  "cube_mesh_bk2c_uncapped": {
+    "target": "cube_mesh",
+    "directory": "mesher_all",
+    "project": "cube_mesh.vcxproj",
+    "inherits": "mesher",
+    "shared": "mesher_recut",
+    "revision": "PHerc0139 BK overlap recut, uncapped"
+  },
+  "socratic_atlas_20261216_fast": {
+    "archive_root": "engines/surface_prediction/",
+    "python_sources": [
+      "engines/surface_prediction/LICENSE",
+      "engines/surface_prediction/NOTICE",
+      "engines/surface_prediction/__main__.py",
+      "engines/surface_prediction/check_engine.py",
+      "engines/surface_prediction/crossres_pred/__init__.py",
+      "engines/surface_prediction/crossres_pred/losses.py",
+      "engines/surface_prediction/crossres_pred/mirror_state.py",
+      "engines/surface_prediction/crossres_pred/model.py",
+      "engines/surface_prediction/crossres_pred/pathmap.py",
+      "engines/surface_prediction/crossres_pred/policy.py",
+      "engines/surface_prediction/crossres_pred/resample.py",
+      "engines/surface_prediction/crossres_pred/schema.py",
+      "engines/surface_prediction/crossres_pred/voxel/__init__.py",
+      "engines/surface_prediction/crossres_pred/voxel/coarse_teacher_atlas.py",
+      "engines/surface_prediction/crossres_pred/voxel/grid_inference.py",
+      "engines/surface_prediction/crossres_pred/voxel/growth_sentinels.py",
+      "engines/surface_prediction/crossres_pred/voxel/inference.py",
+      "engines/surface_prediction/crossres_pred/voxel/io.py",
+      "engines/surface_prediction/crossres_pred/voxel/medial.py",
+      "engines/surface_prediction/crossres_pred/voxel/medial_bridges.py",
+      "engines/surface_prediction/crossres_pred/voxel/model.py",
+      "engines/surface_prediction/crossres_pred/voxel/patches.py",
+      "engines/surface_prediction/crossres_pred/voxel/registration.py",
+      "engines/surface_prediction/crossres_pred/voxel/registration_evidence.py",
+      "engines/surface_prediction/crossres_pred/voxel/resources.py",
+      "engines/surface_prediction/crossres_pred/voxel/schema.py",
+      "engines/surface_prediction/crossres_pred/voxel/scrollfiesta_metrics.py",
+      "engines/surface_prediction/crossres_pred/voxel/teacher.py",
+      "engines/surface_prediction/crossres_pred/voxel/teacher_model.py",
+      "engines/surface_prediction/socratic_method/__init__.py",
+      "engines/surface_prediction/socratic_method/atlas/__init__.py",
+      "engines/surface_prediction/socratic_method/atlas/data.py",
+      "engines/surface_prediction/socratic_method/atlas/engine.py",
+      "engines/surface_prediction/socratic_method/atlas/models.py",
+      "engines/surface_prediction/socratic_method/atlas/morph.py",
+      "engines/surface_prediction/socratic_method/atlas/predict_core.py",
+      "engines/surface_prediction/socratic_method/atlas/predict_pair.py",
+      "engines/surface_prediction/socratic_method/atlas/recover.py",
+      "engines/surface_prediction/socratic_method/atlas/repair.py"
+    ],
+    "revision": "Socratic Method F0 and Atlas prediction, selection and trace repair"
   }
 }

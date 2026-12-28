@@ -72,11 +72,16 @@ def main():
     export.add_argument("run", type=Path)
     export.add_argument("destination", type=Path)
     export.add_argument("--prefix", required=True, help="unique group name, e.g. sf_trial01")
+    demo = sub.add_parser("guard-demo", help="test CT sampling where two surfaces overlap (NumPy and tifffile)")
+    demo.add_argument("destination", type=Path, help="new directory for demo inputs and screened CT")
     args = ap.parse_args()
     try:
         if args.action in ("setup", "doctor"):
             _, digests = engines(args.action == "setup")
             print(f"Verified {len(digests)} local geometry engines.")
+        elif args.action == "guard-demo":
+            subprocess.run([sys.executable, "-B", str(ROOT / "scripts/reader_guard/demo.py"),
+                            str(args.destination)], check=True)
         elif args.action == "vc3d":
             publish(args.run, args.destination, args.prefix)
         else:

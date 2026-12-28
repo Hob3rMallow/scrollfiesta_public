@@ -29,6 +29,24 @@ stitching increased fragmentation.
 · [Annotate](docs/WORKSTATION.md)
 · [Documentation map](docs/README.md)
 
+## Check which sheet the ink reader samples
+
+On PHerc0139, a mesh face was 1.28 voxels from the human reference, yet the
+reader sampled CT 11.83 voxels away. [Open six paired comparisons](examples/reader_guard/README.md)
+to see the CT and the same scanner slice before and after screening. On 38
+public surfaces the combined check withheld 4,621 of 4,677 severe disagreements
+and 0.32% of aligned controls. It leaves ambiguous areas blank.
+
+Try the two-sheet example without model weights or a native build. Use a new
+output directory each time.
+
+```sh
+python -m pip install -r scripts/reader_guard/requirements.txt
+python fiesta.py guard-demo output/reader-guard
+```
+
+[Screen your own CT](scripts/reader_guard/README.md) · [Surface recovery and hole repair](docs/PHERC0139.md)
+
 ## Why trace a sheet in 3D?
 
 The Herculaneum scrolls preserve writing inside rolls of carbonized papyrus

@@ -1,0 +1,5 @@
+method,all_valid_excluded,sample_excluded,far_withheld,far_remaining,aligned_withheld,aligned_retained
+Original,0,0,0,4677,0,1918649
+Edge length only,5133611,3044,557,4120,328,1918321
+Competing faces only,34384535,17101,4607,70,6012,1912637
+Both checks,34865233,17507,4621,56,6130,1912519

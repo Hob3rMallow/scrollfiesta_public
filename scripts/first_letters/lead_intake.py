@@ -824,6 +824,55 @@ def finish_intake(scroll, aprefix, sheet, names):
     return rc
 
 
+def joined_spec(job_path, review_layout, rec):
+    """Apply the pinned engine to direct grow/join and composed ribbon exports."""
+    layout = Path(review_layout)
+    spec = os.environ.get('VESUVIUS_RUN_SPEC')
+    source = Path(spec) if spec else (ROOT / job_path).parent / 'plan.json'
+    plan = read(source) if source.is_file() else {}
+    if rec.get('renderer') == 'global_closeup_layers':
+        if 'registered_patches' in plan:
+            raise ValueError('Registered patches require the original joined-sheet block grid')
+        return None
+    if not plan.get('joined_reimport'):
+        if not (layout / 'ribbon_layout.json').is_file():
+            if 'registered_patches' in plan or (plan.get('piece_grow') and not plan.get('fuse')):
+                raise ValueError('Missing joined layout')
+            return None
+        ribbon = read(layout / 'ribbon_layout.json')
+        if not (ribbon.get('composed') or (layout / 'segment_compose.json').exists() or
+                plan.get('piece_grow') or (layout / 'piece_grow.json').exists()):
+            if 'registered_patches' in plan:
+                raise ValueError('Registered patches require a joined layout')
+            return None
+    if not plan.get('job_config') or not (ROOT / job_path).samefile(plan['job_config']):
+        raise ValueError('Joined ribbon intake requires its own pinned take-in plan')
+    if not Path(plan['review_dir']).samefile(layout):
+        raise ValueError('The joined plan and the intake use different layouts')
+    import engine_audit
+    engine = engine_audit.resolve('joined_sheet_trailfill', run_spec=str(source))
+    return source, plan, engine
+
+
+def joined_inputs(spec, out, ledger, report, context):
+    from workspace_lock import write_text_durable
+    source, plan, engine = spec
+    request = out / 'joined_request.json'
+    payload = dict(plan=str(source.resolve()), closeup=context, ledger=str(ledger), report=str(report))
+    if 'registered_patches' in plan:
+        payload['registered_patches'] = plan['registered_patches']
+    write_text_durable(request, json.dumps(payload, indent=1))
+    subprocess.run([str(PY), '-Bu', engine['path'], 'ensure', request], cwd=ROOT, check=True)
+    receipt = read(out / 'joined_ready.json')
+    if receipt['engine'] != engine['sha256'] or receipt['sheet'] != plan['sheet']:
+        raise ValueError('Repair receipt is for a different sheet or engine')
+    if 'registered_patches' in plan:
+        link = receipt.get('identity', {}).get('registration', {})
+        if link.get('evidence') != plan['registered_patches']['sha256'] or 'registered' not in receipt:
+            raise ValueError('Repair skipped the pinned patches or used different evidence')
+    return Path(receipt['ledger']), Path(receipt['report'])
+
+
 def annotator_main(job_path, job, prefix, box, sheet, aprefix, overlays, targets, review_layout):
     """The annotator-first intake (2026-10-13, user: "get rid of the big CT TIFF and just do the annotator strips first?
     and then ink the annotator strips separately?" -> "Do it."): the ink run's --annotator-prep (exports, renders,
@@ -861,12 +910,17 @@ def annotator_main(job_path, job, prefix, box, sheet, aprefix, overlays, targets
         if rc != 0 or not (out / f'{tl}_layers_report.json').exists():
             raise SystemExit(f'sheet_from_blocks.py exit {rc} (see {log})')
     print(f'[{now()}] sheet volume and mask from {rec["blocks"]} blocks ({time.time() - t0:.0f}s)', flush=True)
-    led = read(plan_led)
     report_path = out / f'{tl}_layers_report.json'
+    repair = joined_spec(job_path, review_layout, rec)
+    closeup = closeup_context(job, review_layout, read(cfg_path))
+    if repair:
+        if repair[1]['sheet'] != sheet:
+            raise ValueError('The joined repair plan belongs to a different sheet')
+        plan_led, report_path = joined_inputs(repair, out, plan_led, report_path, closeup)
+    led = read(plan_led)
     report = read(report_path)
     inputs = dict(volume=rel(Path(report['zarr']) / '0'), mask=rel(report.get('mask') or out / f'{tl}_layers_mask.tif'),
                   report=rel(report_path), strip_ledger=rel(plan_led))
-    closeup = closeup_context(job, review_layout, read(cfg_path))
     with WsLock():
         cfg = read(ANNOTATE)
         changed = False

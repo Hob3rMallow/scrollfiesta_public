@@ -21,3 +21,7 @@ examples/first_mesh/**/*.tif -text
 examples/first_mesh/*.zip -text
 integrations/vc3d/VC3D.patch text eol=lf
 docs/december-*.csv text eol=crlf
+
+# Keep the evidence readable from the offline viewer on every platform.
+examples/reader_guard/figures/*.png -text
+examples/reader_guard/results/*.csv text eol=lf

@@ -60,7 +60,12 @@ def platform_key():
 def prepare(spec, dest):
     variant = HERE / spec["directory"]
     overlay = spec.get("platform_overlays", {}).get(platform_key())
-    roots = [variant, HERE / "base", ROOT]
+    roots = [variant]
+    if "shared" in spec:
+        roots.append(HERE / spec["shared"])
+    if "inherits" in spec:
+        roots.append(HERE / spec["inherits"])
+    roots.extend([HERE / "base", ROOT])
     if overlay:
         roots.insert(0, variant / overlay)
     dest.mkdir(parents=True, exist_ok=True)
@@ -203,6 +208,11 @@ def build(role, prepare_only=False, register=False, cmake_args=(), engine_name=N
         raise SystemExit(f"{engine} is not a recipe build; only the role's record builds from the shared tree")
     if role == "vc_render":
         exe = villa_renderer(spec, prepare_only, cmake_args)
+        if prepare_only:
+            return
+    elif "python_sources" in spec:
+        import augmentation
+        exe = augmentation.build(role, record, spec, prepare_only)
         if prepare_only:
             return
     elif role == "ink_model":

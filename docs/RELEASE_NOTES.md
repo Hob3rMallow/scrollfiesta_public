@@ -2,6 +2,16 @@
 
 ## December 2026 update
 
+- [Check the CT reader](../examples/reader_guard/README.md) on two overlapping
+  sheets. Inspect six comparisons from PHerc0139 and reconcile 38 human
+  reference surfaces, eight mesh replays and 177,778 paired ink marks.
+- [Recover missing surfaces](PHERC0139.md) with an optional uncapped extraction,
+  paired Socratic and Atlas predictions, measured controls and a final
+  quadribbon fit. The output is a review supplement.
+- Build the updated layer assembly and windowed close-up engines. The
+  joined-sheet intake verifies hole repair and competing face masks before
+  registering a derived reader. Keep the source volume and plan for replay.
+
 - Rebuild whole sheets as [Global close-ups](GLOBAL_CLOSEUP.md). The
   `global_closeup` record attaches small pieces and joins qualifying sheets
   while keeping every original triangle. Its last pass joins intact groups
@@ -19,7 +29,7 @@
 - Rebuild and score [six boundary comparisons](DECEMBER.md) on two scans.
   The full-size recorded jobs and their calibration requirements are unchanged.
 - [Test the release with an independent operator](FIELD_TEST.md).
-- The 53 engine roles resolve to 51 records. The new records cover the
+- The 59 engine roles resolve to 57 records. The new records cover the
   grow-join assembler with parallel layer grouping and growth threads off the
   Windows heap lock (`asm_ribbon`), its opt-in layer-assembly and grow-only
   builds (`asm_ribbon_assembly`, `asm_ribbon_grow`), the ridge grower

@@ -63,3 +63,15 @@ no current build includes them.
 | GKlib | Apache-2.0 with component-specific terms. [License inventory](deps/src/gklib-3b7d61b/LICENSES.md) | METIS support library |
 | LEMON 1.3.1 | Boost Software License 1.0 with per-file notices. [License](deps/src/lemon-1.3.1/LICENSE) | Graph algorithms in recorded engines |
 | Exact metric arithmetic | Attene predicate backend. [Provenance](deps/metric_exact/README.md) | Geometric predicates |
+
+## Socratic Method surface prediction
+
+The [paired prediction engine](engines/surface_prediction/) includes the runtime
+modules from The Socratic Method and its accompanying cross-resolution inference
+code. The [upstream notice](engines/surface_prediction/NOTICE) and
+[Apache License 2.0](engines/surface_prediction/LICENSE) accompany the sources.
+The public recipe selects the inference dependencies and rebuilds their archive.
+The pretrained models, upstream model implementations and scan volumes are
+separate inputs. The example panels in [PHerc0139](examples/reader_guard/)
+derive from Vesuvius Challenge scans and human segmentations, subject to their
+source terms.

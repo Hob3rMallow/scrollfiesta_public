@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When the reader samples another sheet · PHerc0139</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e3b;background:#f8f7f3;font:17px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:1330px;padding:30px 4vw 48px;margin:auto}
+header{display:flex;justify-content:space-between;border-bottom:1px solid #b7c2c3;gap:10px;flex-wrap:wrap;padding-bottom:10px;letter-spacing:.09em;font-weight:650;font-size:.76rem;color:#20625d}
+h1{font:normal clamp(33px,4.7vw,63px)/1.04 Georgia,serif;letter-spacing:-.03em;margin:26px 0 18px;max-width:1050px}h2{margin:28px 0 6px;font-size:1.23rem}p{max-width:84ch;margin:8px 0 15px}
+.numbers{background:#132f3c;color:white;border-radius:7px;display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 24px;gap:16px;padding:16px 24px;font-size:15px}.numbers b{color:#88dfcb;display:block;font-size:30px;line-height:1.2;letter-spacing:-.02em}.numbers small{display:block;color:#cededc}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:16px}th,td{text-align:right;border-bottom:1px solid #ccdad8;padding:8px}td:first-child,th:first-child{text-align:left}th{font-size:14px}tr:last-child td{background:#dfede8;font-weight:600}.scroll{overflow:auto}
+button{padding:9px 13px;color:inherit;background:transparent;font:inherit;font-size:15px;border:1px solid #93aba9;border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:#185f5b;color:white;border-color:#185f5b}button:hover{border-color:#143a3c;box-shadow:0 1px 3px #668d8855}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0}.small,footer{color:#3d525d;font-size:15px;max-width:99ch}
+figure{margin:16px 0;background:white;border:1px solid #b7c2c3;box-shadow:0 6px 24px #113b4510}img{width:100%;height:auto;display:block}
+figcaption{padding:13px 20px;border-top:1px solid #d5dedd;color:#243f47}a{color:#065f53;text-underline-offset:3px}footer{border-top:1px solid #b7c2c3;margin-top:30px;padding-top:15px}
+@media(max-width:720px){.numbers{grid-template-columns:1fr;gap:14px}.numbers b{font-size:26px}main{padding:20px 12px}table{font-size:14px}th,td{padding:5px}button{font-size:14px}figcaption{padding:9px}body{font-size:16px}}
+@media print{nav{display:none}figure,table{break-inside:avoid}body{font-size:12pt}}
+figure.zoomed{overflow:auto}figure.zoomed img{width:auto;max-width:none}#zoom{cursor:zoom-in}figure.zoomed #zoom{cursor:zoom-out}
+</style>
+</head>
+<body>
+<main>
+<header><span>VESUVIUS CHALLENGE &nbsp; / &nbsp; PHerc0139</span><span>VOLUME 20260102150214 &nbsp; · &nbsp; 9.596 µm</span></header>
+<h1>When the mesh is close but the reader samples another sheet</h1>
+<p>Two surfaces can share flat coordinates. One may win the export even though the intended surface is still in the mesh. We replay the candidate faces and check the six nodes used by the CT renderer before sending a profile to the ink model.</p>
+<div class="numbers">
+<div><b>98.80%</b>of severe mismatches withheld<small>4,621 of 4,677 reference samples</small></div>
+<div><b>0.32%</b>of aligned controls withheld<small>6,130 of 1,918,649 reference samples</small></div>
+<div><b>0.85%</b>of active reader cells masked<small>34,865,233 of 4,100,935,999 cells</small></div>
+</div>
+<h2>Inspect the original CT and the same XY slice</h2>
+<p class="small">Select a case. The first example shows an apparently smooth surface. At the marked point the nearest face is 1.28 voxels from the reference, yet the CT centre is 11.83 voxels away. Select the figure to inspect it at full resolution.</p>
+<nav id="choices" aria-label="Example"></nav>
+<figure><a id="zoom" href="figures/L69_owner.png"><img id="example" src="figures/L69_owner.png" alt="Original and masked CT with reference surface and corresponding XY sections for line 69"></a>
+<figcaption id="caption" aria-live="polite">The wrong sheet can be locally smooth. The owner check finds the interior of the contested patch.</figcaption></figure>
+<p class="small">We selected the three lines with the most severe disagreements. For each line we show the upper median distance in two groups, one where only the owner check fired and one where both checks fired. These difficult crops illustrate the mechanism. They do not estimate how often it occurs.</p>
+<h2>What each check contributes</h2>
+<div class="scroll"><table><thead><tr><th>Method</th><th>Severe withheld</th><th>Severe left</th><th>Aligned withheld</th></tr></thead>
+<tbody>
+<tr><td>Original reader</td><td>0</td><td>4,677</td><td>0</td></tr>
+<tr><td>Edge length only</td><td>557</td><td>4,120</td><td>328</td></tr>
+<tr><td>Competing faces only</td><td>4,607</td><td>70</td><td>6,012</td></tr>
+<tr><td>Both checks</td><td>4,621</td><td>56</td><td>6,130</td></tr>
+</tbody></table></div>
+<p>We checked 2,650,221 systematic positions on 38 public reference surfaces in one scan. Of those, 1,940,482 had a valid reader address and a mesh triangle within three voxels. We counted a severe mismatch when the sampled CT centre was more than six voxels from the reference at one of those addresses.</p>
+<p>The combined check caught more severe disagreements on every reference surface than the edge check alone. It caught at least 95% on 36 of 38 surfaces. The lowest rate was 54 of 58 on w045. The largest share of aligned controls withheld on any one surface was 1.11% on w036.</p>
+<p>An aligned control had a CT centre within three voxels and an absolute normal cosine of at least 0.8. A face conflict or an adjacent step exceeding 4.5 voxels triggers exclusion. The guard uses no reference labels. The independent unit for the full mask is a reader cell. Reference positions can share a cell.</p>
+<h2>What remains unresolved</h2>
+<p>Masking removes suspect CT profiles from the derived data. It cannot recover a missing layer or decide which competing face should be read. It can remove correct samples as well, particularly on line 72. The comparison does not measure a gain in legible text.</p>
+<p class="small">The portable implementation matched the native decisions on 837,941 active crop cells. This is an implementation check on six crops, separate from the reference comparison above.</p>
+<footer>Source data from the <a href="https://scrollprize.org/data_browser">Vesuvius Challenge</a> and the <a href="https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/index.html#PHerc0139/segments/">PHerc0139 segmentation team</a>. The human panel uses its own grid orientation. Orange contours show the reader surface and green shows the reference.</footer>
+</main>
+<script>
+const cases=[
+['L69_owner','69 · smooth','The wrong sheet can be locally smooth. The owner check finds the interior of the contested patch.'],
+['L69_both','69 · long edge','A 16.73-voxel edge also catches this switch. The face test covers more than the boundary.'],
+['L72_owner','72 · smooth','The CT centre is 17.94 voxels away despite a longest edge of only 1.00 voxel. The check withholds two thirds of this crop.'],
+['L72_both','72 · long edge','A costly decision. The check withholds 137,980 of 153,436 active addresses. This region needs new ownership decisions before it can be read.'],
+['L74_owner','74 · smooth','On w030 the nearest face is 1.38 voxels away and the reader centre is 8.99 voxels away. Nearly all the rejection here comes from checking faces.'],
+['L74_both','74 · long edge','On w031 the nearest triangle is 0.33 voxel from the reference, while the actual CT centre is 8.69 voxels away.']
+];
+const images={};
+document.querySelector('#zoom').onclick=e=>{e.preventDefault();document.querySelector('figure').classList.toggle('zoomed')};
+function display(i){
+ const [key,label,copy]=cases[i],src=images[key]||'figures/'+key+'.png';
+ const img=document.querySelector('#example');
+ img.src=src; img.alt='CT, surface and XY comparison for line '+label;
+ document.querySelector('#zoom').href=src;
+ document.querySelector('#caption').textContent=copy;
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+}
+cases.forEach((a,i)=>{const b=document.createElement('button');b.textContent=a[1];b.onclick=()=>display(i);document.querySelector('nav').appendChild(b)});
+display(0);
+</script>
+</body>
+</html>

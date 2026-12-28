@@ -12,6 +12,8 @@ the independent runs we still need.
 | Document | Use it for |
 |---|---|
 | [`README.md`](../README.md) | Project overview, build instructions, quick start, and repository map. |
+| [PHerc0139](PHERC0139.md) | Mesh recovery, Atlas fitting, joined-sheet repair and comparisons to human surfaces and ink. |
+| [CT sampling check](../examples/reader_guard/README.md) | Run the two-sheet demo and inspect six real cases. |
 | [`PIPELINE.md`](PIPELINE.md) | Supported whole-scroll stages and required run artifacts. |
 | [`DECOUPLE.md`](DECOUPLE.md) | The untangler (November 2026): decoupling touching wraps in the prediction grid before meshing. |
 | [`SHEET_ASSEMBLY.md`](SHEET_ASSEMBLY.md) | The native sheet assembler (September 2026): stages, configuration, artifacts and finishing tools. |
