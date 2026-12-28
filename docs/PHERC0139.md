@@ -1,5 +1,6 @@
 # PHerc0139 from surface prediction to CT sampling
 
+[Follow the line 69 path and compare three scrolls](../examples/papyrus_paths/README.md) ·
 [Inspect the six CT comparisons](../examples/reader_guard/README.md) ·
 [Run the two-sheet demo](../scripts/reader_guard/README.md) ·
 [Fit additional surfaces](../scripts/wrap_separation/ATLAS_AUGMENT.md)

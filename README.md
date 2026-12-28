@@ -1,5 +1,9 @@
 # ScrollFiesta
 
+[**See the three-scroll results**](examples/papyrus_paths/README.md) ·
+[Offline viewer](examples/papyrus_paths/OPEN.html) ·
+[92 winding constraints for review](examples/papyrus_paths/same_winding.json)
+
 **Make a papyrus segment you can open in VC3D.** Start with a surface prediction.
 Export a flat grid whose points still tell you where to look in the original CT.
 
@@ -28,6 +32,21 @@ stitching increased fragmentation.
 · [Read ink](models/main_p30m/README.md)
 · [Annotate](docs/WORKSTATION.md)
 · [Documentation map](docs/README.md)
+
+## Follow papyrus through damage on three scrolls
+
+On 50 large pieces from PHerc0139, PHerc0175A and PHerc0257, a path through
+occupied tiles spanned at least 20 mm on all 50. A straight row reached that
+far on 27. Open the [results and limitations](examples/papyrus_paths/README.md)
+or download the folder and open [the viewer](examples/papyrus_paths/OPEN.html).
+Switch between flattened fibres, the scanner slice and predicted ink.
+
+[![Three scrolls with matching CT sections and mesh paths](examples/papyrus_paths/three-scrolls.jpg)](examples/papyrus_paths/README.md)
+
+The PHerc0139 mesh preserved nearly the same ink F1 as the public grid at
+177,778 paired sites. We found 19 local reference discontinuities on its
+longest path. The [92 exported stretches](examples/papyrus_paths/runs.csv)
+exclude the uncertain transitions and use the human references for selection.
 
 ## Check which sheet the ink reader samples
 

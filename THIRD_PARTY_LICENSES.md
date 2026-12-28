@@ -64,6 +64,14 @@ no current build includes them.
 | LEMON 1.3.1 | Boost Software License 1.0 with per-file notices. [License](deps/src/lemon-1.3.1/LICENSE) | Graph algorithms in recorded engines |
 | Exact metric arithmetic | Attene predicate backend. [Provenance](deps/metric_exact/README.md) | Geometric predicates |
 
+## Three-scroll evidence
+
+The [path study](examples/papyrus_paths/) contains examples derived from
+[Vesuvius Challenge data](https://scrollprize.org/data_browser), including
+scanner crops, profiles, human reference comparisons and labels. Their source
+terms continue to apply. The study's Python and browser code uses the repository
+MIT license. NumPy, SciPy, tifffile and imagecodecs are separate runtime installs.
+
 ## Socratic Method surface prediction
 
 The [paired prediction engine](engines/surface_prediction/) includes the runtime

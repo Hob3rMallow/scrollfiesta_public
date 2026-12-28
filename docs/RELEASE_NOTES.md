@@ -2,6 +2,9 @@
 
 ## December 2026 update
 
+- [Trace a path across damaged papyrus](../examples/papyrus_paths/README.md)
+  on three scrolls. Replay 50 routes, inspect the 19 flagged PHerc0139
+  transitions and test 92 separate point collections with public reference support.
 - [Check the CT reader](../examples/reader_guard/README.md) on two overlapping
   sheets. Inspect six comparisons from PHerc0139 and reconcile 38 human
   reference surfaces, eight mesh replays and 177,778 paired ink marks.

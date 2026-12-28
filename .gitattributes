@@ -25,3 +25,8 @@ docs/december-*.csv text eol=crlf
 # Keep the evidence readable from the offline viewer on every platform.
 examples/reader_guard/figures/*.png -text
 examples/reader_guard/results/*.csv text eol=lf
+examples/papyrus_paths/** text eol=lf
+examples/papyrus_paths/**/*.jpg -text
+examples/papyrus_paths/*.jpg -text
+examples/papyrus_paths/*.png -text
+examples/papyrus_paths/*.npz -text

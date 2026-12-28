@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Across three scrolls · ScrollFiesta</title>
+<style>
+:root{color-scheme:light;--bg:#f7f5ef;--fg:#132d32;--mute:#49666a;--teal:#006c63;--rule:#c9d5cd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.52 system-ui,sans-serif}
+main{max-width:1420px;padding:20px clamp(16px,4vw,68px) 52px;margin:auto}
+nav,.bar,.controls,.pair{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--rule);padding-bottom:14px;font-size:14px}
+b,summary{font-weight:660}a{color:var(--teal);text-underline-offset:3px}
+nav strong,.eyebrow{font-size:.82rem;color:var(--teal);letter-spacing:.12em;text-transform:uppercase;font-weight:750}
+h1,h2{font:normal clamp(30px,4vw,54px)/1.12 Georgia,serif;letter-spacing:-.025em;margin:.52em 0 .23em}
+h2{font-size:clamp(26px,3vw,40px)}
+p{margin:6px 0 16px;max-width:89ch}
+select,button{font:inherit;font-weight:600;background:transparent;border:1px solid #71918b;border-radius:5px;color:var(--fg);padding:.43em .72em;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--teal);color:white}
+.controls{justify-content:flex-start;gap:9px}label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+input{accent-color:var(--teal)}input[type=range]{flex:1;min-width:100px}
+.pair{align-items:flex-start;display:grid;grid-template-columns:1.5fr 1fr;gap:20px;margin:12px 0}
+figure{margin:0;min-width:0}.frame{position:relative;line-height:0;background:#132d32}
+img,canvas{width:100%;display:block}canvas,.layer{position:absolute;inset:0;pointer-events:none}
+[hidden]{display:none!important}
+figcaption,small,.small{font-size:.9rem;color:var(--mute)}
+figcaption{padding:7px 0}section{border-top:1px solid var(--rule);padding:28px 0;margin-top:24px}
+#map{position:static;background:#edece6;cursor:crosshair;pointer-events:auto;height:54px}
+#step{font:15px ui-monospace,monospace}
+#where{font-size:.96rem;font-variant-numeric:tabular-nums;padding:8px 0}
+#status{padding:7px 0;color:var(--teal);font-weight:650}
+#status.warn{color:#994119}
+#legend{margin:7px 0;font-size:.86rem}.swatch{display:inline-block;border-radius:2px;width:.8em;height:.8em;margin:0 4px 0 12px}
+section table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-bottom:16px}
+td,th{border-bottom:1px solid var(--rule);text-align:right;padding:10px}
+th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mute)}
+#marks{opacity:.85}
+#routeCtl{margin:24px 0 15px}
+#ring{width:6%;height:6%;position:absolute;left:47%;top:47%;border:3px solid #2effcd;box-shadow:0 0 2px #132d32;border-radius:100%}
+@media(max-width:760px){.pair{grid-template-columns:1fr;gap:5px}.bar{justify-content:flex-start}td,th{padding:6px 3px;font-size:.85rem}button,select{font-size:.93rem}main{padding-top:14px}#step{font-size:13px}}
+</style>
+<main>
+<nav><strong>ScrollFiesta &nbsp; / &nbsp; December 2026</strong>
+<div><a href="#ink">Ink check</a> &nbsp; <a href="#pieces">50 pieces</a> &nbsp; <a href="README.md">Methods</a></div></nav>
+<h1>Following papyrus through gaps and folds</h1>
+<p>Pick a stop on a mesh path. The circles mark the same location on the flattened piece and in the scanner. Switch to ink to see the model prediction at that location.</p>
+<div class="bar" id="routeCtl">
+<div class="controls">
+<select id="scroll" aria-label="Specimen">
+<option value="139">PHerc0139 · line 69</option>
+<option value="175">PHerc0175A · line 14</option>
+<option value="257">PHerc0257 · line 1</option>
+<option value="257cu">PHerc0257 · close-up</option>
+</select>
+<select id="filter" aria-label="Which stops">
+<option value="normal">Survey stops</option><option value="flags">19 transitions to review</option></select>
+</div>
+<div class="controls">
+<button id="ct" aria-pressed="true">Fibres</button><button id="prob" aria-pressed="false">Ink score</button>
+<label><input type="checkbox" id="overlay" checked>Path</label></div>
+</div>
+<div class="pair">
+<figure><div class="frame"><img id="sheet" width="768" height="512" style="height:auto" alt="Unrolled sheet">
+<canvas id="line" width="1536" height="1024"></canvas></div><figcaption id="flatNote"></figcaption></figure>
+<figure><div class="frame"><img id="xy" width="416" height="416" style="height:auto" alt="Raw transverse CT"><div id="ring"></div></div>
+<figcaption id="slice"></figcaption></figure>
+</div>
+<div class="bar"><button id="prev" aria-label="Previous stop">←</button><input type="range" min="0" id="move" aria-label="Survey stop"><button id="next" aria-label="Next stop">→</button><span id="step"></span></div>
+<output id="where" style="display:block"></output>
+<canvas id="map" width="2048" height="96" aria-label="Path overview and human support"></canvas>
+<div id="legend"></div>
+<div id="status" role="status"></div>
+<small id="note"></small>
+<section id="ink">
+<div class="eyebrow">PHerc0139 &nbsp; / &nbsp; A separate ink test</div>
+<h2>Does the registration preserve the strokes?</h2>
+<p>These are selected details from other positions on line 69. Only the first has a label overlay. Its marks come from the public supervision mask. Unmarked pixels remain unscored.</p>
+<div class="controls" style="margin:16px 0">
+<select id="detail" aria-label="Ink crop">
+<option value="1">Labelled crop · w044</option><option value="2">Earlier column · x 88,128</option><option value="3">Later column · x 146,944</option>
+</select>
+<label><input type="checkbox" id="marked" checked>Show labels</label>
+</div>
+<div class="pair" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))">
+<figure><div class="frame"><img id="inkDetail" alt="Predicted ink, dark means higher score"><img class="layer" id="marks" src="labels.png" alt="Comparison with supplied labels"></div><figcaption>Predicted ink · darker means higher model score</figcaption></figure>
+<figure><img id="ctDetail" alt="Corresponding flat CT"><figcaption>Same window · flattened CT</figcaption></figure>
+</div>
+<p id="key"><b style="color:#007763">● True ink</b> &nbsp; <b style="color:#a32d1e">● False positive</b> &nbsp; <b style="color:#925405">● Missed ink</b> &nbsp; <b style="color:#2a5f84">● True negative</b></p>
+<p>At 101,247 paired locations on this line, ink F1 was <b>0.7662</b> on the mesh and <b>0.7659</b> on the public grid. On 95,730 locations with valid controls on both sides, shifting the reader by 128 pixels left or right dropped F1 from 0.7721 to 0.4746 or 0.4467. <a href="ink.csv">Inspect the score counts</a>.</p>
+</section>
+<section id="pieces">
+<div class="eyebrow">The full comparison</div>
+<h2>How much can a route span?</h2>
+<p>Median horizontal span in millimetres for the largest pieces by planned cell count. All methods use the same screened grids. The inset test excludes three additional tile layers around gaps and outer edges.</p>
+<table><thead><tr><th>Volume</th><th>Pieces</th><th>Straight</th><th>Routed</th><th>Inset</th></tr></thead>
+<tbody><tr><td>PHerc0139</td><td>10</td><td>37.0</td><td>147.9</td><td>72.2</td></tr>
+<tr><td>PHerc0175A</td><td>20</td><td>27.5</td><td>58.6</td><td>48.3</td></tr>
+<tr><td>PHerc0257</td><td>20</td><td>15.1</td><td>38.2</td><td>21.7</td></tr>
+<tr><th colspan="2">Pieces reaching 20 mm</th><th>27</th><th>50</th><th>43</th></tr></tbody></table>
+<p>Only PHerc0139 has a human reference check here. Its longest path spans 1.154 m in the layout. The 92 separate stretches with continuous reference support total 431.68 mm of travel. The full path includes unresolved sections.</p>
+<p><a href="pieces.csv">Per-piece results</a> · <a href="runs.csv">92 runs</a> · <a href="review.csv">19 transitions</a> · <a href="same_winding.json" download>VC3D collections</a> · <a href="README.md">Protocol and limitations</a></p>
+</section>
+<footer class="small">CT, reference surfaces and ink labels from the <a href="https://scrollprize.org/data_browser">Vesuvius Challenge</a>. Local reconstruction and checks by ScrollFiesta. Model scores are predictions. No transcription is claimed.</footer>
+</main>
+<script src="points.js"></script>
+<script src="viewer.js"></script>
+</html>

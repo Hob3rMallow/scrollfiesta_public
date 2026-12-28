@@ -9,6 +9,9 @@ Start with [your first segment](FIRST_MESH.md), [VC3D handoff](../integrations/v
 or [the December comparisons](DECEMBER.md). The [field test](FIELD_TEST.md) covers
 the independent runs we still need.
 
+[Three-scroll results](../examples/papyrus_paths/README.md) links the scanner
+views, ink controls, route checks and VC3D winding collections.
+
 | Document | Use it for |
 |---|---|
 | [`README.md`](../README.md) | Project overview, build instructions, quick start, and repository map. |
