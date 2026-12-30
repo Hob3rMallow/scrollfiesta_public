@@ -2932,4 +2932,68 @@
 #define DC_STITCH_CONTACT_VOX       2       /* components of DIFFERENT colours within this (Chebyshev, voxels) are in contact: never one
                                              * sheet, always different colours (the paint's reach: 26-adjacency + stacked within 2 vox) */
 
+/* ---- the strip by turn and angle (src/flatten/strip_unroll.h, 2026-12-29) ----
+ * Measured on PHerc0139, 42^3 cubes: with these the two sides of a contact that meets at the same turn, neither piece parked,
+ * lie 23 px apart in the median, 94% of them within 100 px (docs/PLACEMENT.md). */
+#define UNROLL_STEPS_PER_TURN 48        /* nodes of the common frame per turn: 60 to 290 px */
+#define UNROLL_NODE_HEIGHT_VOX 384.0    /* and one every this many voxels of height */
+#define UNROLL_CELL_POINTS_MAX 20.0     /* points of one piece in one quarter cell count at most this often */
+#define UNROLL_LENGTH_WEIGHT 1e-2       /* one step along the sheet = the expected one: points and contacts outweigh it a
+                                         * thousandfold, only empty stretches feel it.  With the bend it lets the slope at the
+                                         * rim of the papyrus reach sqrt(bend / length) = 3 nodes into an empty stretch; at 4e-4 it
+                                         * was 15, and one crooked crumb shortened half a turn from 6,400 to 3,000 px */
+#define UNROLL_BEND_WEIGHT 9e-2         /* second difference of the frame along the sheet */
+#define UNROLL_SHEAR_WEIGHT 2.25e-2     /* difference of the frame down the sheet */
+#define UNROLL_LEVEL_WEIGHT 2.5e-3      /* scan height level on the strip */
+#define UNROLL_CONTACT_POINTS 60.0      /* contact samples that weigh as much as one point ... */
+#define UNROLL_CONTACT_MAX 3000.0       /* ... counted up to this many a pair */
+#define UNROLL_CONTACT_SPREAD_PX 30.0   /* a contact whose own offset varies by this much weighs half */
+#define UNROLL_CONTACT_SOFT_PX 40.0     /* a contact this far off after the fit weighs half in the next round */
+#define UNROLL_POINT_SOFT_PX 150.0      /* a point this far from the frame likewise */
+#define UNROLL_FAR_PX 1200.0             /* what a point far off counts in a mean misfit */
+#define UNROLL_UPRIGHT_POINTS 12.0      /* a piece's own scan height tells how it is turned from this many points ... */
+#define UNROLL_UPRIGHT_SLOPE 0.5        /* ... when height changes at least this much a px ... */
+#define UNROLL_UPRIGHT_REST 0.35        /* ... and a plane leaves at most this share of its spread */
+#define UNROLL_TURN_START_DEG 25.0      /* turned further than this against its own height (natural tilt: 90% within 10 deg),
+                                         * a piece is set upright before the fit */
+#define UNROLL_TURN_GAIN_PX 30.0        /* a further turn is applied when it brings the points this much closer */
+#define UNROLL_TURN_ROUNDS 6
+#define UNROLL_CELL_PX 8                /* scale of the overlap, gap and parking decisions */
+#define UNROLL_HIDDEN_MAX 0.35          /* a piece more than this under larger ones is parked below the strip */
+#define UNROLL_EMPTY_MAX_PX 8192        /* longest stretch without papyrus shown at its true length: the empty half of the
+                                         * outermost turns (about 7,000 px) still is */
+#define UNROLL_ROW_REACH_PX 8000        /* a row may break this far from its even share, where the least papyrus is */
+#define UNROLL_BAND_GAP_PX 256          /* between the bottom of the roll and the parked pieces */
+#define UNROLL_ROW_MARGIN_PX 64          /* the highest papyrus lies at least this far below the top of a row */
+#define UNROLL_ROW_SPACE_PX 2           /* black lines between two rows of the page */
+#define PLAN_TILE 512                   /* tile side of the pages and of their owner page */
+#define UNROLL_SOFT_START 16.0          /* both limits start this many times wider and halve every round */
+#define UNROLL_SHAPE_FADE 0.85          /* what a turn further away counts for the length of an empty stretch */
+#define UNROLL_SHAPE_TRUST 20.0         /* points that weigh as much as the shape over all turns, or as the circle */
+#define UNROLL_DONE_SHARE 1e-5          /* done when a round lowers the cost by less than this share ... */
+#define UNROLL_ROUNDS_MAX 200           /* ... the report says when this many rounds did not get there */
+
+/* Turn numbers of the pieces of a wound sheet (flatten/roll_turns.h).  Chosen on PHerc0139, 42^3 cubes, without outside data:
+ * by contacts and joins left out of the fit, and by bundles of the fibres our own model finds in the scan, which run from
+ * piece to piece and were not given to it.  Twice or half of each changes either measure by a point or two. */
+#define ROLL_TURNS_CELLS 16.0           /* one cell: a piece inside one of this many parts of a turn ... */
+#define ROLL_TURNS_CELL_VOX 256.0       /* ... and this many voxels of height */
+#define ROLL_TURNS_CELL_RAYS 1024.0     /* rays through a whole cell: 256 to a sixteenth of a turn, 4 heights */
+#define ROLL_TURNS_WRONG 0.1            /* chance that a cell lies one layer off its piece's number */
+#define ROLL_TURNS_NEVER 0.004          /* chance left to any number of turns */
+#define ROLL_TURNS_LEAST 0.05           /* a tie that would cost less is left out */
+#define ROLL_TURNS_JOIN_CAP 4.0         /* most that the open joins between two cells weigh */
+#define ROLL_TURNS_FACING 0.15          /* a join counts half when so many cells of rays around it speak against it */
+#define ROLL_TURNS_HOLD_AREA 1.086e8    /* voxels^2 (100 cm2 at 9.596 um): pieces from this size on keep the layout's number */
+#define ROLL_TURNS_HOLD 1e5f            /* price of moving one */
+#define ROLL_TURNS_WIDE_RAYS 256.0f     /* contacts in the report: at least so many rays ... */
+#define ROLL_TURNS_SURE 0.9f            /* ... and so sure to be one turn */
+#define ROLL_TURNS_FIRST_STEP 16
+#define ROLL_TURNS_ROUNDS 40
+#define ROLL_TURNS_CUTS_MAX 100000      /* work limit; reaching it is an error, not a result */
+
+/* Very large tiled pages (common/tile_pyramid.h). */
+#define TILE_PYRAMID_THREADS 16
+#define TILE_PYRAMID_DEFLATE_LEVEL 1    /* fastest: a page of a whole roll is several gigabytes */
+
 #endif

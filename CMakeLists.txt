@@ -1017,6 +1017,34 @@ if(SCROLLFIESTA_BUILD_TOOLS)
             ${SF_SRC}/common/json_read.c)
         target_link_libraries(fiber_flatten PRIVATE sf_taucs)
         list(APPEND SF_SHEET_TOOLS ink_closeup fiber_flatten)
+
+        # The placement engine (docs/PLACEMENT.md). It deflates its page tiles
+        # itself, so it needs zlib as well as libtiff: the staged zs.lib with
+        # the vendored header, or the host's zlib development package.
+        if(NOT TARGET sf_zlib_staged)
+            find_package(ZLIB QUIET)
+        endif()
+        if(TARGET sf_zlib_staged OR TARGET ZLIB::ZLIB)
+            add_executable(strip_unroll
+                ${SF_SRC}/tools/strip_unroll_tool.c
+                ${SF_SRC}/flatten/roll_table.c
+                ${SF_SRC}/flatten/turn_fit.c
+                ${SF_SRC}/flatten/roll_turns.c
+                ${SF_SRC}/flatten/strip_unroll.c
+                ${SF_SRC}/flatten/unroll_plan.c
+                ${SF_SRC}/flatten/unroll_page.c
+                ${SF_SRC}/common/tile_pyramid.c
+                ${SF_SRC}/common/bkflow.c)
+            target_link_libraries(strip_unroll PRIVATE sf_taucs)
+            if(TARGET sf_zlib_staged)
+                target_include_directories(strip_unroll PRIVATE ${SF_DEPS}/src/zlib)
+            else()
+                target_link_libraries(strip_unroll PRIVATE ZLIB::ZLIB)
+            endif()
+            list(APPEND SF_SHEET_TOOLS strip_unroll)
+        else()
+            message(STATUS "scrollfiesta: no zlib development package -- skipping strip_unroll")
+        endif()
     endif()  # SF_HAVE_LAPACK
 
     foreach(tool ${SF_SHEET_TOOLS})
@@ -1144,6 +1172,20 @@ if(SCROLLFIESTA_BUILD_TESTS)
                      WORKING_DIRECTORY ${_sf_wd})
             set_tests_properties(ink_closeup_material_contact_selftest PROPERTIES
                 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+        endif()
+        if(TARGET strip_unroll)
+            # examples/placement: a made-up roll with known answers, and damaged
+            # results that its checks must notice (about 10 s). Reported as
+            # skipped where Python has no numpy or tifffile.
+            find_package(Python3 COMPONENTS Interpreter QUIET)
+            if(Python3_Interpreter_FOUND)
+                add_test(NAME strip_unroll_example
+                         COMMAND ${Python3_EXECUTABLE} -B
+                             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_placement_example.py)
+                set_tests_properties(strip_unroll_example PROPERTIES
+                    ENVIRONMENT "STRIP_UNROLL=$<TARGET_FILE:strip_unroll>;ASAN_OPTIONS=detect_leaks=0"
+                    SKIP_RETURN_CODE 77)
+            endif()
         endif()
     endif()
 endif()

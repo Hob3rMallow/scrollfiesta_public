@@ -40,6 +40,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ink_closeup", "ink_closeup.
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "fiber_flatten", "fiber_flatten.vcxproj", "{2842D27E-58D0-4AD0-8756-2F7E95A2C725}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "strip_unroll", "strip_unroll.vcxproj", "{A3745F4C-418E-4CCE-B454-3712E63B2D60}"
+EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "closeup_strip_turn", "closeup_strip_turn.vcxproj", "{D16523A5-7138-4743-9CAC-8EF1F0C25DC8}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vmesh_fiber_rigid", "vmesh_fiber_rigid.vcxproj", "{288B93BB-2D99-48E8-B502-BFE03DF607D9}"
@@ -133,6 +135,10 @@ Global
 		{2842D27E-58D0-4AD0-8756-2F7E95A2C725}.Debug|x64.Build.0 = Debug|x64
 		{2842D27E-58D0-4AD0-8756-2F7E95A2C725}.Release|x64.ActiveCfg = Release|x64
 		{2842D27E-58D0-4AD0-8756-2F7E95A2C725}.Release|x64.Build.0 = Release|x64
+		{A3745F4C-418E-4CCE-B454-3712E63B2D60}.Debug|x64.ActiveCfg = Debug|x64
+		{A3745F4C-418E-4CCE-B454-3712E63B2D60}.Debug|x64.Build.0 = Debug|x64
+		{A3745F4C-418E-4CCE-B454-3712E63B2D60}.Release|x64.ActiveCfg = Release|x64
+		{A3745F4C-418E-4CCE-B454-3712E63B2D60}.Release|x64.Build.0 = Release|x64
 		{D16523A5-7138-4743-9CAC-8EF1F0C25DC8}.Debug|x64.ActiveCfg = Debug|x64
 		{D16523A5-7138-4743-9CAC-8EF1F0C25DC8}.Debug|x64.Build.0 = Debug|x64
 		{D16523A5-7138-4743-9CAC-8EF1F0C25DC8}.Release|x64.ActiveCfg = Release|x64
