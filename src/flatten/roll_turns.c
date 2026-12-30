@@ -1,4 +1,4 @@
-/* roll_turns.c -- turn numbers of the pieces of a wound sheet (see roll_turns.h). */
+/* roll_turns.c -- turn numbers of a wound sheet in pieces (see roll_turns.h). */
 
 #include "roll_turns.h"
 
@@ -102,7 +102,8 @@ static int by_tie(const void *pa, const void *pb)
     if (a->q != b->q) return a->q < b->q ? -1 : 1;
     if (a->m != b->m) return a->m < b->m ? -1 : 1;
     if (a->up != b->up) return a->up < b->up ? -1 : 1;      /* a fixed order, so sums do not depend on the sort */
-    return a->down < b->down ? -1 : a->down > b->down;
+    if (a->down != b->down) return a->down < b->down ? -1 : 1;
+    return a->at < b->at ? -1 : a->at > b->at;
 }
 
 /* Order the ends of the ties between cells, add up equal ones (p, q, m), and let none cost more than cap. */
@@ -110,7 +111,7 @@ static size_t gather(TurnTie *t, size_t n, double cap)
 {
     size_t out = 0;
     for (size_t i = 0; i < n; i++)
-        if (t[i].p > t[i].q) t[i] = (TurnTie){t[i].q, t[i].p, -t[i].m, t[i].down, t[i].up};
+        if (t[i].p > t[i].q) t[i] = (TurnTie){t[i].q, t[i].p, -t[i].m, t[i].down, t[i].up, t[i].at};
     qsort(t, n, sizeof *t, by_tie);
     for (size_t i = 0; i < n; i++) {
         TurnTie *o = &t[out ? out - 1 : 0];
@@ -120,6 +121,7 @@ static size_t gather(TurnTie *t, size_t n, double cap)
         }
         o->up += t[i].up;
         o->down += t[i].down;
+        o->at += t[i].at;
     }
     for (size_t i = 0; i < out; i++) {
         const double most = t[i].up > t[i].down ? t[i].up : t[i].down, s = most > cap ? cap / most : 1.0;
@@ -201,18 +203,21 @@ static double against(const Facing *f, size_t n, const RollPatch *patch, const R
     return sum / ROLL_TURNS_CELL_RAYS;
 }
 
-/* Open joins, capped for every two cells; then each fades with the rays that speak against it. */
+/* Open joins, capped for every two cells; then each fades with the rays that speak against it.  So do the patterns that speak
+ * for a join, not those against. */
 static size_t join_ties(const RollPatch *patch, const int32_t *cell, const RollJoin *join, size_t n, const Facing *facing,
                         size_t n_facing, TurnTie *out)
 {
     size_t k = 0;
     for (size_t i = 0; i < n; i++) {
         const RollJoin *j = &join[i];
-        if (j->closed || patch[j->a].piece == patch[j->b].piece || !(j->weight > 0.0f)) continue;
-        const double no = against(facing, n_facing, patch, j) / ROLL_TURNS_FACING;
+        if (j->kind == ROLL_JOIN_MESH || patch[j->a].piece == patch[j->b].piece || j->weight == 0.0f) continue;
+        const double no = j->weight > 0.0f ? against(facing, n_facing, patch, j) / ROLL_TURNS_FACING : 0.0;
         const float w = j->weight, left = (float)(w / (1.0 + no * no));     /* up: the whole weight, down: what is left of it */
         const int32_t a = cell[j->a], b = cell[j->b];
-        out[k++] = a < b ? (TurnTie){a, b, j->m, w, left} : (TurnTie){b, a, -j->m, w, left};
+        TurnTie t = {a < b ? a : b, a < b ? b : a, a < b ? j->m : -j->m, w, left, 0.0f};
+        if (j->kind == ROLL_JOIN_PATTERN) t = (TurnTie){t.p, t.q, t.m, 0.0f, 0.0f, -left};
+        out[k++] = t;
     }
     k = gather(out, k, ROLL_TURNS_JOIN_CAP);                                 /* the whole weight decides about the cap */
     for (size_t i = 0; i < k; i++) out[i].up = out[i].down;
@@ -223,7 +228,8 @@ static size_t join_ties(const RollPatch *patch, const int32_t *cell, const RollJ
 
 enum { COLUMNS = ROLL_LAYER_TURNS + 2, STEPS = 4 };     /* column t + 1: t turns, from -1 on */
 
-/* What it costs to put t turns between the two layers.  A cell may lie one layer off its piece's number. */
+/* What it costs to put t turns between the two layers.  A cell may lie one layer off its piece's number, but hardly ever so that
+ * two layers come to lie on one turn. */
 static void turn_costs(const RollLayer *f, double *cost)
 {
     double sum = 0.0, least = INFINITY;
@@ -231,7 +237,7 @@ static void turn_costs(const RollLayer *f, double *cost)
         const int t = c - 1;
         const double at = t >= 0 && t < ROLL_LAYER_TURNS ? f->chance[t] : 0.0, below = t >= 1 ? f->chance[t - 1] : 0.0;
         const double above = t + 1 < ROLL_LAYER_TURNS ? f->chance[t + 1] : 0.0;
-        cost[c] = (1.0 - ROLL_TURNS_WRONG) * at + 0.5 * ROLL_TURNS_WRONG * (below + above) + ROLL_TURNS_NEVER;
+        cost[c] = (1.0 - ROLL_TURNS_WRONG) * at + 0.5 * ROLL_TURNS_WRONG * below + ROLL_TURNS_TIGHT * above + ROLL_TURNS_NEVER;
         sum += cost[c];
     }
     for (int c = 0; c < COLUMNS; c++) {
@@ -241,6 +247,16 @@ static void turn_costs(const RollLayer *f, double *cost)
     for (int c = 0; c < COLUMNS; c++) cost[c] -= least;
 }
 
+/* The costs of a contact and the column of the lowest; *weight: how much the contact counts by its rays. */
+static int price(const RollLayer *f, double *cost, double *weight)
+{
+    int best = 0;
+    turn_costs(f, cost);
+    for (int c = 1; c < COLUMNS; c++) if (cost[c] < cost[best]) best = c;
+    *weight = f->rays < ROLL_TURNS_CELL_RAYS ? f->rays / ROLL_TURNS_CELL_RAYS : 1.0;
+    return best;
+}
+
 /* Next layers only: layers further in repeat what the gaps on the way say.  Ties that together cost what turn_costs says, rising on
  * both sides of its lowest place: each brings what those nearer to it do not yet cost there.  At most 2 * STEPS a contact. */
 static size_t layer_ties(const int32_t *cell, const RollLayer *layer, size_t n, TurnTie *out)
@@ -248,12 +264,9 @@ static size_t layer_ties(const int32_t *cell, const RollLayer *layer, size_t n, 
     size_t k = 0;
     for (size_t i = 0; i < n; i++) {
         const RollLayer *f = &layer[i];
-        const double w = f->rays < ROLL_TURNS_CELL_RAYS ? f->rays / ROLL_TURNS_CELL_RAYS : 1.0;
-        double cost[COLUMNS];
-        int best = 0;
+        double cost[COLUMNS], w = 0.0;
         if (f->hit != 1 || cell[f->p] == cell[f->q]) continue;
-        turn_costs(f, cost);
-        for (int c = 1; c < COLUMNS; c++) if (cost[c] < cost[best]) best = c;
+        const int best = price(f, cost, &w);
         for (int side = 1; side >= -1; side -= 2) {
             double part[STEPS];
             for (int j = 0; j < STEPS; j++) {
@@ -263,35 +276,50 @@ static size_t layer_ties(const int32_t *cell, const RollLayer *layer, size_t n, 
                 if (part[j] < 0.0) part[j] = 0.0;
                 if (!(part[j] > ROLL_TURNS_LEAST) || c1 < 0 || c1 >= COLUMNS) continue;
                 out[k++] = (TurnTie){cell[f->p], cell[f->q], c0 - 1 - f->step, side > 0 ? (float)(w * part[j]) : 0.0f,
-                                     side < 0 ? (float)(w * part[j]) : 0.0f};
+                                     side < 0 ? (float)(w * part[j]) : 0.0f, 0.0f};
             }
         }
     }
     return gather(out, k, INFINITY);
 }
 
-/* From ties between cells to ties between their pieces. */
-static size_t piece_ties(const int32_t *piece_of, TurnTie *tie, size_t n)
+/* Patterns against a join between two pieces: what it claims loses that much, and only the rest of them counts against the turn. */
+static void net_joins(TurnTie *tie, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        TurnTie *t = &tie[i];
+        const float s = t->at < t->up ? t->at : t->up;
+        if (!(s > 0.0f)) continue;
+        t->up -= s;
+        t->down = t->up;
+        t->at -= s;
+    }
+}
+
+/* The cells that ties connect to one that keeps its number. */
+static void reached(Arena_T arena, const TurnTie *tie, size_t n, int32_t n_cells, const uint8_t *keeps, uint8_t *told)
+{
+    const Arena_Mark mark = Arena_save(arena);
+    UnionFind uf = UF_new(arena, n_cells);
+    uint8_t *known = ARENA_CALLOC(arena, n_cells, 1);
+    for (size_t i = 0; i < n; i++)
+        if (tie[i].up > 0.0f || tie[i].down > 0.0f || tie[i].at < 0.0f) uf_union(&uf, tie[i].p, tie[i].q);
+    for (int32_t i = 0; i < n_cells; i++) if (keeps[i]) known[uf_find(&uf, i)] = 1;
+    for (int32_t i = 0; i < n_cells; i++) told[i] = known[uf_find(&uf, i)];
+    Arena_restore(arena, mark);
+}
+
+/* A piece holds together: a change of its number between two cells costs by the length of mesh that joins them. */
+static size_t inner_ties(const RollPatch *patch, const int32_t *cell, const RollJoin *join, size_t n, TurnTie *out)
 {
     size_t k = 0;
     for (size_t i = 0; i < n; i++) {
-        const int32_t a = piece_of[tie[i].p], b = piece_of[tie[i].q];
-        if (a != b) tie[k++] = (TurnTie){a, b, tie[i].m, tie[i].up, tie[i].down};
+        const RollJoin *j = &join[i];
+        if (j->kind != ROLL_JOIN_MESH || j->m != 0 || cell[j->a] == cell[j->b] || patch[j->a].piece != patch[j->b].piece) continue;
+        const float w = (float)(ROLL_TURNS_CUT * j->length / ROLL_TURNS_CELL_VOX);
+        if (w > 0.0f) out[k++] = (TurnTie){cell[j->a], cell[j->b], 0, w, w, 0.0f};
     }
-    return gather(tie, k, INFINITY);
-}
-
-/* The pieces that ties connect to one that keeps its number. */
-static void reached(Arena_T arena, const TurnTie *tie, size_t n, int32_t n_pieces, const uint8_t *keeps, uint8_t *told)
-{
-    const Arena_Mark mark = Arena_save(arena);
-    UnionFind uf = UF_new(arena, n_pieces);
-    uint8_t *known = ARENA_CALLOC(arena, n_pieces, 1);
-    for (size_t i = 0; i < n; i++)
-        if (tie[i].up > 0.0f || tie[i].down > 0.0f) uf_union(&uf, tie[i].p, tie[i].q);
-    for (int32_t i = 0; i < n_pieces; i++) if (keeps[i]) known[uf_find(&uf, i)] = 1;
-    for (int32_t i = 0; i < n_pieces; i++) told[i] = known[uf_find(&uf, i)];
-    Arena_restore(arena, mark);
+    return k;
 }
 
 /* ---------------------------------------------------------------- the numbers */
@@ -305,8 +333,8 @@ static int input_ok(int32_t n_pieces, const RollPatch *patch, int32_t n, const R
             !(patch[i].area >= 0.0f) || !isfinite(patch[i].area))
             return 0;
     for (size_t i = 0; i < nj; i++)
-        if (join[i].a < 0 || join[i].b < 0 || join[i].a >= n || join[i].b >= n || !(join[i].weight >= 0.0f) ||
-            !isfinite(join[i].weight) || !(join[i].length >= 0.0f) || !isfinite(join[i].length))
+        if (join[i].a < 0 || join[i].b < 0 || join[i].a >= n || join[i].b >= n || !isfinite(join[i].weight) ||
+            join[i].kind < ROLL_JOIN_OPEN || join[i].kind > ROLL_JOIN_PATTERN || (join[i].weight < 0.0f && join[i].kind != ROLL_JOIN_PATTERN) || !(join[i].length >= 0.0f) || !isfinite(join[i].length))
             return 0;
     for (size_t i = 0; i < nl; i++) {
         if (layer[i].p < 0 || layer[i].q < 0 || layer[i].p >= n || layer[i].q >= n || !(layer[i].rays >= 0.0f)) return 0;
@@ -315,70 +343,93 @@ static int input_ok(int32_t n_pieces, const RollPatch *patch, int32_t n, const R
     return 1;
 }
 
+/* turn: of every patch. */
 static void measure(const RollPatch *patch, const RollJoin *join, size_t n_joins, const RollLayer *layer, size_t n_layers,
                     const int32_t *turn, RollTurnsReport *rep)
 {
-    double all = 0.0, kept = 0.0, rays = 0.0;
+    double all = 0.0, kept = 0.0, vote[2] = {0.0, 0.0}, held[2] = {0.0, 0.0}, rays = 0.0;
     for (size_t i = 0; i < n_joins; i++) {
         const int32_t a = patch[join[i].a].piece, b = patch[join[i].b].piece;
+        const int there = turn[join[i].b] - turn[join[i].a] == join[i].m, no = join[i].weight < 0.0f;
+        const double w = fabs(join[i].weight);
         if (a == b) continue;
-        all += join[i].weight;
-        kept += turn[b] - turn[a] == join[i].m ? join[i].weight : 0.0f;
+        if (join[i].kind == ROLL_JOIN_PATTERN) {
+            vote[no] += w;
+            held[no] += there != no ? w : 0.0;
+        } else {
+            all += w;
+            kept += there ? w : 0.0;
+        }
     }
     for (size_t i = 0; i < n_layers; i++) {
         const RollLayer *f = &layer[i];
-        const int32_t p = patch[f->p].piece, q = patch[f->q].piece, apart = turn[q] - turn[p] + f->step;
+        const int32_t p = patch[f->p].piece, q = patch[f->q].piece, apart = turn[f->q] - turn[f->p] + f->step;
         if (p == q || f->hit != 1 || f->rays < ROLL_TURNS_WIDE_RAYS || f->chance[1] < ROLL_TURNS_SURE) continue;
         rays += f->rays;
         rep->layers[apart == 1 ? 0 : apart < 1 ? 1 : apart == 2 ? 2 : 3] += f->rays;
     }
     for (int k = 0; k < 4 && rays > 0.0; k++) rep->layers[k] /= rays;
     rep->joins_kept = all > 0.0 ? kept / all : 1.0;
+    for (int k = 0; k < 2; k++) rep->patterns[k] = vote[k] > 0.0 ? held[k] / vote[k] : 1.0;
 }
 
 int RollTurns_solve(Arena_T arena, int32_t n_pieces, const RollPatch *patch, int32_t n_patches, const RollJoin *join,
-                    size_t n_joins, const RollLayer *layer, size_t n_layers, double hold_area, FILE *log, int32_t *piece_turn,
-                    uint8_t *told, RollTurnsReport *report)
+                    size_t n_joins, const RollLayer *layer, size_t n_layers, double hold_area, FILE *log, int32_t *turn,
+                    RollTurnsReport *report)
 {
     RollTurnsReport rep;
     memset(&rep, 0, sizeof rep);
     if (report) *report = rep;
     if (!input_ok(n_pieces, patch, n_patches, join, n_joins, layer, n_layers)) return -1;
-    if (n_pieces == 0) return 0;
-    memset(piece_turn, 0, (size_t)n_pieces * sizeof *piece_turn);
-    if (told) memset(told, 0, (size_t)n_pieces);
     if (n_patches == 0) return 0;
 
     const Arena_Mark mark = Arena_save(arena);
-    const size_t np = (size_t)n_patches, bytes = (size_t)n_pieces * sizeof *piece_turn;
+    const size_t np = (size_t)n_patches;
     int32_t *cell = ARENA_ALLOC(arena, np * sizeof *cell), *piece_of = ARENA_ALLOC(arena, np * sizeof *piece_of);
-    int32_t *brought = ARENA_ALLOC(arena, bytes);
-    uint8_t *keeps = ARENA_ALLOC(arena, (size_t)n_pieces);
-    rep.cells = make_cells(arena, patch, n_patches, cell, piece_of);
-    rep.held = numbers_brought(arena, patch, n_patches, n_pieces, hold_area, brought, keeps);
-    TurnTie *tie = ARENA_ALLOC(arena, (n_joins + 2 * STEPS * n_layers + (size_t)n_pieces) * sizeof *tie);
+    int32_t *brought = ARENA_ALLOC(arena, (size_t)n_pieces * sizeof *brought);
+    uint8_t *holds = ARENA_ALLOC(arena, (size_t)n_pieces);
+    const int32_t n = rep.cells = make_cells(arena, patch, n_patches, cell, piece_of);
+    rep.held = numbers_brought(arena, patch, n_patches, n_pieces, hold_area, brought, holds);
+    TurnTie *tie = ARENA_ALLOC(arena, (2 * n_joins + 2 * STEPS * n_layers + (size_t)n) * sizeof *tie);
     Facing *facing = ARENA_ALLOC(arena, (n_layers + 1) * sizeof *facing);
     const size_t n_facing = find_facing(patch, layer, n_layers, facing);
-    size_t n = join_ties(patch, cell, join, n_joins, facing, n_facing, tie);
-    n += layer_ties(cell, layer, n_layers, tie + n);
-    n = piece_ties(piece_of, tie, n);
-    if (told) reached(arena, tie, n, n_pieces, keeps, told);
-    for (int32_t i = 0; i < n_pieces; i++) {
-        if (!keeps[i]) continue;
-        piece_turn[i] = brought[i];
-        tie[n++] = (TurnTie){TURN_FIXED, i, brought[i], ROLL_TURNS_HOLD, ROLL_TURNS_HOLD};
+    size_t k = join_ties(patch, cell, join, n_joins, facing, n_facing, tie);
+    net_joins(tie, k);
+    k += layer_ties(cell, layer, n_layers, tie + k);
+    k += inner_ties(patch, cell, join, n_joins, tie + k);
+    k = gather(tie, k, INFINITY);
+    int32_t *best = ARENA_ALLOC(arena, (size_t)n * sizeof *best), *start = ARENA_ALLOC(arena, (size_t)n * sizeof *start);
+    uint8_t *keeps = ARENA_ALLOC(arena, (size_t)n), *told = ARENA_ALLOC(arena, (size_t)n);
+    for (int32_t i = 0; i < n; i++) {
+        start[i] = brought[piece_of[i]];
+        keeps[i] = holds[piece_of[i]];
+        best[i] = keeps[i] ? start[i] : 0;
     }
-    rep.ties = n;
+    reached(arena, tie, k, n, keeps, told);
+    for (int32_t i = 0; i < n; i++)
+        if (keeps[i]) tie[k++] = (TurnTie){TURN_FIXED, i, start[i], ROLL_TURNS_HOLD, ROLL_TURNS_HOLD, 0.0f};
+    rep.ties = k;
     /* two tries, one from nothing and one from the numbers the pieces bring, and the best mix of them */
-    int status = TurnFit_solve(arena, n_pieces, tie, n, ROLL_TURNS_FIRST_STEP, ROLL_TURNS_ROUNDS, ROLL_TURNS_CUTS_MAX, log, piece_turn, &rep.fresh);
-    for (int32_t i = 0; i < n_pieces; i++) if (brought[i] == ROLL_NO_TURN) brought[i] = piece_turn[i];
-    if (status == 0) status = TurnFit_improve(arena, n_pieces, tie, n, NULL, ROLL_TURNS_CUTS_MAX, log, brought, &rep.brought);
-    if (status == 0) status = TurnFit_improve(arena, n_pieces, tie, n, brought, ROLL_TURNS_CUTS_MAX, log, piece_turn, &rep.best);
+    int status = TurnFit_solve(arena, n, tie, k, ROLL_TURNS_FIRST_STEP, ROLL_TURNS_ROUNDS, ROLL_TURNS_CUTS_MAX, log, best, &rep.fresh);
+    for (int32_t i = 0; i < n; i++) if (start[i] == ROLL_NO_TURN) start[i] = best[i];
+    if (status == 0) status = TurnFit_improve(arena, n, tie, k, NULL, ROLL_TURNS_CUTS_MAX, log, start, &rep.brought);
+    if (status == 0) status = TurnFit_improve(arena, n, tie, k, start, ROLL_TURNS_CUTS_MAX, log, best, &rep.best);
     if (rep.fresh.stopped_early || rep.brought.stopped_early || rep.best.stopped_early) status = -1;
-    if (status == 0) measure(patch, join, n_joins, layer, n_layers, piece_turn, &rep);
+    if (status == 0) {
+        for (int32_t i = 0; i < n_patches; i++) turn[i] = best[cell[i]];
+        measure(patch, join, n_joins, layer, n_layers, turn, &rep);
+        for (int32_t i = 0; i < n_patches; i++) if (!told[cell[i]]) turn[i] = ROLL_NO_TURN;
+    }
     Arena_restore(arena, mark);
     if (report) *report = rep;
     return status;
+}
+
+void RollTurns_of_pieces(Arena_T arena, const RollPatch *patch, int32_t n_patches, int32_t n_pieces, int32_t *turn)
+{
+    const Arena_Mark mark = Arena_save(arena);
+    numbers_brought(arena, patch, n_patches, n_pieces, 0.0, turn, ARENA_ALLOC(arena, (size_t)n_pieces + 1));
+    Arena_restore(arena, mark);
 }
 
 /* ---------------------------------------------------------------- selftest */
@@ -396,17 +447,16 @@ static uint32_t rnd(uint32_t *s)
  * it meets the next but one; in one of three such cases that sheet lacks in the scan too.  An island: all
  * joins around the middle of piece 4 say that it goes on as piece 5, the layer under it.  Piece SLIP changes layer after two
  * thirds: the rest of it lies where piece SLIP + 1 would, and leaves a hole.  Only the last piece is large enough to keep its
- * number; the others bring useless ones. */
+ * number; the others bring useless ones.  Every patch must get the number of the layer it lies on. */
 static int test_roll(Arena_T arena)
 {
     enum { TURNS = 12, AROUND = 16, DOWN = 4, WIDE = 24, COLS = TURNS * AROUND, N = COLS * DOWN, PIECES = COLS / WIDE, SHIFT = 7,
            SLIP = 2, FROM = 16 };
     const Arena_Mark mark = Arena_save(arena);
-    RollPatch *p = ARENA_CALLOC(arena, N, sizeof *p);
+    RollPatch *p = ARENA_CALLOC(arena, N + 1, sizeof *p);   /* one more, a piece of its own of which nothing is known */
     RollJoin *j = ARENA_CALLOC(arena, 4 * N, sizeof *j);
     RollLayer *f = ARENA_CALLOC(arena, N, sizeof *f);
-    uint8_t told[PIECES + 1];                               /* one more piece, of which nothing is known */
-    int32_t *at = ARENA_ALLOC(arena, N * sizeof *at), truth[PIECES], turn[PIECES + 1];   /* at: the number of a patch's own layer */
+    int32_t *at = ARENA_ALLOC(arena, N * sizeof *at), truth[PIECES], turn[N + 1];   /* at: the number of a patch's own layer */
     int32_t *on = ARENA_ALLOC(arena, N * sizeof *on);       /* the patch that lies on a place of the sheet, or -1 */
     size_t nj = 0, nf = 0;
     uint32_t s = 7u;
@@ -446,7 +496,7 @@ static int test_roll(Arena_T arena)
     const size_t n_facing = find_facing(p, f, nf, facing);
     int32_t island = 0, unfair = 0;
     for (size_t i = 0; i < nj; i++) {
-        const double no = j[i].closed ? 0.0 : against(facing, n_facing, p, &j[i]);
+        const double no = j[i].kind == ROLL_JOIN_MESH ? 0.0 : against(facing, n_facing, p, &j[i]);
         if (j[i].weight == 1.4f) island += no > 4.0 * ROLL_TURNS_FACING;
         else unfair += no > 0.0;
     }
@@ -454,25 +504,54 @@ static int test_roll(Arena_T arena)
         fprintf(stderr, "  roll_turns: layers against %d of %d joins of an island and %d others\n", (int)island, 6 * DOWN, (int)unfair);
         bad++;
     }
-    if (RollTurns_solve(arena, PIECES + 1, p, N, j, nj, f, nf, 1e8, NULL, turn, told, &r) != 0) bad++;
-    int32_t wrong = 0;
-    for (int32_t k = 0; k < PIECES; k++) wrong += turn[k] != truth[k] || told[k] != 1;
-    bad += wrong != 0 || told[PIECES] != 0 || r.held != 1 || r.layers[0] < 0.8 || r.joins_kept <= 0.0 || r.joins_kept >= 1.0;
+    p[N] = (RollPatch){PIECES, 3, 0.5f, 100.0f, 60000.0f};
+    if (RollTurns_solve(arena, PIECES + 1, p, N + 1, j, nj, f, nf, 1e8, NULL, turn, &r) != 0) bad++;
+    int32_t wrong = 0, cut = 0;
+    for (int32_t i = 0; i < N; i++) {
+        wrong += turn[i] != at[i];
+        cut += i >= DOWN && p[i].piece == p[i - DOWN].piece && turn[i] != turn[i - DOWN];
+    }
+    bad += wrong != 0 || cut != DOWN || turn[N] != ROLL_NO_TURN || r.held != 1 || r.layers[0] < 0.8 || r.joins_kept <= 0.0 || r.joins_kept >= 1.0;
     const int held = r.held;
     const double right = r.layers[0], joins = r.joins_kept;
+    RollTurns_of_pieces(arena, p, N, PIECES + 1, turn);     /* what they bring */
+    for (int32_t k = 0; k < PIECES; k++) bad += turn[k] != p[k * WIDE * DOWN].own;
+    bad += turn[PIECES] != ROLL_NO_TURN;
     p[0].piece = PIECES;
-    bad += RollTurns_solve(arena, PIECES, p, N, j, nj, f, nf, 1e8, NULL, turn, told, &r) != -1;
-    bad += RollTurns_solve(arena, 0, NULL, 0, NULL, 0, NULL, 0, 1e8, NULL, NULL, NULL, &r) != 0;
-    fprintf(stderr, "  roll_turns: %d of %d pieces wrong, held %d, contacts right %.3f, joins %.3f\n", (int)wrong,
-            (int)PIECES, held, right, joins);
+    bad += RollTurns_solve(arena, PIECES, p, N, j, nj, f, nf, 1e8, NULL, turn, &r) != -1;
+    bad += RollTurns_solve(arena, 0, NULL, 0, NULL, 0, NULL, 0, 1e8, NULL, NULL, &r) != 0;
+    fprintf(stderr, "  roll_turns: %d of %d patches wrong, one piece cut in %d places (%d), held %d, contacts right %.3f, joins %.3f\n",
+            (int)wrong, (int)N, (int)cut, (int)DOWN, held, right, joins);
     Arena_restore(arena, mark);
+    return bad;
+}
+
+/* Two pieces: the contact leans to one turn, a join says one turn too.  Patterns against that join make it two; patterns for
+ * two turns without a join do so only if they weigh more than the join. */
+static int test_against(Arena_T arena)
+{
+    const RollPatch p[2] = {{0, 5, 0.5f, 100.0f, 9.0f}, {1, 0, 0.5f, 100.0f, 1.0f}};
+    const RollLayer f = {0, 1, 0, 1, 1024.0f, {0.0f, 0.55f, 0.45f}};
+    const RollJoin j[2] = {{0, 1, 1, 0, 1.0f, 60.0f}, {0, 1, 1, ROLL_JOIN_PATTERN, -3.0f, 60.0f}};
+    RollJoin k[2] = {{0, 1, 1, 0, 1.0f, 60.0f}, {0, 1, 2, ROLL_JOIN_PATTERN, 0.8f, 60.0f}};
+    int32_t turn[2] = {0, 0};
+    RollTurnsReport r;
+    int bad = RollTurns_solve(arena, 2, p, 2, j, 1, &f, 1, 9.0, NULL, turn, &r) != 0 || turn[0] != 5 || turn[1] != 6;
+    bad += RollTurns_solve(arena, 2, p, 2, j, 2, &f, 1, 9.0, NULL, turn, &r) != 0 || turn[0] != 5 || turn[1] != 7;
+    bad += r.joins_kept != 0.0 || r.patterns[0] != 1.0 || r.patterns[1] != 1.0;
+    bad += RollTurns_solve(arena, 2, p, 2, k, 2, &f, 1, 9.0, NULL, turn, &r) != 0 || turn[1] != 6 || r.patterns[0] != 0.0;
+    k[1].weight = 1.6f;
+    bad += RollTurns_solve(arena, 2, p, 2, k, 2, &f, 1, 9.0, NULL, turn, &r) != 0 || turn[1] != 7 || r.patterns[0] != 1.0;
+    k[1] = (RollJoin){0, 1, 1, ROLL_JOIN_OPEN, -1.0f, 60.0f};       /* only a pattern may speak against */
+    bad += RollTurns_solve(arena, 2, p, 2, k, 2, &f, 1, 9.0, NULL, turn, &r) != -1;
+    if (bad) fprintf(stderr, "  roll_turns: patterns against a join: turns %d and %d\n", (int)turn[0], (int)turn[1]);
     return bad;
 }
 
 int RollTurns_selftest(void)
 {
     Arena_T arena = Arena_new();
-    const int bad = test_roll(arena);
+    const int bad = test_roll(arena) + test_against(arena);
     Arena_dispose(&arena);
     fprintf(stderr, "  roll_turns selftest: %s\n", bad ? "FAILED" : "ok");
     return bad ? 1 : 0;

@@ -29,7 +29,7 @@ class TableFile(unittest.TestCase):
     def test_records_have_the_sizes_the_tool_asks_for(self):
         size = {name: dtype.itemsize for name, dtype in tables.INPUT.items()}
         self.assertEqual(size, dict(piece=28, patch=20, join=24, layer=68, sample=24, contact=36, owner=8, row=16, box=8))
-        self.assertEqual(tables.PLAN["place"].itemsize, 56)
+        self.assertEqual((tables.PLAN["place"].itemsize, tables.CUT["part"].itemsize, tables.CUT["torn"].itemsize), (56, 4, 12))
 
     def test_round_trip_and_refusals(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -61,6 +61,7 @@ class MadeUpRoll(unittest.TestCase):
         cls.pieces = demo.make(cls.folder)
         demo.run(cls.tool, cls.folder)
         cls.table = tables.load(cls.folder / "roll.tab", tables.INPUT)
+        cls.cut = tables.load(cls.folder / "cut.tab", tables.CUT)
         cls.at = {p.name: i for i, p in enumerate(cls.pieces)}
 
     def plan(self):
@@ -73,17 +74,33 @@ class MadeUpRoll(unittest.TestCase):
         roll, out = self.folder / "changed.tab", self.folder / "changed_turns.tab"
         tables.save(roll, table)
         code = subprocess.run([str(self.tool), "--turns", str(roll), str(out)], capture_output=True).returncode
-        return code, demo.check_turns(self.pieces, tables.load(out, tables.TURNS)["piece"], "turns") if code == 0 else None
+        return code, demo.check_turns(self.pieces, tables.load(out, tables.TURNS)["patch"], "turns") if code == 0 else None
 
     def test_the_roll_comes_back(self):
         faults, lines = demo.check(self.pieces, self.folder)
         self.assertEqual(faults, [])
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
+
+    def test_only_the_pieces_that_change_layer_are_cut(self):
+        self.assertEqual(demo.check_cut(self.pieces, self.cut), [])
+        self.assertEqual(sorted(set(self.cut["piece"]["id"][self.cut["part"] > 0].tolist())),
+                         sorted(100 + self.at[name] for name in demo.SWAPPED))
+        # The cuts are the joins the mesh made between the two halves: one in each band.
+        patch = self.table["patch"]["piece"]
+        torn = [(self.pieces[patch[a]].name, self.pieces.truth[b] - self.pieces.truth[a]) for a, b, _ in self.cut["torn"].tolist()]
+        self.assertEqual(sorted(torn), sorted(2 * [(demo.SWAPPED[0], 1), (demo.SWAPPED[1], -1)]))
+
+    def test_a_missing_or_wrong_cut_is_noticed(self):
+        whole = {name: records.copy() for name, records in self.cut.items()}
+        part = int(np.nonzero(whole["part"])[0][0])
+        first = int(np.nonzero(whole["piece"]["id"] == whole["piece"]["id"][part])[0][0])
+        whole["patch"]["piece"][whole["patch"]["piece"] == part] = first
+        self.assertIn(f"part {first} ", " ".join(demo.check_cut(self.pieces, whole)))
 
     def test_a_wrong_turn_is_noticed(self):
         plan = self.plan()
         plan["place"]["turn"][5] += 1
-        faults, _, _ = demo.check_plan(self.pieces, self.table, plan)
+        faults, _, _ = demo.check_plan(self.pieces, self.cut, plan)
         self.assertEqual(len(faults), 1)
         self.assertIn("piece 5 ", faults[0])
 
@@ -92,12 +109,12 @@ class MadeUpRoll(unittest.TestCase):
             with self.subTest(column=column):
                 plan = self.plan()
                 plan["place"][column][3] += change
-                self.assertTrue(demo.check_plan(self.pieces, self.table, plan)[0])
+                self.assertTrue(demo.check_plan(self.pieces, self.cut, plan)[0])
 
     def test_a_piece_parked_by_mistake_is_noticed(self):
         plan = self.plan()
         plan["place"]["parked"][self.at["copy"]] = 0
-        self.assertIn("is parked 0, not 1", demo.check_plan(self.pieces, self.table, plan)[0][0])
+        self.assertIn("is parked 0, not 1", demo.check_plan(self.pieces, self.cut, plan)[0][0])
 
     def test_a_damaged_page_is_noticed(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -143,7 +160,7 @@ class MadeUpRoll(unittest.TestCase):
             del table["layer"]
 
         def other_records(table):
-            table["join"] = table["join"][["a", "b", "m", "closed", "weight"]].copy()
+            table["join"] = table["join"][["a", "b", "m", "kind", "weight"]].copy()
             table["join"] = np.array(table["join"].tolist(), [(n, "<i4") for n in "abmc"] + [("w", "<f4")])
 
         def unknown_piece(table):

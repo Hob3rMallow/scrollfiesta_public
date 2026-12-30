@@ -205,11 +205,12 @@ The `closeup_ownership` library grows many close-ups at once, crosses narrow
 cracks where the CT shows the sheet going on, and decides in the scan which
 piece shows which papyrus. [Competing close-ups](docs/CLOSEUP_OWNERSHIP.md)
 
-`strip_unroll` lays the flattened pieces of a whole roll out by turn and angle.
-On PHerc0139 the two sides of a contact in the outer rows lie 102 px apart in
-the median instead of 12,102 px. The turn numbers are not solved: hand-traced
-fibres agree with 49% of them in rows 1 to 4 (41% before) and 49% in rows 5 to
-7 (73% before). [Placement](docs/PLACEMENT.md)
+`strip_unroll` lays the flattened pieces of a whole roll out by turn and angle,
+and cuts a piece where it changes layer on the way. On PHerc0139 the two sides
+of a contact in the outer rows lie 78 px apart in the median instead of
+11,713 px. The turn numbers are not solved: hand-traced fibres agree with 48% of
+them in rows 1 to 4 (41% before) and 57% in rows 5 to 7 (73% before).
+[Placement](docs/PLACEMENT.md)
 
 To separate touching turns before meshing, run `sheet_decouple` on the
 prediction. A grid wider than 12 cubes per axis is processed in tiles. The

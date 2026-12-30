@@ -15,8 +15,10 @@
   gained 114.9 cm² (+7.5%) of inferred positions. No join is proven.
 - [Lay a whole roll out by turn and angle](PLACEMENT.md) with `strip_unroll`:
   turn numbers by exact minimum cuts, one common frame by least squares, then
-  rigid moves. On PHerc0139 941 of 1,985 pieces are parked below the roll and
-  4.5% of the papyrus lies under other pieces. The turn numbers are not solved.
+  rigid moves. A piece that changes layer on the way is cut there. On PHerc0139
+  485 of 1,985 pieces were cut into 2,623 parts, 1,187 parts are parked below
+  the roll with 3.7% of the papyrus, and 2.5% lies under other pieces. The turn
+  numbers are not solved.
   Try it on a [made-up roll](../examples/placement/README.md).
 - Fixes from the same month:
   - The mesher built from this source kept only the 20 largest components of a

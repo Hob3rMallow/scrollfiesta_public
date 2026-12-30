@@ -17,18 +17,21 @@
  * Out: <prefix>.tab (sections "place", "cut", "gap"), read by unroll_page.h, and
  *      <prefix>.csv for people.
  *
- * Steps: whole turn of every piece (roll_turns.h); pieces shown turned are set
- * upright by their own scan height, then by their neighbours; one fit places all
- * of them (strip_unroll.h); a piece that lies mostly under larger ones, or whose
- * turn nothing tells, is parked in a band below the roll, at its own angle; long
- * stretches without papyrus are shortened when the strip would not fit otherwise;
- * the strip is cut into rows where the least papyrus is.
+ * The whole turn of every piece comes with the table (RollPatch.own); roll_cut.h
+ * fits the turns and cuts the pieces that change layer.
+ * Steps: pieces shown turned are set upright by their own scan height, then by
+ * their neighbours; one fit places all of them (strip_unroll.h); a piece that lies
+ * mostly under larger ones, or whose turn nothing tells, is parked in a band below
+ * the roll, at its own angle; long stretches without papyrus are shortened when the
+ * strip would not fit otherwise; the strip is cut into rows where the least papyrus
+ * is.
  * Pieces are only moved, or moved and turned as a whole.  None is dropped, cut or
- * stretched.
+ * stretched here.
  * ==========================================================================*/
 
-/* Sections of the table: "piece", "patch" (RollPatch, own = the layout's number), "join" (RollJoin), "layer" (RollLayer),
- * "sample", "contact", "owner", "row", "box" (one double: the height of the box, voxels). */
+/* Sections of the table: "piece", "patch" (RollPatch, own = the number the layout gave it, or that of the fit after a cut), "join"
+ * (RollJoin), "layer" (RollLayer), "sample", "contact", "owner", "row", "box" (one double: the height of the box, voxels), and in
+ * a table that was cut "part" (int32 per piece). */
 
 typedef struct PlanPiece {      /* a piece shown on the old strip */
     int32_t id;
@@ -54,6 +57,24 @@ typedef struct PlanOwner { int32_t id, piece; } PlanOwner;      /* owner code ->
 
 typedef struct PlanRow { int32_t start, end, left, top; } PlanRow;  /* old strip columns [start, end) begin at page column left, line top */
 
+/* All of a table, checked: the counts make sense and every index is in range. */
+typedef struct PlanInput {
+    const PlanPiece   *piece;
+    const RollPatch   *patch;
+    const RollJoin    *join;
+    const RollLayer   *layer;
+    const PlanSample  *sample;
+    const PlanContact *contact;
+    const PlanOwner   *owner;
+    const PlanRow     *row;
+    const double      *box;
+    const int32_t     *part;    /* which part of piece `id` a piece is, 0 = the largest; NULL in a table that was not cut */
+    size_t n_pieces, n_patches, n_joins, n_layers, n_samples, n_contacts, n_owners, n_rows, n_box;
+} PlanInput;
+
+/* 0; -1 when the table cannot be read or makes no sense (the message is on stderr). */
+int UnrollPlan_load(Arena_T arena, const char *table, PlanInput *in);
+
 /* A pixel of the owner page: code 0 = nothing there. */
 enum { PLAN_CODE_MASK = 16383, PLAN_CLASS_SHIFT = 14 };
 enum { PLAN_MEASURED = 0, PLAN_ATTACHED = 1, PLAN_GROWN = 2, PLAN_CLASSES = 3 };    /* papyrus of the piece itself; another
@@ -75,8 +96,7 @@ double UnrollPlan_spin(const PlanPiece *piece, const PlanPlace *to);
 typedef struct PlanGap { int32_t at, taken; } PlanGap;  /* px on the new strip; px of empty strip taken out there */
 
 typedef struct PlanReport {
-    RollTurnsReport turns;
-    UnrollReport    place;
+    UnrollReport place;
     int32_t pieces, turned, parked, unknown;
     double  turned_area, parked_area;   /* share of the papyrus */
     double  hidden_before, hidden;      /* share of the papyrus under other pieces: all on the strip; after parking */
@@ -84,11 +104,7 @@ typedef struct PlanReport {
     double  offset_y;                   /* page line of the top of the box, from the top of a row */
 } PlanReport;
 
-/* The turn numbers alone: writes section "piece" (int32 per piece). */
-int UnrollPlan_turns(Arena_T arena, const char *table, const char *out, FILE *log, RollTurnsReport *report);
-
-/* Pieces of at least hold_area (voxels^2) keep the turn number they bring.  0; -1 on bad input or a failed step (the message
- * is on stderr). */
-int UnrollPlan_make(Arena_T arena, const char *table, const char *owner_page, double hold_area, const char *prefix, FILE *log, PlanReport *report);
+/* 0; -1 on bad input or a failed step (the message is on stderr). */
+int UnrollPlan_make(Arena_T arena, const char *table, const char *owner_page, const char *prefix, FILE *log, PlanReport *report);
 
 #endif

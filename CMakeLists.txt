@@ -1031,9 +1031,11 @@ if(SCROLLFIESTA_BUILD_TOOLS)
                 ${SF_SRC}/flatten/turn_fit.c
                 ${SF_SRC}/flatten/roll_turns.c
                 ${SF_SRC}/flatten/strip_unroll.c
+                ${SF_SRC}/flatten/roll_cut.c
                 ${SF_SRC}/flatten/unroll_plan.c
                 ${SF_SRC}/flatten/unroll_page.c
                 ${SF_SRC}/common/tile_pyramid.c
+                ${SF_SRC}/common/kdtree.c
                 ${SF_SRC}/common/bkflow.c)
             target_link_libraries(strip_unroll PRIVATE sf_taucs)
             if(TARGET sf_zlib_staged)

@@ -24,7 +24,8 @@ static double tie_cost(const TurnTie *t, int32_t d)
 static double end_cost(const TurnTie *t, int32_t d)
 {
     const int32_t off = d - t->m;
-    return off == 0 ? 0.0 : (double)(off > 0 ? t->up : t->down) * log2(1.0 + (double)abs(off));
+    if (off == 0) return t->at > 0.0f ? (double)t->at : 0.0;
+    return (t->at < 0.0f ? -(double)t->at : 0.0) + (double)(off > 0 ? t->up : t->down) * log2(1.0 + (double)abs(off));
 }
 
 static double final_cost(const TurnTie *ties, size_t n_ties, const int32_t *turn, size_t *broken)
@@ -154,7 +155,7 @@ static int ties_ok(int32_t n, const TurnTie *ties, size_t n_ties)
     for (size_t i = 0; i < n_ties; i++) {
         const TurnTie *t = &ties[i];
         if (t->p < TURN_FIXED || t->q < 0 || t->p >= n || t->q >= n || t->p == t->q || !(t->up >= 0.0f) || !(t->down >= 0.0f) ||
-            !isfinite(t->up) || !isfinite(t->down))
+            !isfinite(t->up) || !isfinite(t->down) || !isfinite(t->at))
             return 0;
     }
     return 1;
@@ -234,7 +235,9 @@ int TurnFit_improve(Arena_T arena, int32_t n, const TurnTie *ties, size_t n_ties
     if (!ties_ok(n, ties, n_ties)) return -1;
     if (n > 0 && n_ties > 0) {
         const Arena_Mark mark = Arena_save(arena);
-        const int kinds = other ? 5 : 2;            /* a turn out, a turn in, the other values one turn less, as they are, one more */
+        /* one turn out, one in, two, three; then the other values one turn less, as they are, one more */
+        enum { STEPS = 6 };
+        const int kinds = other ? STEPS + 3 : STEPS;
         Pair *pair = ARENA_ALLOC(arena, n_ties * sizeof *pair);
         int32_t *best = ARENA_ALLOC(arena, (size_t)n * sizeof *best), *to = ARENA_ALLOC(arena, (size_t)n * sizeof *to);
         double *alone = ARENA_ALLOC(arena, (size_t)n * sizeof *alone);
@@ -244,7 +247,7 @@ int TurnFit_improve(Arena_T arena, int32_t n, const TurnTie *ties, size_t n_ties
             const double tiny = 1e-9 * (1.0 + rep.cost);
             int any = 0;
             while (rep.moves < max_moves) {
-                for (int32_t v = 0; v < n; v++) to[v] = kind < 2 ? turn[v] + 1 - 2 * kind : other[v] + kind - 3;
+                for (int32_t v = 0; v < n; v++) to[v] = kind < STEPS ? turn[v] + (1 + kind / 2) * (1 - 2 * (kind % 2)) : other[v] + kind - STEPS - 1;
                 const size_t k = true_pairs(n, ties, n_ties, turn, to, pair, alone);
                 double now = move_group(arena, n, pair, k, to, turn) ? final_cost(ties, n_ties, turn, NULL) : rep.cost;
                 if (now >= rep.cost - tiny) {           /* no group: the body that gains most alone */
@@ -324,6 +327,7 @@ static int test_brute(Arena_T arena)
             t[i].m = (int32_t)(rnd(&s) % 5u) - 2;
             t[i].up = rnd(&s) % 3u ? (float)(rnd(&s) % 9u) : 0.0f;
             t[i].down = (float)(rnd(&s) % 9u);
+            t[i].at = trial % 4 > 1 && rnd(&s) % 3u == 0 ? (float)(rnd(&s) % 17u) - 8.0f : 0.0f;
         }
         for (int i = 0; i < ST_N; i++) turn[i] = (int32_t)(rnd(&s) % 7u) - 3;
         if (TurnFit_solve(arena, ST_N, t, ST_T, 16, 0, 1000, NULL, turn, &r) != 0 || r.stopped_early) bad++;
@@ -352,6 +356,25 @@ static int test_brute(Arena_T arena)
     if (gained == 0 || mixed == 0 || lost > 2) {        /* the rounds do get stuck now and then; a priced-up mix may miss one */
         fprintf(stderr, "  turn_fit: improved %d, mixed %d, missed the better try %d of 200\n", gained, mixed, lost);
         bad++;
+    }
+    return bad;
+}
+
+/* Votes against a turn: the next best one is taken, also when another turn that is voted down lies on the way to it.  A flat vote
+ * for a turn wins where it weighs more than the ties that pull away, and does not pull from afar. */
+static int test_against(Arena_T arena)
+{
+    const TurnTie beside[2] = {{TURN_FIXED, 0, 0, 9.0f, 9.0f, 0.0f}, {0, 1, 2, 1.0f, 1.5f, 3.0f}};
+    const TurnTie beyond[3] = {{TURN_FIXED, 0, 0, 90.0f, 90.0f, 0.0f}, {0, 1, 5, 2.0f, 2.0f, 0.0f}, {0, 1, 4, 0.0f, 0.0f, 10.0f}};
+    int32_t turn[2] = {0, 2};
+    TurnFitReport r;
+    int bad = TurnFit_improve(arena, 2, beside, 2, NULL, 100, NULL, turn, &r) != 0 || turn[0] != 0 || turn[1] != 3 || r.broken != 1;
+    turn[1] = 3;
+    bad += TurnFit_improve(arena, 2, beyond, 3, NULL, 100, NULL, turn, &r) != 0 || turn[0] != 0 || turn[1] != 5 || r.broken != 0;
+    for (int far = 0; far < 2; far++) {
+        const TurnTie flat[3] = {{TURN_FIXED, 0, 0, 90.0f, 90.0f, 0.0f}, {0, 1, 5, 1.0f, 1.0f, 0.0f}, {0, 1, far ? 20 : 4, 0.0f, 0.0f, -3.0f}};
+        turn[1] = 5;
+        bad += TurnFit_improve(arena, 2, flat, 3, NULL, 100, NULL, turn, &r) != 0 || turn[1] != (far ? 5 : 4) || r.broken != 1;
     }
     return bad;
 }
@@ -403,9 +426,12 @@ int TurnFit_selftest(void)
     t.q = 1;
     t.up = -1.0f;
     bad += TurnFit_solve(arena, 2, &t, 1, 16, 5, 100, NULL, turn, &r) != -1;
-    const int b = test_brute(arena), c = test_roll(arena);
-    bad += b + c;
+    t.up = 1.0f;
+    t.at = NAN;
+    bad += TurnFit_solve(arena, 2, &t, 1, 16, 5, 100, NULL, turn, &r) != -1;
+    const int b = test_brute(arena), c = test_roll(arena), a = test_against(arena);
+    bad += b + c + a;
     Arena_dispose(&arena);
-    fprintf(stderr, "  turn_fit selftest: %s (brute force %d, roll %d)\n", bad ? "FAILED" : "ok", b, c);
+    fprintf(stderr, "  turn_fit selftest: %s (brute force %d, roll %d, votes against %d)\n", bad ? "FAILED" : "ok", b, c, a);
     return bad ? 1 : 0;
 }

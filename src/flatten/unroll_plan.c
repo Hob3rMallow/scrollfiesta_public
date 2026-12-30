@@ -23,26 +23,13 @@ double UnrollPlan_spin(const PlanPiece *piece, const PlanPlace *to)
     return fabs(d) < 1e-6 ? 0.0 : d;
 }
 
-typedef struct Input {
-    const PlanPiece   *piece;
-    const RollPatch   *patch;
-    const RollJoin    *join;
-    const RollLayer   *layer;
-    const PlanSample  *sample;
-    const PlanContact *contact;
-    const PlanOwner   *owner;
-    const PlanRow     *row;
-    const double      *box;
-    size_t n_pieces, n_patches, n_joins, n_layers, n_samples, n_contacts, n_owners, n_rows, n_box;
-} Input;
-
 static int fail(const char *what)
 {
     fprintf(stderr, "unroll_plan: %s\n", what);
     return -1;
 }
 
-static int load(Arena_T arena, const char *path, Input *in)
+int UnrollPlan_load(Arena_T arena, const char *path, PlanInput *in)
 {
     RollTable_T t = NULL;
     memset(in, 0, sizeof *in);
@@ -56,11 +43,15 @@ static int load(Arena_T arena, const char *path, Input *in)
     in->owner = RollTable_get(t, "owner", sizeof *in->owner, &in->n_owners);
     in->row = RollTable_get(t, "row", sizeof *in->row, &in->n_rows);
     in->box = RollTable_get(t, "box", sizeof *in->box, &in->n_box);
+    size_t n_parts = 0;
+    in->part = RollTable_get(t, "part", sizeof *in->part, &n_parts);
     if (!in->piece || !in->patch || !in->join || !in->layer || !in->sample || !in->contact || !in->owner || !in->row || !in->box)
         return fail("a section of the table is missing or has another layout");
-    if (in->n_pieces == 0 || in->n_pieces > INT32_MAX / 4 || in->n_patches > INT32_MAX || in->n_rows == 0 || in->n_rows > MAX_ROWS ||
+    if (in->n_pieces == 0 || in->n_pieces > INT32_MAX / 4 || (in->part && n_parts != in->n_pieces) || in->n_patches > INT32_MAX || in->n_rows == 0 || in->n_rows > MAX_ROWS ||
         in->n_box != 1 || !(in->box[0] > 0.0) || in->n_owners > PLAN_CODE_MASK + 1u)
         return fail("the table's counts make no sense");
+    for (size_t i = 0; i < in->n_patches; i++)
+        if (in->patch[i].piece < 0 || (size_t)in->patch[i].piece >= in->n_pieces) return fail("a patch of an unknown piece");
     for (size_t i = 0; i < in->n_samples; i++)
         if (in->sample[i].piece < 0 || (size_t)in->sample[i].piece >= in->n_pieces) return fail("a point of an unknown piece");
     for (size_t i = 0; i < in->n_contacts; i++)
@@ -83,7 +74,7 @@ static int by_pair(const void *pa, const void *pb)
 }
 
 /* Contacts at which the numbers make two pieces meet: per pair the mean offset of their centres, turned as they are. */
-static UnrollContact *meet(Arena_T arena, const Input *in, const int32_t *turn, const double *angle, size_t *n_out)
+static UnrollContact *meet(Arena_T arena, const PlanInput *in, const int32_t *turn, const double *angle, size_t *n_out)
 {
     KeyedContact *k = ARENA_ALLOC(arena, (in->n_contacts + 1) * sizeof *k);
     size_t n = 0, pairs = 0;
@@ -123,7 +114,7 @@ static UnrollContact *meet(Arena_T arena, const Input *in, const int32_t *turn, 
 static double wrap_angle(double a) { return a - 2.0 * M_PI * floor(a / (2.0 * M_PI) + 0.5); }
 
 /* Place all pieces; turn the ones that stand wrong and place again until none gains by a further turn. */
-static int place_all(Arena_T arena, const Input *in, const int32_t *turn, FILE *log, double *angle, UnrollPlace *place, UnrollReport *rep)
+static int place_all(Arena_T arena, const PlanInput *in, const int32_t *turn, FILE *log, double *angle, UnrollPlace *place, UnrollReport *rep)
 {
     const int32_t n = (int32_t)in->n_pieces;
     UnrollSample *s = ARENA_ALLOC(arena, (in->n_samples + 1) * sizeof *s);
@@ -210,7 +201,7 @@ static int32_t code_at(const Cells *c, int32_t r, double x, double y)
     return c->owner[((size_t)r * (size_t)c->h + (size_t)py) * (size_t)c->w + (size_t)px];
 }
 
-static void shape_piece(Arena_T arena, const Input *in, const Cells *c, int32_t i, const PlanPlace *to, Shape *s)
+static void shape_piece(Arena_T arena, const PlanInput *in, const Cells *c, int32_t i, const PlanPlace *to, Shape *s)
 {
     const PlanPiece *p = &in->piece[i];
     const double a = UnrollPlan_spin(p, to), co = cos(a), si = sin(a);
@@ -263,7 +254,7 @@ static int by_value(const void *pa, const void *pb)
     return a->i < b->i ? -1 : a->i > b->i;
 }
 
-static int write_plan(const char *prefix, const Input *in, const PlanPlace *to, const int32_t *cut, int32_t n_rows, const PlanGap *gap, int32_t n_gaps)
+static int write_plan(const char *prefix, const PlanInput *in, const PlanPlace *to, const int32_t *cut, int32_t n_rows, const PlanGap *gap, int32_t n_gaps)
 {
     char path[1024];
     const RollSection s[3] = {{"place", sizeof *to, in->n_pieces, to}, {"cut", sizeof *cut, (size_t)n_rows + 1, cut},
@@ -272,13 +263,13 @@ static int write_plan(const char *prefix, const Input *in, const PlanPlace *to, 
     snprintf(path, sizeof path, "%s.csv", prefix);
     FILE *f = fopen(path, "w");
     if (!f) return fail("the plan's list cannot be written");
-    fprintf(f, "id,whole_turns,strip_x,row_y,row,turned_deg,parked,rank,papyrus_px,hidden_share,misfit_px,old_strip_x,old_y,old_turned_deg\n");
+    fprintf(f, "id,whole_turns,strip_x,row_y,row,turned_deg,parked,rank,papyrus_px,hidden_share,misfit_px,old_strip_x,old_y,old_turned_deg,part\n");
     for (size_t i = 0; i < in->n_pieces; i++) {
         int32_t r = 0;
         while (r + 1 < n_rows && to[i].x >= cut[r + 1]) r++;
-        fprintf(f, "%d,%d,%.1f,%.1f,%d,%.2f,%d,%d,%.0f,%.4f,%.1f,%.1f,%.1f,%.2f\n", to[i].id, to[i].turn, to[i].x, to[i].y, r + 1,
+        fprintf(f, "%d,%d,%.1f,%.1f,%d,%.2f,%d,%d,%.0f,%.4f,%.1f,%.1f,%.1f,%.2f,%d\n", to[i].id, to[i].turn, to[i].x, to[i].y, r + 1,
                 to[i].angle * 180.0 / M_PI, to[i].parked, to[i].rank, in->piece[i].area, to[i].cells ? (double)to[i].hidden / to[i].cells : 0.0,
-                to[i].misfit, in->piece[i].x, in->piece[i].y, in->piece[i].angle * 180.0 / M_PI);
+                to[i].misfit, in->piece[i].x, in->piece[i].y, in->piece[i].angle * 180.0 / M_PI, in->part ? in->part[i] : 0);
     }
     return fclose(f) == 0 ? 0 : fail("the plan's list cannot be written");
 }
@@ -299,7 +290,7 @@ typedef struct Layout {
 } Layout;
 
 /* The box of every piece's cells on the old page. */
-static int bound_shapes(const Input *in, const Cells *c, Shape *shape)
+static int bound_shapes(const PlanInput *in, const Cells *c, Shape *shape)
 {
     for (size_t i = 0; i < in->n_pieces; i++)
         for (int32_t r = 0; r < c->n_rows; r++) {
@@ -322,12 +313,12 @@ static int bound_shapes(const Input *in, const Cells *c, Shape *shape)
     return 0;
 }
 
-static int32_t band_top_of(const Input *in, const Layout *l)
+static int32_t band_top_of(const PlanInput *in, const Layout *l)
 {
     return (int32_t)ceil((l->offset_y + in->box[0] * l->fit.rise + UNROLL_BAND_GAP_PX) / CELL);
 }
 
-static int lay_out(Arena_T arena, const Input *in, const Cells *c, const Shape *bounds, FILE *log, Layout *l)
+static int lay_out(Arena_T arena, const PlanInput *in, const Cells *c, const Shape *bounds, FILE *log, Layout *l)
 {
     const int32_t n = (int32_t)in->n_pieces;
     l->angle = ARENA_CALLOC(arena, n, sizeof *l->angle);
@@ -357,18 +348,19 @@ static int lay_out(Arena_T arena, const Input *in, const Cells *c, const Shape *
     }
 
     /* the pieces at the scale of the decisions; the strip starts with its first pixel, and as high as the papyrus allows: what
-     * is left below the roll is room for the parked pieces */
+     * is left below the roll is room for the parked pieces.  A piece may be as high as the row: then the margin gives way */
     l->shape = ARENA_ALLOC(arena, in->n_pieces * sizeof *l->shape);
     memcpy(l->shape, bounds, in->n_pieces * sizeof *l->shape);
-    int32_t left = INT32_MAX, top = INT32_MAX;
+    int32_t left = INT32_MAX, top = INT32_MAX, bottom = INT32_MIN;
     for (int32_t i = 0; i < n; i++) {
         shape_piece(arena, in, c, i, &l->to[i], &l->shape[i]);
         if (l->parked[i] || l->shape[i].cells == 0) continue;
         if (l->shape[i].mask.x < left) left = l->shape[i].mask.x;
         if (l->shape[i].mask.y < top) top = l->shape[i].mask.y;
+        if (l->shape[i].mask.y + l->shape[i].mask.h - 1 > bottom) bottom = l->shape[i].mask.y + l->shape[i].mask.h - 1;      /* its last line is empty */
     }
     if (left == INT32_MAX) return fail("no piece can be placed");
-    const int32_t down = UNROLL_ROW_MARGIN_PX / CELL - top;
+    const int32_t margin = UNROLL_ROW_MARGIN_PX / CELL, spare = c->h - (bottom - top), down = (spare > margin ? margin : spare > 0 ? spare : 0) - top;
     l->offset_y = (double)down * CELL;
     l->right = 0;
     l->cells = 0.0;
@@ -404,27 +396,16 @@ static int lay_out(Arena_T arena, const Input *in, const Cells *c, const Shape *
     return 0;
 }
 
-int UnrollPlan_turns(Arena_T arena, const char *table, const char *out, FILE *log, RollTurnsReport *report)
-{
-    Input in;
-    if (load(arena, table, &in) != 0) return -1;
-    int32_t *turn = ARENA_ALLOC(arena, in.n_pieces * sizeof *turn);
-    if (RollTurns_solve(arena, (int32_t)in.n_pieces, in.patch, (int32_t)in.n_patches, in.join, in.n_joins, in.layer, in.n_layers, ROLL_TURNS_HOLD_AREA, log, turn, NULL, report) != 0)
-        return fail("the turn fit failed");
-    const RollSection s = {"piece", sizeof *turn, in.n_pieces, turn};
-    return RollTable_save(out, &s, 1) == 0 ? 0 : fail("the numbers cannot be written");
-}
-
-int UnrollPlan_make(Arena_T arena, const char *table, const char *owner_page, double hold_area, const char *prefix, FILE *log, PlanReport *report)
+int UnrollPlan_make(Arena_T arena, const char *table, const char *owner_page, const char *prefix, FILE *log, PlanReport *report)
 {
     PlanReport rep;
-    Input in;
+    PlanInput in;
     TilePageInfo page;
     Layout l;
     memset(&rep, 0, sizeof rep);
     memset(&l, 0, sizeof l);
     if (report) *report = rep;
-    if (load(arena, table, &in) != 0) return -1;
+    if (UnrollPlan_load(arena, table, &in) != 0) return -1;
     if (TilePyramid_info(owner_page, &page) != 0 || page.bytes != 2 || page.tile != PLAN_TILE) return fail("the owner page cannot be read");
     const int32_t n = (int32_t)in.n_pieces, n_rows = (int32_t)in.n_rows;
     const int32_t row_h = n_rows > 1 ? in.row[1].top - in.row[0].top - UNROLL_ROW_SPACE_PX : page.h;
@@ -438,10 +419,11 @@ int UnrollPlan_make(Arena_T arena, const char *table, const char *owner_page, do
 
     l.turn = ARENA_ALLOC(arena, in.n_pieces * sizeof *l.turn);
     l.unknown = ARENA_ALLOC(arena, in.n_pieces);
-    if (RollTurns_solve(arena, n, in.patch, (int32_t)in.n_patches, in.join, in.n_joins, in.layer, in.n_layers, hold_area, log, l.turn, l.unknown,
-                        &rep.turns) != 0)
-        return fail("the turn fit failed");
-    for (int32_t i = 0; i < n; i++) l.unknown[i] = !l.unknown[i];
+    RollTurns_of_pieces(arena, in.patch, (int32_t)in.n_patches, n, l.turn);
+    for (int32_t i = 0; i < n; i++) {
+        l.unknown[i] = l.turn[i] == ROLL_NO_TURN;
+        if (l.unknown[i]) l.turn[i] = 0;
+    }
     if (lay_out(arena, &in, &c, bounds, log, &l) != 0) return -1;
 
     rep.place = l.fit;

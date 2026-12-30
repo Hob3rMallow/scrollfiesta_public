@@ -20,6 +20,7 @@ import numpy as np
 MAGIC = b"ROLLTAB1"
 NO_TURN = -2**31        # patch.own of a piece that brings no turn number
 LAYER_TURNS = 12        # columns of layer.chance: 0, 1, 2 ... turns, the last means "that many or more"
+OPEN, MESH, PATTERN = 0, 1, 2       # join.kind: a seam left open, a join the mesh made, the fibres at two rims compared
 
 
 def _record(ints, floats):
@@ -30,7 +31,7 @@ def _record(ints, floats):
 INPUT = {
     "piece": np.dtype(_record("id", "u v x y angle area")),
     "patch": np.dtype(_record("piece own", "psi z area")),
-    "join": np.dtype(_record("a b m closed", "weight length")),
+    "join": np.dtype(_record("a b m kind", "weight length")),
     "layer": np.dtype(_record("p q step hit", "rays") + [("chance", "<f4", (LAYER_TURNS,))]),
     "sample": np.dtype(_record("piece", "psi z radius u v")),
     "contact": np.dtype(_record("p q step", "pu pv qu qv gap_u gap_v")),
@@ -38,6 +39,10 @@ INPUT = {
     "row": np.dtype(_record("start end left top", "")),
     "box": np.dtype("<f8"),
 }
+
+# What --cut writes to CUT.tab: the input with every part as a piece of its own, and two more sections.  part: which part of
+# piece `id` a piece is, 0 = the largest.  torn: the joins of the mesh that were cut, by their patches.
+CUT = {**INPUT, "part": np.dtype("<i4"), "torn": np.dtype(_record("a b", "length"))}
 
 # What --plan writes to PREFIX.tab.
 PLAN = {
@@ -47,8 +52,8 @@ PLAN = {
     "gap": np.dtype(_record("at taken", "")),
 }
 
-# What --turns writes: one number for every record of the input's "piece" section.
-TURNS = {"piece": np.dtype("<i4")}
+# What --turns writes: one number for every record of the input's "patch" section.
+TURNS = {"patch": np.dtype("<i4")}
 
 
 def save(path, sections):

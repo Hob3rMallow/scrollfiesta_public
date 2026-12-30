@@ -16,9 +16,14 @@
  *   join          up = down = w   q goes on where p ends: the difference is m
  *   radial order  up = 0, down=w  q lies further in on a ray: at least m
  *   layer count   up = down = w   q is the next layer in, m turns further on
- * Cost of a tie: up * max(0, d - m) + down * max(0, m - d), d = n[q] - n[p].
+ *   not there     at = w          whatever the difference is, it is not m
+ *   there or not  at = -w         it is m, but if not, how far off tells nothing
+ * Cost of a tie: up * max(0, d - m) + down * max(0, m - d), d = n[q] - n[p]; at > 0 is the cost of m itself, at < 0 that of
+ * everything but m.
  *
- * That sum is convex over the whole numbers (L-natural convex), so moving the
+ * Without the votes for or against one difference (`at`: the rounds leave them out,
+ * only TurnFit_improve and the cost reported count them) that sum is convex over the
+ * whole numbers (L-natural convex), so moving the
  * best group of bodies by one turn, up or down, until no group helps reaches
  * its global minimum; the best group is an exact minimum cut (common/bkflow.h).
  * A tie two turns off is hardly worse evidence against a numbering than a tie
@@ -37,6 +42,7 @@ typedef struct TurnTie {
     int32_t p, q;           /* the two bodies; p may be TURN_FIXED */
     int32_t m;              /* wanted (or smallest allowed) n[q] - n[p] */
     float   up, down;       /* cost per turn above and below m, >= 0 */
+    float   at;             /* above 0: cost of m itself; below 0: cost, -at, of any other difference */
 } TurnTie;
 
 typedef struct TurnFitReport {
@@ -57,8 +63,8 @@ int TurnFit_solve(Arena_T arena, int32_t n, const TurnTie *ties, size_t n_ties,
                   int32_t first_step, int32_t max_rounds,
                   int32_t max_moves, FILE *log, int32_t *turn, TurnFitReport *report);
 
-/* From given values to ones that no body alone and no group found by a minimum cut betters by moving one turn in or out, at the
- * cost weight * log2(1 + turns off) itself.  The rounds above can stop short of that, and values put together by hand always do.  Ties between
+/* From given values to ones that no body alone and no group found by a minimum cut betters by moving one, two or three turns in
+ * or out (a vote against a turn may stand in the way of a single one), at the cost weight * log2(1 + turns off) itself.  The rounds above can stop short of that, and values put together by hand always do.  Ties between
  * the same two bodies should follow each other: each run of them is priced as one.  Never raises the cost.
  * other: the values of another try, or NULL; then groups may also take over its values, shifted by a turn or not. */
 int TurnFit_improve(Arena_T arena, int32_t n, const TurnTie *ties, size_t n_ties, const int32_t *other, int32_t max_moves, FILE *log,
@@ -68,7 +74,8 @@ int TurnFit_improve(Arena_T arena, int32_t n, const TurnTie *ties, size_t n_ties
 static inline int TurnTie_holds(const TurnTie *t, const int32_t *turn)
 {
     const int32_t d = turn[t->q] - (t->p < 0 ? 0 : turn[t->p]);
-    return (d == t->m) || (d > t->m && !(t->up > 0.0f)) || (d < t->m && !(t->down > 0.0f));
+    if (d == t->m) return !(t->at > 0.0f);
+    return !(t->at < 0.0f) && !((d > t->m ? t->up : t->down) > 0.0f);
 }
 
 /* Random small problems against every assignment (convex optimum), the rounds

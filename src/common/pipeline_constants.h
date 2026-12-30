@@ -2964,7 +2964,7 @@
                                          * outermost turns (about 7,000 px) still is */
 #define UNROLL_ROW_REACH_PX 8000        /* a row may break this far from its even share, where the least papyrus is */
 #define UNROLL_BAND_GAP_PX 256          /* between the bottom of the roll and the parked pieces */
-#define UNROLL_ROW_MARGIN_PX 64          /* the highest papyrus lies at least this far below the top of a row */
+#define UNROLL_ROW_MARGIN_PX 64          /* the highest papyrus lies this far below the top of a row, less where the lowest needs the room */
 #define UNROLL_ROW_SPACE_PX 2           /* black lines between two rows of the page */
 #define PLAN_TILE 512                   /* tile side of the pages and of their owner page */
 #define UNROLL_SOFT_START 16.0          /* both limits start this many times wider and halve every round */
@@ -2975,15 +2975,21 @@
 
 /* Turn numbers of the pieces of a wound sheet (flatten/roll_turns.h).  Chosen on PHerc0139, 42^3 cubes, without outside data:
  * by contacts and joins left out of the fit, and by bundles of the fibres our own model finds in the scan, which run from
- * piece to piece and were not given to it.  Twice or half of each changes either measure by a point or two. */
+ * piece to piece and were not given to it.  Twice or half of each changes either measure by a point or two.
+ * TIGHT, NEVER: by the likeness of the fibres across gaps, which the fit did not see, and by pairs of pieces with a third layer
+ * between them.  FACING: by that likeness too: it speaks for nine in ten joins with nothing against them, for six in ten at
+ * 0.3 cells, for less than half from 0.6 on. */
 #define ROLL_TURNS_CELLS 16.0           /* one cell: a piece inside one of this many parts of a turn ... */
 #define ROLL_TURNS_CELL_VOX 256.0       /* ... and this many voxels of height */
 #define ROLL_TURNS_CELL_RAYS 1024.0     /* rays through a whole cell: 256 to a sixteenth of a turn, 4 heights */
-#define ROLL_TURNS_WRONG 0.1            /* chance that a cell lies one layer off its piece's number */
-#define ROLL_TURNS_NEVER 0.004          /* chance left to any number of turns */
+#define ROLL_TURNS_WRONG 0.1            /* chance that a cell lies one layer off its piece's number: half of it for a turn too many */
+#define ROLL_TURNS_TIGHT 0.001          /* ... but this for two layers on one turn: papyrus cannot do that, only a fault of the mesh */
+#define ROLL_TURNS_NEVER 0.001          /* chance left to any number of turns */
 #define ROLL_TURNS_LEAST 0.05           /* a tie that would cost less is left out */
 #define ROLL_TURNS_JOIN_CAP 4.0         /* most that the open joins between two cells weigh */
-#define ROLL_TURNS_FACING 0.15          /* a join counts half when so many cells of rays around it speak against it */
+#define ROLL_TURNS_FACING 0.25          /* a join counts half when so many cells of rays around it speak against it */
+#define ROLL_TURNS_CUT 4.0              /* price of a change of number inside a piece for every CELL_VOX of mesh cut (nats): 2 cuts
+                                         * 0.9% of the mesh between cells, 4 0.4%, 8 0.1%; the turns come out alike */
 #define ROLL_TURNS_HOLD_AREA 1.086e8    /* voxels^2 (100 cm2 at 9.596 um): pieces from this size on keep the layout's number */
 #define ROLL_TURNS_HOLD 1e5f            /* price of moving one */
 #define ROLL_TURNS_WIDE_RAYS 256.0f     /* contacts in the report: at least so many rays ... */
