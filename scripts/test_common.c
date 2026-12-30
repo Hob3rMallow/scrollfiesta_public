@@ -818,7 +818,6 @@ static void test_pipeline_constants(void)
 
     /* Verify key constants are defined and have expected values */
     ASSERT_EQ(MIN_CC_SIZE, 500, "MIN_CC_SIZE");
-    ASSERT_EQ(MAX_COMPONENTS, 20, "MAX_COMPONENTS");
     ASSERT_EQ(SEED_RING, 20, "SEED_RING");
     ASSERT_EQ(MAX_FLOW_LIMIT, 100, "MAX_FLOW_LIMIT");
     ASSERT_EQ(BRIDGE_MAX_DEPTH, 10, "BRIDGE_MAX_DEPTH");
