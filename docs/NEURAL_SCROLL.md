@@ -120,7 +120,7 @@ moved the same sheet half a turn, to where it should not be.
 | PHerc0139 | 7 | 91% to 97% | 16% to 28% |
 | PHerc0358 | 6 | 69% to 84% | 17% to 26% |
 | PHerc0175A | 7 | 68% to 88% | 31% to 47% |
-| PHerc0257 | 7 | 73% to 85% | 25% to 43% |
+| PHerc0257 | 7 | 73% to 85% | 25% to 42% |
 
 The other way round, along the sheet: 56% to 69% of its length on PHerc0139 lies
 within 2 voxels of the prediction, against 10% to 15% for the control. On
