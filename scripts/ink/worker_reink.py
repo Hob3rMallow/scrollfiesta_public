@@ -797,7 +797,7 @@ def queue_batch(scroll, tag, names, after=(), submit=orch_post, live=None, busy=
     for stage, j in zip(STAGES, reink_jobs(scroll, tag, list(names), model, run)):
         j['after'] = [ids[k] for k in j.pop('after_index')] + ([] if ids else [int(x) for x in after])
         if stage == 'run' and live:
-            j['after'].append(max(live))           # a legacy (slot-less) run still on the GB300
+            j['after'].append(max(live))           # a legacy (slot-less) run still on the worker
         ids.append(submit(j))
     log(f'{scroll} {tag}: {len(names)} lines queued: ' + ' -> '.join(f'{s_} {i}' for s_, i in zip(STAGES, ids)))
     if run and ledger:                          # a dry run records nothing

@@ -17,13 +17,13 @@ This path keeps the arithmetic and its order and changes where it runs:
 So the only expected difference from the reference is the model's own fp16 arithmetic at another batch size (cuDNN
 picks its algorithms per shape).  Knobs: RV2A_FAST_PATCHES (patches per batch, a multiple of 32) and RV2A_FAST_FWD
 (samples per forward call); defaults 128 x 384 on Linux, 32 x 32 on Windows (DEFAULTS: WDDM counts VRAM as the
-process's commit, so big batches break claims sized for the old loop).  384, not more: on the GB300 (torch 2.13 /
+process's commit, so big batches break claims sized for the old loop).  384, not more: on the worker (torch 2.13 /
 cuDNN 9.20) the
 model runs 3,970 samples/s at 384 but ~2,200 at 768-3072, because cuDNN moves the network's input Conv3d from an
 fp16 tensor-core kernel to a TF32 one at 768 (11.5x its time; output/worker_ink_r60_20261012/worker/model_bench*.json,
 profiles).  RV2A_FAST_FIXED=1 pads every forward call to RV2A_FAST_FWD samples with zeros (dropped after): one input
 shape -- automatic for a torch.compile'd model, which then builds once (ink_map_replay.py run --impl fast --compile:
-1.75x the eager model at 384 on the GB300).  A/B with ink_map_replay.py run --impl fast.
+1.75x the eager model at 384 on the worker).  A/B with ink_map_replay.py run --impl fast.
 
     python scripts/ink/ink_fast_infer.py --selftest
 """

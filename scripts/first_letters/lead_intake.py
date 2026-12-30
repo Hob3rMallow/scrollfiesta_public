@@ -842,7 +842,7 @@ def record_sheet(names):
 
 # 2026-10-16: the caller makes the lines' base maps another way, so no worker batch is queued here. fl_sweep sets this for
 # a box in settings worker_reink_skip: PHerc0306B's base maps on SPICYBOY's idle cards by vesuvius-c-c4, user "Get Pherc0306B
-# here asap". The GB300 batch would push the chunks, take ~3 h of the GB300 and end in a refused post.
+# here asap". The worker batch would push the chunks, take ~3 h of the worker and end in a refused post.
 SKIP_BASE_QUEUE_ENV = 'LEAD_INTAKE_SKIP_BASE_QUEUE'
 
 
