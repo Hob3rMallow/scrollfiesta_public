@@ -1056,6 +1056,27 @@ if(SCROLLFIESTA_BUILD_TOOLS)
     add_executable(pinhole_fill_test      ${CMAKE_CURRENT_SOURCE_DIR}/scripts/extract/pinhole_fill_test.c)
     add_executable(mesh_resplit_test      ${CMAKE_CURRENT_SOURCE_DIR}/scripts/extract/mesh_resplit_test.c)
     set(SF_MODULE_TESTS holefill_interior_test pinhole_fill_test mesh_resplit_test)
+
+    # Competing close-ups (docs/CLOSEUP_OWNERSHIP.md): growth, crack repair and
+    # the audit as one shared library for Python or another host, and two test
+    # programs. Every source includes the parts it needs, so a target has one.
+    set(SF_FIRST_LETTERS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/first_letters)
+    add_library(closeup_ownership SHARED ${SF_FIRST_LETTERS}/closeup_crack_front.cpp)
+    foreach(tool closeup_owned_test closeup_crack_front_test)
+        add_executable(${tool} ${SF_FIRST_LETTERS}/${tool}.cpp)
+        list(APPEND SF_MODULE_TESTS ${tool})
+    endforeach()
+    set_target_properties(closeup_ownership closeup_owned_test closeup_crack_front_test
+        PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+    if(SCROLLFIESTA_OPENMP)
+        if(MSVC)
+            target_compile_options(closeup_ownership PRIVATE /openmp)
+        else()
+            target_compile_options(closeup_ownership PRIVATE ${SF_OMP_COMPILE})
+            target_link_options(closeup_ownership PRIVATE ${SF_OMP_LINK})
+        endif()
+    endif()
+
     foreach(tool ${SF_MODULE_TESTS})
         sf_sheet_tool(${tool})
     endforeach()
@@ -1173,19 +1194,25 @@ if(SCROLLFIESTA_BUILD_TESTS)
             set_tests_properties(ink_closeup_material_contact_selftest PROPERTIES
                 ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
         endif()
-        if(TARGET strip_unroll)
-            # examples/placement: a made-up roll with known answers, and damaged
-            # results that its checks must notice (about 10 s). Reported as
-            # skipped where Python has no numpy or tifffile.
-            find_package(Python3 COMPONENTS Interpreter QUIET)
-            if(Python3_Interpreter_FOUND)
-                add_test(NAME strip_unroll_example
-                         COMMAND ${Python3_EXECUTABLE} -B
-                             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_placement_example.py)
-                set_tests_properties(strip_unroll_example PROPERTIES
-                    ENVIRONMENT "STRIP_UNROLL=$<TARGET_FILE:strip_unroll>;ASAN_OPTIONS=detect_leaks=0"
-                    SKIP_RETURN_CODE 77)
-            endif()
+        # The examples with known answers. Reported as skipped where Python has
+        # no numpy or tifffile.
+        find_package(Python3 COMPONENTS Interpreter QUIET)
+        if(Python3_Interpreter_FOUND AND TARGET strip_unroll)
+            # Also damages results, which the checks must notice (about 10 s).
+            add_test(NAME strip_unroll_example
+                     COMMAND ${Python3_EXECUTABLE} -B
+                         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_placement_example.py)
+            set_tests_properties(strip_unroll_example PROPERTIES
+                ENVIRONMENT "STRIP_UNROLL=$<TARGET_FILE:strip_unroll>;ASAN_OPTIONS=detect_leaks=0"
+                SKIP_RETURN_CODE 77)
+        endif()
+        # A sanitized library cannot be loaded into a plain Python.
+        if(Python3_Interpreter_FOUND AND NOT "${CMAKE_CXX_FLAGS}" MATCHES "sanitize")
+            add_test(NAME closeup_ownership_example
+                     COMMAND ${Python3_EXECUTABLE} -B
+                         ${CMAKE_CURRENT_SOURCE_DIR}/examples/closeup_ownership/demo.py
+                         --library $<TARGET_FILE:closeup_ownership>)
+            set_tests_properties(closeup_ownership_example PROPERTIES SKIP_RETURN_CODE 77)
         endif()
     endif()
 endif()

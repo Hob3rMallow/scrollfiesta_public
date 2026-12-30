@@ -24,7 +24,7 @@ typedef struct CfEntry {
     int      present;    /* 1: a file exists */
 } CfEntry;
 
-struct CloseupF0 {
+struct CloseupF0Cache {
     char   **dirs;
     size_t   ndirs, max_cubes, loaded;
     CfEntry *tab;
@@ -43,7 +43,7 @@ static int64_t cf_key(long cz, long cy, long cx)
     return ((int64_t)cz << 42) | ((int64_t)cy << 21) | (int64_t)cx;
 }
 
-static CfEntry *cf_find(const struct CloseupF0 *f, int64_t key)
+static CfEntry *cf_find(const struct CloseupF0Cache *f, int64_t key)
 {
     size_t i = 0;
     if (f->cap == 0) return NULL;
@@ -52,7 +52,7 @@ static CfEntry *cf_find(const struct CloseupF0 *f, int64_t key)
     return NULL;
 }
 
-static int cf_grow(struct CloseupF0 *f)
+static int cf_grow(struct CloseupF0Cache *f)
 {
     size_t cap = f->cap ? f->cap * 2 : 1024, i = 0;
     CfEntry *tab = (CfEntry *)malloc(cap * sizeof *tab);
@@ -72,7 +72,7 @@ static int cf_grow(struct CloseupF0 *f)
 
 CloseupF0 CloseupF0_open(const char *const *dirs, size_t ndirs, size_t max_cubes)
 {
-    struct CloseupF0 *f = (struct CloseupF0 *)calloc(1, sizeof *f);
+    struct CloseupF0Cache *f = (struct CloseupF0Cache *)calloc(1, sizeof *f);
     size_t k = 0;
     if (f == NULL) return NULL;
     f->dirs = (char **)calloc(ndirs ? ndirs : 1, sizeof *f->dirs);
@@ -91,7 +91,7 @@ CloseupF0 CloseupF0_open(const char *const *dirs, size_t ndirs, size_t max_cubes
 
 void CloseupF0_close(CloseupF0 *pf)
 {
-    struct CloseupF0 *f = pf ? *pf : NULL;
+    struct CloseupF0Cache *f = pf ? *pf : NULL;
     size_t k = 0;
     if (f == NULL) return;
     for (k = 0; k < f->cap; k++) free(f->tab[k].vol);
@@ -101,7 +101,7 @@ void CloseupF0_close(CloseupF0 *pf)
 }
 
 /* The decoded cube (cz, cy, cx) into the cache: 1 loaded (or already), 0 no file, -1 error (no memory, bad file). */
-static int cf_load(struct CloseupF0 *f, long cz, long cy, long cx)
+static int cf_load(struct CloseupF0Cache *f, long cz, long cy, long cx)
 {
     const int64_t key = cf_key(cz, cy, cx);
     CfEntry *e = cf_find(f, key);
@@ -189,38 +189,9 @@ int CloseupF0_at(const CloseupF0 f, double z, double y, double x)
                   (size_t)(vx - cx * CF_CUBE)] != 0;
 }
 
-/* Papyrus at p or one of its 6 face neighbours (a medial point read 1 vox off the band still counts): 1, 0, -1. */
-static int cf_near(const CloseupF0 f, const double p[3])
-{
-    static const int d6[7][3] = { {0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1} };
-    int k = 0, any = 0;
-    for (k = 0; k < 7; k++) {
-        int r = CloseupF0_at(f, p[0] + d6[k][0], p[1] + d6[k][1], p[2] + d6[k][2]);
-        if (r > 0) return 1;
-        if (r == 0) any = 1;
-    }
-    return any ? 0 : -1;
-}
+#include "closeup_f0_profile.inc"
 
-/* ------------------------------------------------------------------ the bridge */
-
-void CloseupF0BridgeOpts_default(CloseupF0BridgeOpts *o)
-{
-    o->window_vox = CLOSEUP_F0_WINDOW_VOX;
-    o->step_vox = 0.5;
-    o->shift_vox = CLOSEUP_F0_SHIFT_VOX;
-    o->max_run_vox = CLOSEUP_F0_MAX_RUN_VOX;
-    o->depth_px = CLOSEUP_F0_DEPTH_PX;
-    o->dup_vox = CLOSEUP_F0_DUP_VOX;
-    o->dup_margin_px = CLOSEUP_F0_DUP_MARGIN_PX;
-    o->ambig_vox = CLOSEUP_F0_AMBIG_VOX;
-    o->layer_vox = CLOSEUP_F0_LAYER_VOX;
-    o->rings = CLOSEUP_F0_RINGS;
-    o->box[0] = o->box[1] = -INFINITY;
-    o->box[2] = o->box[3] = INFINITY;
-}
-
-enum { CF_OK = 1, CF_NO_CUBE, CF_NO_RUN, CF_SHIFTED, CF_THICK, CF_BROKEN, CF_DUP, CF_AMBIG, CF_LAYER };
+void CloseupF0BridgeOpts_default(CloseupF0BridgeOpts *o) { cf_profile_defaults(o); }
 
 /* ---- the duplicate-layer guard: points of grid nodes in a hash of cells of `cell` vox (sorted keys) ---- */
 
@@ -429,50 +400,6 @@ static int cf_layer(const CfHash *hs, const float *pts, const CloseupGrid *g, si
     return 0;
 }
 
-/* The snap of node n from its anchor a (pa: the anchor's point) with the prediction pred and unit normal nrm:
- * CF_OK and *out, or the reason. */
-static int cf_snap(const CloseupF0 f0, const CloseupF0BridgeOpts *o, const double pred[3], const double nrm[3],
-                   const double pa[3], double out[3])
-{
-    const int K = (int)floor(o->window_vox / o->step_vox + 0.5), ns = 2 * K + 1;
-    int vals[257], k = 0, best_s = -1, best_e = -1, s = -1;
-    double best_c = 1e300, second_c = 1e300, c = 0.0, len = 0.0, seg = 0.0;
-    int nseg = 0, bad = 0;
-    if (ns > 257) return CF_NO_CUBE;
-    for (k = 0; k < ns; k++) {
-        const double t = o->step_vox * (double)(k - K);
-        vals[k] = CloseupF0_at(f0, pred[0] + t * nrm[0], pred[1] + t * nrm[1], pred[2] + t * nrm[2]);
-        if (vals[k] < 0) return CF_NO_CUBE;
-    }
-    for (k = 0; k <= ns; k++) {
-        const int on = k < ns && vals[k] > 0;
-        if (on && s < 0) s = k;
-        if (!on && s >= 0) {
-            c = o->step_vox * (0.5 * (double)(s + k - 1) - (double)K);
-            if (fabs(c) < fabs(best_c)) { second_c = best_c; best_c = c; best_s = s; best_e = k - 1; }
-            else if (fabs(c) < fabs(second_c)) second_c = c;
-            s = -1;
-        }
-    }
-    if (best_s < 0) return CF_NO_RUN;
-    if (fabs(best_c) > o->shift_vox) return CF_SHIFTED;
-    len = o->step_vox * (double)(best_e - best_s + 1);
-    if (len > o->max_run_vox || best_s == 0 || best_e == ns - 1) return CF_THICK;   /* touching the window: unbounded */
-    if (o->ambig_vox > 0.0 && second_c < 1e299 && fabs(second_c) - fabs(best_c) < o->ambig_vox) return CF_AMBIG;
-    for (k = 0; k < 3; k++) out[k] = pred[k] + best_c * nrm[k];
-    /* the same sheet: the segment from the anchor's point stays on the papyrus (one miss allowed: aliasing) */
-    for (k = 0; k < 3; k++) seg += (out[k] - pa[k]) * (out[k] - pa[k]);
-    seg = sqrt(seg);
-    nseg = (int)ceil(seg / 0.5);
-    for (k = 1; k < nseg; k++) {
-        const double t = (double)k / (double)nseg;
-        double p[3];
-        int q = 0;
-        for (q = 0; q < 3; q++) p[q] = pa[q] + t * (out[q] - pa[q]);
-        if (cf_near(f0, p) != 1) bad++;
-    }
-    return bad > 1 ? CF_BROKEN : CF_OK;
-}
 
 typedef struct CfCand {
     size_t node;
@@ -599,7 +526,9 @@ int CloseupF0Bridge_pass(const CloseupGrid *g, CloseupF0 f0, const CloseupF0Brid
 #endif
         for (ci = 0; ci < (long)ncand; ci++) {
             CfCand *e = &cand[ci];
-            e->result = cf_snap(f0, o, e->pred, e->nrm, e->pa, e->out);
+            e->result = cf_owned_snap(f0, o, e->pred, e->nrm, e->pa,
+                                      g->u0 + h * (double)(e->node % ni),
+                                      g->v0 + h * (double)(e->node / ni), e->out);
             if (e->result == CF_OK && o->dup_vox > 0.0 &&
                 (cf_dup(&hdata, g->pos, g, e->node, e->out, o->dup_vox, o->dup_margin_px) ||
                  (ring > 0 && cf_dup(&hsnap, q, g, e->node, e->out, o->dup_vox, o->dup_margin_px))))
@@ -629,6 +558,7 @@ int CloseupF0Bridge_pass(const CloseupGrid *g, CloseupF0 f0, const CloseupF0Brid
             case CF_DUP: st->dup++; continue;
             case CF_AMBIG: st->ambiguous++; continue;
             case CF_LAYER: st->layered++; continue;
+            case CF_OWNED: st->owned++; continue;
             default: st->broken++; continue;
             }
             snap[e->node] = 1;

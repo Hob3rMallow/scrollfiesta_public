@@ -43,8 +43,8 @@ python examples/placement/demo.py
 
 The [example](../examples/placement/README.md) rolls up a made-up sheet,
 breaks it into 33 pieces, packs them at random, runs the three commands below
-and compares every turn number, contact and pixel with the truth. It takes
-about two seconds.
+and compares every turn number, contact and pixel with the truth. It takes a few
+seconds.
 
 `strip_unroll` is built with the other sheet tools. It needs what they need
 (libtiff, LAPACK) and zlib's headers. On Debian and Ubuntu `libtiff-dev`

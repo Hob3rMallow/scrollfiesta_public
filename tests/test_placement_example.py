@@ -1,7 +1,9 @@
 """examples/placement: strip_unroll puts a made-up roll back, and the example's checks notice when it does not.
 
-Finds the tool like the example does: $STRIP_UNROLL, then build/, then the PATH.  Skipped without numpy and tifffile.
+Finds the tool like the example does: $STRIP_UNROLL, then build/, then the PATH.  Skipped without numpy and tifffile,
+and where the tool was never built; $STRIP_UNROLL naming a file that is not there is a failure.
 """
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,6 +51,9 @@ class MadeUpRoll(unittest.TestCase):
     def setUpClass(cls):
         cls.tool = demo.find_tool()
         if cls.tool is None:
+            named = os.environ.get("STRIP_UNROLL")
+            if named:
+                raise FileNotFoundError(f"STRIP_UNROLL names {named}, which is not there")
             raise unittest.SkipTest("strip_unroll is not built")
         cls.scratch = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.scratch.cleanup)

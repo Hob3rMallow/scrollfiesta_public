@@ -47,7 +47,7 @@
 
 #include "closeup_surface.h"
 
-typedef struct CloseupF0 *CloseupF0;
+typedef struct CloseupF0Cache *CloseupF0;
 
 /* A cube cache over dirs (copied), at most max_cubes decoded cubes (2 MiB each) kept.  NULL on no memory. */
 CloseupF0 CloseupF0_open(const char *const *dirs, size_t ndirs, size_t max_cubes);
@@ -71,6 +71,10 @@ typedef struct CloseupF0BridgeOpts {
     double layer_vox;     /* the layer guard's reach along the normal (<= 0: off) */
     int    rings;         /* rings per pass (one refit per pass) */
     double box[4];        /* target box in frame UV: u0, v0, u1, v1 */
+    /* Optional, read-only and reentrant. Reject a snap already represented by
+     * another part of the sheet, before it can serve as the next anchor. */
+    int (*accept)(const void *context, const double zyx[3], const double normal[3], double u, double v);
+    const void *accept_context;
 } CloseupF0BridgeOpts;
 
 void CloseupF0BridgeOpts_default(CloseupF0BridgeOpts *o);
@@ -87,6 +91,7 @@ typedef struct CloseupF0BridgeStats {
     size_t dup;           /* the snapped point would lie on the surface already there, far away along it */
     size_t ambiguous;     /* a second run nearly as near as the nearest (converging sheets) */
     size_t layered;       /* the snapped point would stack onto the surface along its normal, far away along it */
+    size_t owned;         /* represented elsewhere in a caller-supplied 3-D ownership index */
     size_t faces;         /* observation faces appended */
     size_t observations;  /* observations appended */
 } CloseupF0BridgeStats;
