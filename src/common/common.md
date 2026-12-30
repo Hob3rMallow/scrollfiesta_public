@@ -896,7 +896,6 @@ Shared constants referenced by multiple stages. Define in a single header
 
 /* Step 0 */
 #define MIN_CC_SIZE          500    /* voxels — discard smaller components */
-#define MAX_COMPONENTS        20    /* keep top N by size */
 #define CLEANUP_MICRO_HOLE_MAX 6   /* max boundary loop verts for fill */
 #define MIN_FRAGMENT_FACES   100    /* discard sub-components smaller */
 

@@ -43,10 +43,13 @@ def header(path):
         raise ValueError(f'Truncated native mesh: {path}')
     magic, version, endian, flags, size, nv, nf, vo, uo, fo = HEADER.unpack(data)
     uvsize = 16 if flags & 2 else 8
-    if (magic != b'VESMESH1' or version != 1 or endian != 0x01020304 or size != 64
-            or flags not in (1, 3) or vo != 64 or uo != vo + nv*12
-            or fo != uo + nv*uvsize or Path(path).stat().st_size != fo + nf*12
-            or nv > 2**31 - 1):
+    # VESMESH2, a render past 2^31 vertices: the same header with version 2, flag 4 and 64-bit faces (24 bytes a
+    # face), nv up to 2^40 (mesh_bin.h of the closeup_seed recipe). Every VESMESH1 check is as before.
+    wide = magic == b'VESMESH2'
+    if (magic not in (b'VESMESH1', b'VESMESH2') or version != (2 if wide else 1) or endian != 0x01020304 or size != 64
+            or (flags & ~4) not in (1, 3) or bool(flags & 4) != wide or vo != 64 or uo != vo + nv*12
+            or fo != uo + nv*uvsize or Path(path).stat().st_size != fo + nf*(24 if wide else 12)
+            or nv > (2**40 if wide else 2**31 - 1)):
         raise ValueError(f'Invalid UV mesh: {path}')
     return dict(nv=nv, nf=nf, vo=vo, uo=uo, fo=fo, flags=flags)
 

@@ -51,11 +51,12 @@ per-component PCA normal vectors. Optionally saved as OBJ files for debugging.
    [CLRS Ch.22.2; Skiena Ch.7.7; c-style-guide §6.2.1]
 5. Filter: discard components with fewer than `MIN_CC_SIZE` (500) voxels.
    [PIPELINE_REFERENCE §4, step 4]
-6. Sort remaining components by voxel count descending. Keep top
-   `MAX_COMPONENTS` (20). [PIPELINE_REFERENCE §4, step 5]
+6. Sort all remaining components by descending voxel count. Size determines
+   processing order. The extractor allocates one cloud per eligible component
+   so sheets in the halo cannot displace a smaller sheet in the cube.
 
 ### Phase 3: Per-Component Marching Cubes
-For each surviving component (up to 20):
+For each surviving component:
 
 7. **Extract bounding box** of the component from the label volume. Pad by 1
    voxel in each direction (clamp to volume bounds). Allocate a local
@@ -226,7 +227,7 @@ that vanishes in C).
 | TIFF load (320³ uint8) | 32.8 MB sequential read | ~0.1–0.3s |
 | Threshold | 32.8M comparisons | ~0.05s (memory-bound) |
 | BFS flood fill (6-conn) | 32.8M voxels, each visited once | ~0.5–1.0s |
-| Component filtering + sort | ≤20 components, O(N) scan | negligible |
+| Component filtering + sort | O(N) scan and O(K log K) sort of K eligible components | negligible |
 | Marching cubes (per comp) | ~50 ns/voxel × up to 32.8M total | ~1.6s total |
 | Backface cull | M faces × 1 dot product | ~0.01s per component |
 | Union-Find mesh CC | 3 unions per face × M faces | ~0.01s per component |
@@ -247,7 +248,7 @@ and BFS flood fill (~0.5–1.0s).
 - Step 0 is not parallelizable at the voxel level (BFS is inherently serial),
   but marching cubes per-component can be parallelized across components.
 - With 2 threads on Kaggle processing 2 components simultaneously, the per-
-  component work overlaps. But with ≤20 components and the largest dominating,
+  component work overlaps. With the largest components dominating,
   expect ~1.3–1.5× speedup from 2 threads.
 - **Kaggle estimate**: 3–5s. Well within the 10–15s allocation.
 
@@ -508,7 +509,7 @@ test volume, run both Python and C, then compare:
   6-connectivity does NOT merge them (26-connectivity would).
 - **Component with exactly MIN_CC_SIZE (500) voxels**: must survive filtering.
   Component with 499 voxels: must be discarded.
-- **More than MAX_COMPONENTS (20) components**: keep top 20 by size, discard rest.
+- **Crowded cube** checks that the 22nd sheet at the size floor survives and a smaller fragment is filtered out.
 - **Volume dimensions not 320³**: test 256³, 400³, 128×256×320 (non-cubic).
   All index arithmetic must derive from actual dimensions.
 - **Volume with 2 label regions for which marching cubes produces 0 faces**:

@@ -9,6 +9,7 @@
 
 #include "../common/arena.h"
 #include "../common/json_read.h"
+#include "../common/pipeline_constants.h"
 #include "../common/tiff_io.h"
 #include "../common/ves_platform.h"
 #include "../common/zarr_shard.h"
@@ -61,6 +62,16 @@ size_t RawtexTifxyz_reflect(float *pos, int8_t *sign, size_t W, size_t H,
 static int rt_valid(const float *pos, size_t i)
 {
     return pos[i] == pos[i];            /* NaN = invalid node */
+}
+
+/* A finite cross product is possible at an abrupt change of owner. Do not
+ * average positions or take a normal across a gap too wide for seam fill. */
+static int rt_connected(const float *pos, size_t plane, size_t a, size_t b)
+{
+    double dz = (double)pos[a] - pos[b];
+    double dy = (double)pos[plane + a] - pos[plane + b];
+    double dx = (double)pos[2 * plane + a] - pos[2 * plane + b];
+    return dz * dz + dy * dy + dx * dx <= SHEET_LAYERS_SEAM_TOL_VOX * SHEET_LAYERS_SEAM_TOL_VOX;
 }
 
 /* All eight trilinear corners of (z, y, x) are present RAW. */
@@ -136,7 +147,10 @@ int RawtexTifxyz_canvas_mask(const float *pos, const int8_t *sign, size_t W, siz
             len = sqrt(N[0] * N[0] + N[1] * N[1] + N[2] * N[2]);
             if (!(len > 0.0)) continue;
             rendered++;
-            if (!rt_valid(pos, n00)) { polluted++; continue; }
+            if (!rt_valid(pos, n00) || !rt_connected(pos, plane, n00, nl) ||
+                !rt_connected(pos, plane, n00, nu) || !rt_connected(pos, plane, n11, nl) ||
+                !rt_connected(pos, plane, n11, nu) || !rt_connected(pos, plane, n11, nr) ||
+                !rt_connected(pos, plane, n11, nd)) { polluted++; continue; }
             clean++;
             if (sign != NULL && sign[n11] < 0) { reversed++; continue; }
             if (ct != NULL) {
@@ -997,6 +1011,11 @@ int RawtexTifxyz_selftest(void)
             if ((mask[i] == 255) != (r <= 7 && c <= 7)) bad++;
         }
         RT_CHECK(on == 64 && bad == 0, "the rendered block is rows/cols 0..7");
+        pos[3 * W + 3] += 100.0f;
+        RT_CHECK(RawtexTifxyz_canvas_mask(pos, NULL, W, H, NULL, 5, 1.0, 1, mask, &ms) == 0 &&
+                 ms.polluted_px == 6 && ms.mask_px == 58 && !mask[1 * W + 2] &&
+                 !mask[2 * W + 1] && !mask[3 * W + 3] && mask[4 * W + 4],
+                 "a jump at any interpolation or normal node cannot mix sheets");
         pos[3 * W + 3] = NAN; pos[W * H + 3 * W + 3] = NAN; pos[2 * W * H + 3 * W + 3] = NAN;
         sign[2 * W + 6] = -1;
         RT_CHECK(RawtexTifxyz_canvas_mask(pos, sign, W, H, NULL, 5, 1.0, 1, mask, &ms) == 0 && ms.rendered_px == 59 &&

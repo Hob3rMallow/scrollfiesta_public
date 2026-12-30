@@ -1571,9 +1571,9 @@
         "--selftest"
       ],
       "record": {
-        "engine": "joined_sheet_trailfill_e37cfc3e6fe7",
-        "path": "build/engines/joined_sheet_trailfill_e37cfc3e6fe7/joined_sheet_trailfill.pyz",
-        "sha256": "e37cfc3e6fe79625b59020ddc865ec9406ca442b8e9929ed819fb20fcd4af245",
+        "engine": "joined_sheet_trailfill_02946f1a6554",
+        "path": "build/engines/joined_sheet_trailfill_02946f1a6554/joined_sheet_trailfill.pyz",
+        "sha256": "02946f1a6554e2e6b84003584baf227456aaa28f12bb431753d28edc7984664b",
         "capabilities": [
           "joined_sheet_repair",
           "open_banks",
@@ -1582,7 +1582,15 @@
           "edit_provenance",
           "support_classes",
           "resumable_windows",
-          "registered_prefill"
+          "registered_contacts",
+          "registered_interior_rebuild",
+          "post_fill_cracks",
+          "native_ct_replay",
+          "grade_6_provenance",
+          "resumable_blocks",
+          "opposed_boundary_refit",
+          "single_site_locked_retry",
+          "fixed_reader_rim_refit"
         ]
       }
     },

@@ -429,13 +429,19 @@
     ],
     "revision": "Mesh F0, constrain Atlas observations by the placed hybrid, fit with a pinned native quadribbon"
   },
-  "joined_sheet_trailfill_e37cfc3e6fe7": {
+  "joined_sheet_trailfill_02946f1a6554": {
     "python_sources": [
       "scripts/assemble/joined_audit.py",
       "scripts/assemble/joined_main.py",
       "scripts/assemble/joined_sheet_trailfill.py",
+      "scripts/assemble/sheet_trail_cracks.py",
+      "scripts/assemble/sheet_trail_cracks_test.py",
+      "scripts/assemble/sheet_trail_faces.py",
+      "scripts/assemble/sheet_trail_finish.py",
+      "scripts/assemble/sheet_trail_finish_test.py",
       "scripts/assemble/sheet_trail_grid.py",
       "scripts/assemble/sheet_trail_guard.py",
+      "scripts/assemble/sheet_trail_islands.py",
       "scripts/assemble/sheet_trail_plan.py",
       "scripts/assemble/sheet_trail_prefill.py",
       "scripts/assemble/sheet_trail_publish.py",
@@ -446,8 +452,8 @@
       "scripts/first_letters/trailfill_guard.py",
       "scripts/first_letters/trailfill_qualify.py"
     ],
-    "revision": "Joined-sheet repair with optional registered inputs and the public intake adapter",
-    "source_sha256": "e37cfc3e6fe79625b59020ddc865ec9406ca442b8e9929ed819fb20fcd4af245"
+    "revision": "Joined-sheet repair with a post-fill CT pass over narrow cracks, a fixed-rim refit of small fills, and the public intake adapter",
+    "source_sha256": "02946f1a6554e2e6b84003584baf227456aaa28f12bb431753d28edc7984664b"
   },
   "sheet_assemble_20261226_afgw8b_area90_zones2": {
     "target": "sheet_assemble",

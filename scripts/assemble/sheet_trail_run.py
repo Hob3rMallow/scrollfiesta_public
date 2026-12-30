@@ -88,7 +88,18 @@ def identity(src,trial):
         return False
     return True
 
-def native(run,src,srcbox,tmp,trace,lock):
+def fit_rejection(code,output,holes):
+    # Only classify a known native diagnostic from this invocation. A window
+    # with several requested sites may still have useful, recoverable areas.
+    lines=output.strip().splitlines()
+    errors=[s for s in lines if s.startswith('ERROR:')]
+    if (holes==1 and code==1 and errors==['ERROR: trail fill: the frames have no solution']
+            and lines[-1]==errors[0] and lines[0].startswith('[ink_closeup] fill trails ')):
+        return 'single_site_frame_solve'
+    if 'SLIM flattening failed' in output:return 'flattening'
+    return None
+
+def native(run,src,srcbox,tmp,trace,lock,note):
     recipe=run['policy']; target=tmp/('locked' if lock else 'trial')
     target.mkdir()
     settings=dict(recipe['params'],sheets=run['paths'][4])
@@ -98,9 +109,16 @@ def native(run,src,srcbox,tmp,trace,lock):
     tool=run['tools']['closeup_trailfill']
     env=dict(os.environ,VESUVIUS_TRAIL_EVIDENCE='1',VESUVIUS_CLOSEUP_CUDA_FIT='0',OMP_NUM_THREADS='2',OMP_THREAD_LIMIT='2',OPENBLAS_NUM_THREADS='1',MKL_NUM_THREADS='1')
     with trace.open('ab') as fp:
+        start=fp.tell()
         r=subprocess.run([tool['path'],str(f),'--fill-trails'],cwd=tmp,stdin=subprocess.DEVNULL,stdout=fp,stderr=subprocess.STDOUT,env=env)
     if r.returncode:
-        if 'SLIM flattening failed' in trace.read_text(errors='replace').split('[ink_closeup] fill trails')[-1]:
+        with trace.open('rb') as f:
+            f.seek(start)
+            output=f.read()
+        reason=fit_rejection(r.returncode,output.decode(errors='replace'),note['holes'])
+        if reason:
+            note.setdefault('fit_rejections',[]).append(dict(locked=lock,reason=reason,exit=r.returncode,
+                log_start=start,log_bytes=len(output),log_sha256=hashlib.sha256(output).hexdigest()))
             return None
         raise RuntimeError(('native failure',r.returncode,trace))
     return guard.Surface(storage.surface_reads(target/'joined'))
@@ -157,12 +175,13 @@ class Campaign:
                 note.update(status='no_measured_face',retained=0)
             else:
                 note.update(seed=src.nv,measured=int(np.sum(src.attr==1)),locked=False)
-                trial=native(self.run,src,sbox,tmp,trace,False)
+                trial=native(self.run,src,sbox,tmp,trace,False,note)
                 if trial is None or not identity(src,trial):
                     note['locked']=True
-                    trial=native(self.run,src,sbox,tmp,trace,True)
+                    trial=native(self.run,src,sbox,tmp,trace,True,note)
                 if trial is None:
-                    note.update(status='flattening_rejected',retained=0)
+                    frame=note['fit_rejections'][-1]['reason']=='single_site_frame_solve'
+                    note.update(status='withheld' if frame else 'flattening_rejected',retained=0)
                 else:
                     need(identity(src,trial),'measurement change after locked retry')
                     note['native']=read(trial.file('_report.json'))

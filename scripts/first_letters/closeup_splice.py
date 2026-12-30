@@ -678,6 +678,9 @@ def discarded(cid):
         return False
 
 
+CONFIG_REPLACE_WAIT_S = 600.0     # closeup_place_records.inc CP_REPLACE_WAIT_S: readers of the config waited out this long
+
+
 def edit_config(cid, fn):
     """fn(cfg) on the annotator config, read fresh under the config lock; the old file kept beside the close-up."""
     # 2026-11-20 (the user: "close-ups should not fail waiting on the lock"): a committed edit waits for its turn
@@ -687,7 +690,10 @@ def edit_config(cid, fn):
         back.mkdir(parents=True, exist_ok=True)
         shutil.copy2(A.CONFIG, back / f"readerv2_annotate_{time.strftime('%Y%m%d_%H%M%S')}.json")
         fn(cfg)
-        write_json(A.CONFIG, cfg)
+        # Every close-up command reads this config outside the lock. While one of them held it open, the 5 s replace
+        # retry failed a discard after its turn came. Wait the readers out, as the native twin does.
+        write_json_atomic(A.CONFIG, cfg, retry_s=CONFIG_REPLACE_WAIT_S, on_wait=lambda s: print(
+            f'[orch] status Waiting for a reader to close {Path(A.CONFIG).name} ({s:.0f} s)', flush=True))
 
 
 # ------------------------------------------------------------------------------------------------------ request
@@ -2790,7 +2796,7 @@ def duplication_python(cid, req, reg, X, ok, win):
     return dup, trim_rows, trim_cols
 
 
-APPEND_MIN_FREE_GB = 120
+APPEND_MIN_FREE_GB = 20
 
 
 def wait_for_disk(path, min_free_gb=None, poll_s=60.0, note_s=300.0, usage=None):
@@ -5175,13 +5181,9 @@ def basemap_lines(s):
 
 
 def basemap_infos(W, lines):
-    """The region records cmd_basemap hands base_maps. An interim carried map (no base_prob.npy) is inferred anew there
-    and replaced in place, so its record leaves base_fit; base_maps keeps an exact one, which keeps its record."""
-    infos = [H.read(W / 'regions' / ln / 'region.json') for ln in lines if (W / 'regions' / ln / 'region.json').exists()]
-    for i in infos:
-        if not ((i.get('checks') or {}).get('base_fit') or {}).get('exact', True):
-            i['checks'].pop('base_fit')
-    return infos
+    """The region records cmd_basemap hands base_maps, with the carried-map record: retire_base reads it to keep an
+    interim map on display until the inference that replaces it has finished."""
+    return [H.read(W / 'regions' / ln / 'region.json') for ln in lines if (W / 'regions' / ln / 'region.json').exists()]
 
 
 def cmd_basemap(cid):
@@ -6610,7 +6612,10 @@ def selftest():
         assert ch['base_sha256'] == sha_t and ch['base_fit']['exact'] is False and 'forward_share_ge_05' not in ch
         assert ch['base_fit']['arrived'] == [['cuA', 'ink window']]
         assert A.base_made_by(dict(checks=ch)) == sha_t            # base_maps' retire_base keeps it on screen meanwhile
-        assert 'base_fit' not in basemap_infos(Wt, ['L'])[0]['checks']
+        interim = basemap_infos(Wt, ['L'])[0]
+        assert interim['checks']['base_fit']['exact'] is False
+        assert A.retire_base(d, interim, sha_t, 'other conditioning') == []
+        assert (d / 'ft_maps' / 'L_k+00_base_readerv2bq.tif').is_file()
     with scratch() as td:                                # refused: a moved piece; another checkpoint's map
         Wt = Path(td)
         d, before, raster = carry_scene(Wt)

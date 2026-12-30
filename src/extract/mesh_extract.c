@@ -45,6 +45,19 @@ static int comp_info_cmp_desc(const void *a, const void *b)
     return 0;
 }
 
+/* Rank orders the work. Neighbouring sheets in the halo must not push a
+ * qualifying sheet out of the owned cube. */
+static int32_t filter_components(CompInfo *comps, int32_t n)
+{
+    int32_t kept = 0;
+    for (int32_t i = 0; i < n; i++)
+        if (comps[i].count >= MIN_CC_SIZE)
+            comps[kept++] = comps[i];
+    if (kept > 1)
+        qsort(comps, (size_t)kept, sizeof *comps, comp_info_cmp_desc);
+    return kept;
+}
+
 int cc_label_3d(Arena_T arena, const uint8_t *vol,
                 int D, int H, int W,
                 int32_t *labels,
@@ -119,6 +132,127 @@ int cc_label_3d_colour(Arena_T arena, const uint8_t *vol, const uint8_t *colours
     return 0;
 }
 
+/* Keep CC rank separate from label. A single scan in z/y/x order preserves
+ * the point order of each tight mask, including at touching sheet colours. */
+typedef struct {
+    int32_t label;
+    unsigned axes;
+    size_t n;
+    float *xyz, *weights;
+} ExtractCloud;
+
+static void gather_clouds(Arena_T out, Arena_T work, ExtractCloud *clouds,
+                          const CompInfo *comps, int32_t n, int32_t n_raw,
+                          const int32_t *labels, const uint8_t *ct,
+                          int D, int H, int W, int halo)
+{
+    ExtractCloud **by_label = (ExtractCloud **)ARENA_CALLOC(
+        work, (size_t)n_raw + 1, sizeof *by_label);
+    for (int32_t i = 0; i < n; i++) {
+        ExtractCloud *c = &clouds[i];
+        c->label = comps[i].label;
+        c->axes = 0;
+        c->n = halo ? (size_t)comps[i].count : 0;
+        by_label[c->label] = c;
+    }
+
+    /* Only standalone TIFFs retain the replicated one-voxel border.
+     * Count those copies first. In halo mode CC sizes are already exact,
+     * since the synthetic border was discarded before projection. */
+    const int pad = halo ? 0 : 1;
+    for (int emit = !pad; emit <= 1; emit++) {
+        if (emit) {
+            for (int32_t i = 0; i < n; i++) {
+                ExtractCloud *c = &clouds[i];
+                c->xyz = (float *)ARENA_ALLOC(out, c->n * 3 * sizeof(float));
+                c->weights = ct ? (float *)ARENA_ALLOC(out, c->n * sizeof(float)) : NULL;
+                c->n = 0;
+            }
+        }
+        for (int z = -pad; z < D + pad; z++) {
+            int iz = z < 0 ? 0 : z >= D ? D - 1 : z;
+            for (int y = -pad; y < H + pad; y++) {
+                int iy = y < 0 ? 0 : y >= H ? H - 1 : y;
+                size_t row = ((size_t)iz * (size_t)H + (size_t)iy) * (size_t)W;
+                for (int x = -pad; x < W + pad; x++) {
+                    int ix = x < 0 ? 0 : x >= W ? W - 1 : x;
+                    size_t pos = row + (size_t)ix;
+                    ExtractCloud *c = by_label[labels[pos]];
+                    if (!c) continue;
+                    size_t j = c->n++;
+                    if (!emit) continue;
+                    c->xyz[3*j]   = (float)(z - halo) + 0.5f;
+                    c->xyz[3*j+1] = (float)(y - halo) + 0.5f;
+                    c->xyz[3*j+2] = (float)(x - halo) + 0.5f;
+                    /* A 6-connected component spans every index between
+                     * its extrema on each axis. Test bbox overlap, even
+                     * when no single point is inside all three slabs. */
+                    if (z >= halo && z < D - halo) c->axes |= 1u;
+                    if (y >= halo && y < H - halo) c->axes |= 2u;
+                    if (x >= halo && x < W - halo) c->axes |= 4u;
+                    if (ct) {
+                        float t = ((float)ct[pos] - EXTRACT_CT_LOP_LO) /
+                                  (EXTRACT_CT_LOP_HI - EXTRACT_CT_LOP_LO);
+                        if (t < 0.0f) t = 0.0f;
+                        if (t > 1.0f) t = 1.0f;
+                        c->weights[j] = EXTRACT_CT_LOP_FLOOR +
+                            (1.0f - EXTRACT_CT_LOP_FLOOR) * powf(t, EXTRACT_CT_LOP_GAMMA);
+                    }
+                }
+            }
+        }
+    }
+}
+
+static int gather_clouds_selftest(Arena_T arena)
+{
+    /* Rank differs from label, label 2 is filtered out. The L-shaped
+     * component reaches all owned slabs but has no owned point. */
+    int32_t labels[27] = {0};
+    uint8_t ct[27] = {0};
+    labels[0] = labels[1] = labels[3] = labels[9] = 3;
+    labels[14] = 1;
+    labels[26] = 2;
+    ct[3] = 255;
+    CompInfo comps[2] = {0};
+    comps[0].label = 3; comps[0].count = 4;
+    comps[1].label = 1; comps[1].count = 1;
+    ExtractCloud c[2];
+    gather_clouds(arena, arena, c, comps, 2, 3, labels, ct, 3, 3, 3, 1);
+    const float xyz[] = {-.5f,-.5f,-.5f, -.5f,-.5f,.5f, -.5f,.5f,-.5f, .5f,-.5f,-.5f};
+    if (c[0].label != 3 || c[0].n != 4 || c[0].axes != 7 ||
+        c[1].label != 1 || c[1].n != 1 || c[1].axes != 3 ||
+        memcmp(c[0].xyz, xyz, sizeof xyz) ||
+        c[0].weights[1] != EXTRACT_CT_LOP_FLOOR || c[0].weights[2] != 1.0f) return 1;
+
+    gather_clouds(arena, arena, c, comps, 2, 3, labels, NULL, 3, 3, 3, 0);
+    return c[0].n != 8 + 3*4 || c[1].n != 2 || c[0].weights ||
+           c[0].xyz[0] != -.5f || c[0].xyz[3*19] != 1.5f ||
+           c[1].xyz[2] != 2.5f || c[1].xyz[5] != 3.5f;
+}
+
+static int crowded_cube_selftest(Arena_T arena)
+{
+    /* Touching, differently coloured sheets share a cube. Include one just
+     * below the size floor, plus a smaller sheet that ranks twenty-second. */
+    enum { D = 23, H = 32, W = 32, N = D * H * W };
+    uint8_t *vol = (uint8_t *)ARENA_CALLOC(arena, N, sizeof *vol);
+    int32_t *labels = (int32_t *)ARENA_CALLOC(arena, N, sizeof *labels);
+    for (int z = 0; z < D; z++) {
+        int count = z == 0 ? MIN_CC_SIZE - 1 : z == 1 ? MIN_CC_SIZE : H * W;
+        memset(vol + z * H * W, z + 1, (size_t)count);
+    }
+    CompInfo *comps = NULL;
+    int32_t total = 0;
+    cc_label_3d_colour(arena, vol, vol, D, H, W, labels, &comps, &total);
+    int32_t kept = filter_components(comps, total);
+    if (total != D || kept != D - 1 || comps[kept - 1].label != 2) return 1;
+    ExtractCloud *clouds = (ExtractCloud *)ARENA_ALLOC(arena, (size_t)kept * sizeof *clouds);
+    gather_clouds(arena, arena, clouds, comps, kept, total, labels, NULL, D, H, W, 1);
+    const ExtractCloud *last = &clouds[kept - 1];
+    return last->label != 2 || last->n != MIN_CC_SIZE || last->axes != 7;
+}
+
 /* cc_label_3d_colour (sheet_decouple, 2026-11-03): two slabs touching face to face are ONE component without colours
  * and with one colour on both, TWO components (576 voxels each) when their sheet colours differ. */
 int MeshExtract_colour_selftest(void)
@@ -127,6 +261,14 @@ int MeshExtract_colour_selftest(void)
     const size_t n = (size_t)S * S * S;
     int fails = 0;
     Arena_T arena = Arena_new();
+    if (gather_clouds_selftest(arena)) {
+        fprintf(stderr, "  component cloud ordering, weights and padding: FAIL\n");
+        fails++;
+    }
+    if (crowded_cube_selftest(arena)) {
+        fprintf(stderr, "  crowded cube lost a qualifying component: FAIL\n");
+        fails++;
+    }
     uint8_t *vol = (uint8_t *)ARENA_ALLOC(arena, n);
     uint8_t *one = (uint8_t *)ARENA_ALLOC(arena, n);
     uint8_t *two = (uint8_t *)ARENA_ALLOC(arena, n);
@@ -720,6 +862,7 @@ int MeshExtract_run(Arena_T          arena,
      * sheets in its voxel values (0 = background). The raw values are kept
      * for the connected-components pass, which then joins voxels only within
      * one colour; everything else sees the thresholded volume as before. */
+    Arena_T cc_work = Arena_new_sized(1024 * 1024);
     uint8_t *sheet_colours = NULL;
     if (pred_dir != NULL && halo_voxels > 0) {
         char marker[1024];
@@ -727,7 +870,7 @@ int MeshExtract_run(Arena_T          arena,
         FILE *mf = fopen(marker, "rb");
         if (mf != NULL) {
             fclose(mf);
-            sheet_colours = (uint8_t *)ARENA_ALLOC(arena, (size_t)vol_size);
+            sheet_colours = (uint8_t *)ARENA_ALLOC(cc_work, (size_t)vol_size);
             memcpy(sheet_colours, vol, vol_size);
             fprintf(stderr, "MeshExtract: sheet colours armed (%s)\n", marker);
         }
@@ -769,11 +912,11 @@ int MeshExtract_run(Arena_T          arena,
             if (raw_dir[0] != '\0') {
                 int p2 = 0;
                 int64_t org2[3] = {0, 0, 0};
-                if (HaloLoader_load(arena, raw_dir, cube_id, (int)cube_D,
+                if (HaloLoader_load(cc_work, raw_dir, cube_id, (int)cube_D,
                                     halo_voxels, &ct_raw, &p2, org2) != 0 ||
                     (size_t)p2 != D) {
                     fprintf(stderr, "MeshExtract: CT-weighted LOP armed but the "
-                            "raw halo volume is unavailable (%s, p=%d vs %zu); "
+                            "raw halo volume is unavailable (%s, p=%d vs %d); "
                             "unweighted\n", raw_dir, p2, D);
                     ct_raw = NULL;
                 } else {
@@ -809,6 +952,7 @@ int MeshExtract_run(Arena_T          arena,
                         "(fill=%.2f interior=%.2f rect_run=%d) -> no meshes\n",
                         cube_id ? cube_id : "(cube)", prst.fill_frac,
                         prst.interior_frac, prst.max_rect_run);
+                Arena_dispose(&cc_work);
                 return 0;
             }
         }
@@ -821,21 +965,14 @@ int MeshExtract_run(Arena_T          arena,
 #endif
 
     /* Phase 2: 3D connected components */
-    int32_t *labels = (int32_t *)ARENA_CALLOC(arena, (size_t)vol_size,
+    double cc_start = ves_clock_sec();
+    int32_t *labels = (int32_t *)ARENA_CALLOC(cc_work, (size_t)vol_size,
                                                sizeof(int32_t));
     CompInfo *comps = NULL;
     int32_t n_raw_comps = 0;
-    cc_label_3d_colour(arena, vol, sheet_colours, D, H, W, labels, &comps, &n_raw_comps);
+    cc_label_3d_colour(cc_work, vol, sheet_colours, D, H, W, labels, &comps, &n_raw_comps);
 
-    /* Filter < MIN_CC_SIZE, sort descending, keep top MAX_COMPONENTS */
-    int32_t n_valid = 0;
-    for (int32_t i = 0; i < n_raw_comps; i++) {
-        if (comps[i].count >= MIN_CC_SIZE) {
-            comps[n_valid++] = comps[i];
-        }
-    }
-    qsort(comps, (size_t)n_valid, sizeof(CompInfo), comp_info_cmp_desc);
-    if (n_valid > MAX_COMPONENTS) n_valid = MAX_COMPONENTS;
+    int32_t n_valid = filter_components(comps, n_raw_comps);
 
 #ifdef VESUVIUS_DEBUG
     {
@@ -846,7 +983,10 @@ int MeshExtract_run(Arena_T          arena,
     }
 #endif
 
-    if (n_valid == 0) return 0;
+    if (n_valid == 0) {
+        Arena_dispose(&cc_work);
+        return 0;
+    }
 
     /* Allocate output array */
     ComponentMesh *meshes = (ComponentMesh *)ARENA_ALLOC(arena,
@@ -865,299 +1005,39 @@ int MeshExtract_run(Arena_T          arena,
     /* Scratch arena for per-component temporaries */
     Arena_T scratch = Arena_new();
     size_t out_count = 0;
-    int HW = H * W;
 
-    /* EXTRACT_TIMING=1: per-phase wall accumulators summed over every
-     * component, printed once after the loop (release-visible; the finer
-     * per-comp prints stay VESUVIUS_DEBUG-gated). Cheap enough to always
-     * accumulate: 8 clock reads per component. */
+    /* EXTRACT_TIMING=1: label/filter and gather once, then sum the
+     * remaining phases over the selected components. */
     enum { XT_PREP, XT_CLOUD, XT_MLS, XT_WELDTRIM,
            XT_HOPPE, XT_BPA, XT_PATCH, XT_N };
     double xt[XT_N] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 };
-    double xt_mark = 0.0;
+    double xt_mark = ves_clock_sec();
+    xt[XT_PREP] = xt_mark - cc_start;
 
-    /* Halo bounds in vol coords: owned region = [halo_voxels, halo_voxels + cube_D).
-     * When halo == 0, owned region = whole volume. */
-    int owned_lo = halo_voxels;
-    int owned_hi = halo_voxels + (int)cube_D;
+    Arena_T points = Arena_new_sized(1024 * 1024);
+    ExtractCloud *input = (ExtractCloud *)ARENA_ALLOC(points, (size_t)n_valid * sizeof *input);
+    gather_clouds(points, cc_work, input, comps, n_valid, n_raw_comps,
+                  labels, ct_raw, D, H, W, halo_voxels);
+    Arena_dispose(&cc_work);
+    xt[XT_CLOUD] = ves_clock_sec() - xt_mark;
 
     for (int32_t ci = 0; ci < n_valid; ci++) {
         Arena_free(scratch);
+        const ExtractCloud *cloud = &input[ci];
+        if (halo_voxels > 0 && cloud->axes != 7) continue;
+        int32_t comp_label = cloud->label;
+        float *surf_verts = cloud->xyz, *surf_w = cloud->weights;
+        size_t surf_nv = cloud->n, surf_nf = 0;
+        int32_t *surf_faces = NULL;
+        if (surf_nv < (size_t)MLS_MIN_NEIGHBOURS) continue;
         xt_mark = ves_clock_sec();
-        int32_t comp_label = comps[ci].label;
         /* Connectivity-resplit snapshot (main arena: scratch is reset next iter,
          * but the resplit runs after all components return). Filled after LOP. */
         float *snap_orig = NULL, *snap_lop = NULL; size_t snap_n = 0;
 
 #ifdef VESUVIUS_DEBUG
-        double t_c0, t_c1;
-        t_c0 = ves_clock_sec();
+        double t_c0 = xt_mark, t_c1;
 #endif
-
-        /* Find bounding box of this component */
-        int zmin = D, zmax = -1, ymin = H, ymax = -1, xmin = W, xmax = -1;
-        for (int z = 0; z < D; z++) {
-            for (int y = 0; y < H; y++) {
-                for (int x = 0; x < W; x++) {
-                    if (labels[(size_t)z * (size_t)HW +
-                               (size_t)y * (size_t)W + (size_t)x] == comp_label) {
-                        if (z < zmin) zmin = z;
-                        if (z > zmax) zmax = z;
-                        if (y < ymin) ymin = y;
-                        if (y > ymax) ymax = y;
-                        if (x < xmin) xmin = x;
-                        if (x > xmax) xmax = x;
-                    }
-                }
-            }
-        }
-        if (zmax < 0) continue;
-
-        /* When halo_voxels > 0, drop components whose bounding box lies
-         * entirely outside the owned region. These belong to neighbor cubes
-         * and would be emitted by them — running the full pipeline on them
-         * here wastes compute and the centroid trim would drop them anyway. */
-        if (halo_voxels > 0) {
-            int overlap_z = (zmax >= owned_lo) && (zmin < owned_hi);
-            int overlap_y = (ymax >= owned_lo) && (ymin < owned_hi);
-            int overlap_x = (xmax >= owned_lo) && (xmin < owned_hi);
-            if (!overlap_z || !overlap_y || !overlap_x) {
-#ifdef VESUVIUS_DEBUG
-                fprintf(stderr,
-                    "    comp %d: bbox [%d-%d,%d-%d,%d-%d] outside owned"
-                    " [%d,%d) -> halo-only, drop\n",
-                    comp_label, zmin, zmax, ymin, ymax, xmin, xmax,
-                    owned_lo, owned_hi);
-#endif
-                continue;
-            }
-        }
-
-#ifdef VESUVIUS_DEBUG
-        t_c1 = ves_clock_sec();
-        fprintf(stderr, "    comp %d: bbox [%d-%d, %d-%d, %d-%d] (%.3f s)\n",
-                comp_label, zmin, zmax, ymin, ymax, xmin, xmax,
-                t_c1 - t_c0);
-#endif
-
-        /* Extract component mask into tight bounding box, then pad with
-         * 1 voxel of zeros on all 6 faces (matching Python np.pad approach).
-         * The 1-voxel border gives the LOP/BPA neighbourhood a defined
-         * value just outside the bbox so the projection and pivot behave
-         * the same at the bbox edge as in the interior. */
-        int bD = zmax - zmin + 1;
-        int bH = ymax - ymin + 1;
-        int bW = xmax - xmin + 1;
-
-        /* Padded dimensions: tight bbox + 1 voxel border on each side */
-        int pD = bD + 2;
-        int pH = bH + 2;
-        int pW = bW + 2;
-
-        /* Allocate zero-filled padded subvolume (scratch) */
-        size_t pad_size = (size_t)pD * (size_t)pH * (size_t)pW;
-        uint8_t *padded = (uint8_t *)ARENA_CALLOC(scratch, (size_t)pad_size, 1L);
-
-        /* Fill the padded volume covering [zmin-1, zmax+1] x ... so that
-         * MC at the bbox border sees the right value:
-         *
-         *  - If the border voxel is INSIDE the working volume, sample
-         *    labels[] there. This matters when the same component's
-         *    voxels actually extend one step past the tight bbox (which
-         *    is impossible by definition of the tight bbox, so this case
-         *    contributes nothing new but is correct).
-         *  - If the border voxel is OUTSIDE the working volume, REPLICATE
-         *    the inner-edge value (i.e. set it equal to the labeled
-         *    value at the nearest in-bounds voxel). This is the
-         *    cross-cube-determinism fix: zero-padding at the working-
-         *    volume edge generated phantom MC closing triangles that
-         *    the neighbor cube's MC didn't produce (the neighbor saw
-         *    real data on the other side), so meshes diverged at every
-         *    seam. Replicating instead leaves the surface OPEN at the
-         *    working-volume edge; the neighboring cube's owned-region
-         *    mesh supplies that surface and grid_weld merges seams.
-         */
-        for (int z = zmin - 1; z <= zmax + 1; z++) {
-            for (int y = ymin - 1; y <= ymax + 1; y++) {
-                for (int x = xmin - 1; x <= xmax + 1; x++) {
-                    int iz = z, iy = y, ix = x;
-                    if (iz < 0) iz = 0; else if (iz >= D) iz = D - 1;
-                    if (iy < 0) iy = 0; else if (iy >= H) iy = H - 1;
-                    if (ix < 0) ix = 0; else if (ix >= W) ix = W - 1;
-                    if (labels[(size_t)iz * (size_t)HW +
-                               (size_t)iy * (size_t)W +
-                               (size_t)ix] == comp_label) {
-                        size_t pi = (size_t)(z - zmin + 1) * (size_t)pH * (size_t)pW +
-                                    (size_t)(y - ymin + 1) * (size_t)pW +
-                                    (size_t)(x - xmin + 1);
-                        padded[pi] = 1;
-                    }
-                }
-            }
-        }
-
-#ifdef VESUVIUS_DEBUG
-        t_c1 = ves_clock_sec();
-        fprintf(stderr, "    comp %d: subvol %dx%dx%d (%.3f s)\n",
-                comp_label, pD, pH, pW,
-                t_c1 - t_c0);
-#endif
-
-        { double xn = ves_clock_sec(); xt[XT_PREP] += xn - xt_mark; xt_mark = xn; }
-
-        /* Source the point cloud by voxel-center sampling: one point at
-         * the center of every foreground voxel. This gives a single-layer
-         * cloud directly — no double envelope to undo via a cull. Faces
-         * are built later by BPA. */
-        float *surf_verts = NULL;
-        int32_t *surf_faces = NULL;
-        size_t surf_nv = 0, surf_nf = 0;
-        float *surf_w = NULL;   /* CT weights per point, or NULL */
-        {
-            /* Count FG voxels in padded, then allocate and fill. */
-            size_t fg = 0;
-            for (size_t pi = 0; pi < pad_size; pi++) if (padded[pi]) fg++;
-            surf_nv = fg;
-            surf_nf = 0;
-            if (fg > 0) {
-                surf_verts = (float *)ARENA_ALLOC(scratch,
-                                (size_t)(fg * 3 * sizeof(float)));
-                if (ct_raw != NULL)
-                    surf_w = (float *)ARENA_ALLOC(scratch,
-                                (size_t)(fg * sizeof(float)));
-                size_t out_idx = 0;
-                for (int pz = 0; pz < pD; pz++) {
-                    for (int py = 0; py < pH; py++) {
-                        for (int px = 0; px < pW; px++) {
-                            size_t pi = (size_t)pz * (size_t)pH * (size_t)pW +
-                                        (size_t)py * (size_t)pW + (size_t)px;
-                            if (!padded[pi]) continue;
-                            /* Voxel center at +0.5; the shift block below
-                             * applies the cube-local offset so positions
-                             * land at (vol_z + 0.5 - halo). */
-                            surf_verts[out_idx * 3 + 0] = (float)pz + 0.5f;
-                            surf_verts[out_idx * 3 + 1] = (float)py + 0.5f;
-                            surf_verts[out_idx * 3 + 2] = (float)px + 0.5f;
-                            if (surf_w != NULL) {
-                                /* crop -> padded-volume voxel */
-                                long vz = (long)pz + (long)zmin - 1;
-                                long vy = (long)py + (long)ymin - 1;
-                                long vx = (long)px + (long)xmin - 1;
-                                float wgt = EXTRACT_CT_LOP_FLOOR;
-                                if (vz >= 0 && vy >= 0 && vx >= 0 &&
-                                    (size_t)vz < D && (size_t)vy < H &&
-                                    (size_t)vx < W) {
-                                    float raw = (float)ct_raw[
-                                        (size_t)vz * H * W + (size_t)vy * W +
-                                        (size_t)vx];
-                                    float t = (raw - EXTRACT_CT_LOP_LO) /
-                                              (EXTRACT_CT_LOP_HI - EXTRACT_CT_LOP_LO);
-                                    if (t < 0.0f) t = 0.0f;
-                                    if (t > 1.0f) t = 1.0f;
-                                    wgt = EXTRACT_CT_LOP_FLOOR +
-                                          (1.0f - EXTRACT_CT_LOP_FLOOR) *
-                                          powf(t, EXTRACT_CT_LOP_GAMMA);
-                                }
-                                surf_w[out_idx] = wgt;
-                            }
-                            out_idx++;
-                        }
-                    }
-                }
-            }
-        }
-
-#ifdef VESUVIUS_DEBUG
-        t_c1 = ves_clock_sec();
-        fprintf(stderr, "    comp %d: %s -> %zu verts, %zu faces (%.3f s)\n",
-                comp_label, "voxel-centers",
-                surf_nv, surf_nf, t_c1 - t_c0);
-#endif
-
-        if (surf_nv < (size_t)MLS_MIN_NEIGHBOURS) continue;
-
-        /* Convert MC vertices from padded-local to cube-local coordinates.
-         * Padding added +1 to all coords (subtract 1), then add bounding box
-         * origin in vol space (zmin/ymin/xmin), then subtract halo_voxels to
-         * shift the cube's owned region to [0, cube_D). When halo == 0 this
-         * is identical to the legacy single-cube behavior. */
-        for (size_t v = 0; v < surf_nv; v++) {
-            surf_verts[v * 3 + 0] += (float)(zmin - 1 - halo_voxels);
-            surf_verts[v * 3 + 1] += (float)(ymin - 1 - halo_voxels);
-            surf_verts[v * 3 + 2] += (float)(xmin - 1 - halo_voxels);
-        }
-
-        /* Cross-cube MC determinism: in halo mode, drop verts whose
-         * cube-local coord is at the WORKING-VOLUME EDGE. These verts
-         * come from MC processing on the 1-voxel padding around the
-         * bbox; with the replicate-edge padding fix the values look
-         * consistent with the inner-edge but they're still based on
-         * SAMPLED-NOT-REAL data at the working-volume boundary. The
-         * neighbour cube has real data at those source positions and
-         * is the authoritative source. Dropping these verts here
-         * gives bit-exact cross-cube MC overlap (synthetic test:
-         * 100% A-match, 99.23% B-match where the 0.77% B-only verts
-         * are correct B-unique contributions A can't see).
-         *
-         * Working-volume range in cube-local coords is
-         *   [-halo_voxels, cube_D + halo_voxels) for z, similarly y,x.
-         * Verts at z <= -halo_voxels OR z >= cube_D + halo_voxels are
-         * dropped (and their incident faces along with them). */
-        if (halo_voxels > 0 && surf_nv > 0) {
-            float lo = -(float)halo_voxels;
-            float hi_z = (float)cube_D + (float)halo_voxels;
-            float hi_y = (float)cube_H + (float)halo_voxels;
-            float hi_x = (float)cube_W + (float)halo_voxels;
-            int32_t *remap = (int32_t *)ARENA_ALLOC(scratch,
-                                (size_t)surf_nv * sizeof(int32_t));
-            size_t nv_kept = 0, nv_dropped = 0;
-            for (size_t v = 0; v < surf_nv; v++) {
-                float zc = surf_verts[v * 3 + 0];
-                float yc = surf_verts[v * 3 + 1];
-                float xc = surf_verts[v * 3 + 2];
-                if (zc <= lo || zc >= hi_z ||
-                    yc <= lo || yc >= hi_y ||
-                    xc <= lo || xc >= hi_x) {
-                    remap[v] = -1;
-                    nv_dropped++;
-                } else {
-                    remap[v] = (int32_t)nv_kept;
-                    if (nv_kept != v) {
-                        surf_verts[nv_kept * 3 + 0] = zc;
-                        surf_verts[nv_kept * 3 + 1] = yc;
-                        surf_verts[nv_kept * 3 + 2] = xc;
-                        if (surf_w != NULL) surf_w[nv_kept] = surf_w[v];
-                    }
-                    nv_kept++;
-                }
-            }
-            if (nv_dropped > 0) {
-                size_t nf_kept = 0;
-                for (size_t f = 0; f < surf_nf; f++) {
-                    int32_t v0 = surf_faces[f * 3 + 0];
-                    int32_t v1 = surf_faces[f * 3 + 1];
-                    int32_t v2 = surf_faces[f * 3 + 2];
-                    if (remap[v0] < 0 || remap[v1] < 0 || remap[v2] < 0) continue;
-                    surf_faces[nf_kept * 3 + 0] = remap[v0];
-                    surf_faces[nf_kept * 3 + 1] = remap[v1];
-                    surf_faces[nf_kept * 3 + 2] = remap[v2];
-                    nf_kept++;
-                }
-#ifdef VESUVIUS_DEBUG
-                fprintf(stderr,
-                        "    comp %d: working-edge filter dropped %zu/%zu v, "
-                        "%zu/%zu f\n",
-                        comp_label, nv_dropped, surf_nv,
-                        surf_nf - nf_kept, surf_nf);
-#endif
-                surf_nv = nv_kept;
-                surf_nf = nf_kept;
-                /* For voxel-center mode we have no faces; nf==0 is fine. */
-                if (surf_nv == 0) continue;
-            }
-        }
-
-        { double xn = ves_clock_sec(); xt[XT_CLOUD] += xn - xt_mark; xt_mark = xn; }
 
         /* Stable palette color for this component, keyed off the original
          * component label so the same sheet keeps the same color through
@@ -1196,8 +1076,6 @@ int MeshExtract_run(Arena_T          arena,
          * the sheet in-plane with each iter (catastrophic at high iter
          * counts). The covariance pass roughly doubles per-iter cost
          * vs centroid-only but is essential for non-shrinking iteration. */
-        float *mls_scratch_normals = (float *)ARENA_ALLOC(scratch,
-                                        (size_t)(surf_nv * 3 * sizeof(float)));
         float *mls_scratch = (MLS_PROJECT_ITERS >= 2)
             ? (float *)ARENA_ALLOC(scratch,
                                    (size_t)(surf_nv * 3 * sizeof(float)))
@@ -1205,15 +1083,15 @@ int MeshExtract_run(Arena_T          arena,
         const float *src = surf_verts;
         float *dst = mls_verts;
         for (int it = 0; it < MLS_PROJECT_ITERS; it++) {
-            int is_last = (it == MLS_PROJECT_ITERS - 1);
-            float *normals_dst = is_last ? mls_normals : mls_scratch_normals;
             MLS_project_verts(scratch, src, surf_nv,
                               MLS_PROJECT_RADIUS_VOX,
                               cube_world_origin,
-                              dst, normals_dst);
+                              dst, mls_normals);
             if (!MLS_cubecl_last_call_ok()) {
                 fprintf(stderr, "MeshExtract: CubeCL MLS failed: %s\n",
                         MLS_cubecl_last_error());
+                Arena_dispose(&points);
+                Arena_dispose(&scratch);
                 return -1;
             }
             src = dst;
@@ -1227,9 +1105,9 @@ int MeshExtract_run(Arena_T          arena,
          * (measured 2026-09-03: 945 comps, 203 gauge islands). */
         if (surf_w != NULL && surf_nv > 0) {
             float *ct_dst = dst;   /* the free ping-pong buffer (src is the last output) */
-            float *ct_n = mls_scratch_normals != NULL ? mls_scratch_normals
-                                                      : mls_normals;
             if (ct_dst != NULL && ct_dst != src) {
+                /* Only this optional pass needs both sets of normals. */
+                float *ct_n = (float *)ARENA_ALLOC(scratch, surf_nv * 3 * sizeof(float));
                 MLS_set_point_weights(surf_w);
                 MLS_project_verts(scratch, src, surf_nv, MLS_PROJECT_RADIUS_VOX,
                                   cube_world_origin, ct_dst, ct_n);
@@ -1760,6 +1638,7 @@ int MeshExtract_run(Arena_T          arena,
 #endif
     }
 
+    Arena_dispose(&points);
     Arena_dispose(&scratch);
 
 #ifdef VESUVIUS_DEBUG

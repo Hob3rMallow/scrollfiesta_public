@@ -61,7 +61,7 @@ def build(role, record, spec, prepare_only):
         compile_libraries(out.parent)
         policy = out.parent / "joined_sheet_trailfill.json"
         policy.write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf8")
-        names = ["sheet_trail_grid.dll", "sheet_trail_guard.dll", "trail_guard.dll", policy.name]
+        names = ["sheet_trail_grid.dll", "sheet_trail_guard.dll", "sheet_trail_faces.dll", "trail_guard.dll", policy.name]
         pins = {name: digest(out.parent / name) for name in names}
         sources["__main__.py"] = (f"PINS = {pins!r}\n".encode() + sources.pop("joined_main.py"))
     temp = out.with_suffix(".pending")

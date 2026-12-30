@@ -63,6 +63,16 @@ GATE_CAPABILITY = 'closeup_layer_gate_v1'
 # stage's ownership check ranks by (closeup_splice.owners_native).  Used when the frozen engine declares it; the
 # close-up config's "ownership": false turns it off.
 OWN_CAPABILITY = 'closeup_ownership_v1'
+# How far a completion may grow over a sheet laid out in windows (2026-12-26).  The large sheets of PHerc0139 are cut
+# into windows for the display; a window's edge is no edge of the papyrus, so a completion went on into the next window
+# and the one after it without end.  With it a pass adopts papyrus of the request's own piece within 256 vox of the box,
+# none of any other window, and nothing that would lie more than 256 vox past the surface the completion started from
+# (the engine's defaults).  Used when the frozen engine declares it and the sheet's review was cut into windows or put
+# together from them (WINDOW_SIGNS), or the close-up config says "adopt_window": true; false turns it off.  A sheet in
+# one piece needs only the table of its pieces.
+WINDOW_CAPABILITY = 'closeup_adopt_window_v1'
+WINDOW_PIECES = 'region_pack.csv'
+WINDOW_SIGNS = ('sheet_windows_charts.csv', 'segment_compose.json')
 
 
 def completion_in_engine(frozen):
@@ -113,6 +123,36 @@ def completion_gate(frozen, config):
     return dict(csv=str(gate['csv']), min_hits=int(gate.get('min_hits', 3)))
 
 
+def completion_window(frozen, config, sources):
+    """The pass config's "adopt_window" when the review of the sheet's own pool (beside the pool's mesh or one folder up)
+    has the table of its pieces, its large sheets were cut into windows or put together from them (WINDOW_SIGNS; or the
+    close-up config asks for the limit), and the frozen engine's own manifest declares WINDOW_CAPABILITY (as
+    completion_relaxes checks its manifest); else None.  sources: sources.json."""
+    asked = config.get('adopt_window')
+    if asked is False:
+        return None
+    try:
+        entry = frozen['tools']['fiber_closeup']
+        manifest = json.loads((Path(entry['path']).parent/'manifest.json').read_text(encoding='utf-8'))
+    except (KeyError, TypeError, OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict) or manifest.get('sha256') != entry.get('sha256'):
+        return None
+    if WINDOW_CAPABILITY not in (manifest.get('capabilities') or []):
+        return None
+    layout = Path(config['layout']).resolve()
+    for item in sources['sources']:
+        pool = Path(item['layout']).resolve()
+        if pool not in (layout, layout.parent):
+            continue
+        for review in (pool, pool.parent):
+            if not (review/WINDOW_PIECES).is_file():
+                continue
+            if asked is True or any((review/name).is_file() for name in WINDOW_SIGNS):
+                return dict(review=str(review), pool=str(item['layout']))
+    return None
+
+
 def completion_ownership(cu, frozen, config, req, cid, base, fiber):
     """(the pass config's "ownership", the job's "holdings") when the frozen engine's own manifest declares
     OWN_CAPABILITY (as completion_relaxes checks its manifest) and the close-up config does not turn it off; else
@@ -148,19 +188,22 @@ def completion_ownership(cu, frozen, config, req, cid, base, fiber):
 
 
 def completion_job(base, stem, source, limit, minimum, config, req, fiber, cid, relax=False, gate=None, own=None,
-                   holdings=None):
+                   holdings=None, window=None):
     """The engine's completion job: where pass k goes (<base>/grow<k>, <stem>_grow<k>), what pass 1 starts from, the
     request's settings that every pass config carries (the per-pass loop's fields), and the close-up summary.  Only
     the final pass's mesh is written unless the close-up config sets keep_pass_meshes (the user, 2026-10-30).
     relax (completion_relaxes): the strict passes, then the relaxed ones (the job's "relax_after_converged").
     gate (completion_gate): every pass's certificate gate ("layer_pairs").
-    own, holdings (completion_ownership): every pass's reserved charts ("ownership") and the chain's holdings file."""
+    own, holdings (completion_ownership): every pass's reserved charts ("ownership") and the chain's holdings file.
+    window (completion_window): how far every pass may grow over a sheet laid out in windows ("adopt_window")."""
     extra = dict(relax_after_converged=True) if relax else {}
     if holdings:
         extra['holdings'] = dict(holdings)
     gated = dict(layer_pairs=dict(gate)) if gate else {}
     if own:
         gated['ownership'] = dict(own)
+    if window:
+        gated['adopt_window'] = dict(window)
     return dict(schema='ink-closeup-complete-chain-v2', base=str(base), stem=stem, source=str(source), passes=limit,
                 min_gain=minimum, until_min_gain=True, **extra,
                 keep_pass_meshes=bool(config.get('keep_pass_meshes', False)),
@@ -663,7 +706,8 @@ def run(cu, cid, step):
             own, holdings = completion_ownership(cu, frozen, config, req, cid, base, fiber)
             cu.write_json(job, completion_job(base, stem, source, limit, minimum, config, req, fiber, cid,
                                               relax=completion_relaxes(frozen, config),
-                                              gate=completion_gate(frozen, config), own=own, holdings=holdings))
+                                              gate=completion_gate(frozen, config), own=own, holdings=holdings,
+                                              window=completion_window(frozen, config, sources)))
             command([engine, job, '--complete-chain'], step)
         else:
             passes = []

@@ -31,7 +31,32 @@ def json_ok(data):
         return False
 
 
-def _publish(path, data, retry_s, flush=True):
+# A caller that may wait longer for readers than the default 5 s (closeup_splice.edit_config: the annotator config, read
+# outside config.lock by every close-up command) passes retry_s; past REPLACE_QUICK_S the poll slows to
+# REPLACE_SLOW_POLL_S and on_wait(seconds waited) is called every REPLACE_NOTE_S, so a job can say what it waits for.
+# The native twin is closeup_place_records.inc cp_replace_waiting (CP_REPLACE_WAIT_S).
+REPLACE_QUICK_S, REPLACE_SLOW_POLL_S, REPLACE_NOTE_S = 5.0, 0.5, 30.0
+
+
+def replace_ready(tmp, path, retry_s=5, on_wait=None):
+    """Publish a finished sibling file when Windows readers release their handles."""
+    t0 = time.monotonic()
+    deadline, next_note = t0 + retry_s, t0 + REPLACE_QUICK_S
+    while True:
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            now = time.monotonic()
+            if now >= deadline:
+                raise
+            if on_wait is not None and now >= next_note:
+                on_wait(now - t0)
+                next_note = now + REPLACE_NOTE_S
+            time.sleep(0.05 if now - t0 < REPLACE_QUICK_S else REPLACE_SLOW_POLL_S)
+
+
+def _publish(path, data, retry_s, flush=True, on_wait=None):
     tmp = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
     try:
         with open(tmp, 'wb') as f:
@@ -39,20 +64,12 @@ def _publish(path, data, retry_s, flush=True):
             f.flush()
             if flush:
                 os.fsync(f.fileno())             # FlushFileBuffers on Windows: the data is on the disk before the rename
-        deadline = time.monotonic() + retry_s
-        while True:
-            try:
-                os.replace(tmp, path)
-                break
-            except PermissionError:              # a Windows reader briefly denying delete sharing
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(0.05)
+        replace_ready(tmp, path, retry_s, on_wait)
     finally:
         tmp.unlink(missing_ok=True)
 
 
-def write_bytes_durable(path, data, *, keep_prev=False, validate=json_ok, retry_s=5):
+def write_bytes_durable(path, data, *, keep_prev=False, validate=json_ok, retry_s=5, on_wait=None):
     """Publish bytes so that a power cut leaves the old or the new file, never a hole: a temporary file beside the target,
     flushed to the disk, then renamed over it. keep_prev: the target's current content is first kept as <name>.prev
     (renamed into place the same way), but only when it is not empty, not all zero bytes and passes `validate` -- a
@@ -69,15 +86,16 @@ def write_bytes_durable(path, data, *, keep_prev=False, validate=json_ok, retry_
         except OSError:
             old = b''
         if old and old.count(0) != len(old) and (validate is None or validate(old)):
-            _publish(path.with_name(path.name + '.prev'), old, retry_s, flush=False)
-    _publish(path, data, retry_s)
+            _publish(path.with_name(path.name + '.prev'), old, min(retry_s, 5), flush=False)   # a backup: its own 5 s
+    _publish(path, data, retry_s, on_wait=on_wait)
 
 
-def write_text_durable(path, text, *, keep_prev=False, validate=json_ok, retry_s=5):
+def write_text_durable(path, text, *, keep_prev=False, validate=json_ok, retry_s=5, on_wait=None):
     """write_bytes_durable of text as text mode writes it (the platform's line ends, UTF-8)."""
     if os.linesep != '\n':
         text = text.replace('\n', os.linesep)
-    write_bytes_durable(path, text.encode('utf-8'), keep_prev=keep_prev, validate=validate, retry_s=retry_s)
+    write_bytes_durable(path, text.encode('utf-8'), keep_prev=keep_prev, validate=validate, retry_s=retry_s,
+                        on_wait=on_wait)
 
 
 def write_json_rebuildable(path, value):
@@ -92,12 +110,13 @@ def write_json_rebuildable(path, value):
     _publish(path, data, retry_s=5, flush=False)
 
 
-def write_json_atomic(path, value, *, allow_nan=True, keep_prev=None):
-    """Publish complete JSON durably (write_text_durable), tolerating Windows readers briefly denying delete sharing.
-    keep_prev None: the annotator's unrebuildable files (keeps_prev) keep their last good generation."""
+def write_json_atomic(path, value, *, allow_nan=True, keep_prev=None, retry_s=5, on_wait=None):
+    """Publish complete JSON durably (write_text_durable), tolerating Windows readers briefly denying delete sharing
+    (retry_s; on_wait as _publish). keep_prev None: the annotator's unrebuildable files (keeps_prev) keep their last good
+    generation."""
     path = Path(path)
     write_text_durable(path, json.dumps(value, indent=1, ensure_ascii=False, allow_nan=allow_nan) + '\n',
-                       keep_prev=keeps_prev(path) if keep_prev is None else keep_prev)
+                       keep_prev=keeps_prev(path) if keep_prev is None else keep_prev, retry_s=retry_s, on_wait=on_wait)
     # Small derived history files are published with the metadata,
     # so the annotator never crawls request directories to list a line.
     if path.name in ('state.json', 'request.json', 'accept.json', 'review.json', 'progress.json'):

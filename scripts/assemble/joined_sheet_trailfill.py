@@ -117,6 +117,7 @@ def prepare(req,plan,root,report,ledger):
     return c
 
 def ensure(path):
+    from sheet_trail_finish import Finish,profile
     path=ssd(path)
     req=read(path)
     source=ssd(req['plan'])
@@ -150,6 +151,7 @@ def ensure(path):
                       campaign=c.key,windows=notes,source_sheet=c.run['sheet'],sheet=plan['sheet'],
                       pack_hash=sha(plan['job_config']),axis=plan['axis_sha256'])
         if registration is not None:identity['registration']=link
+        identity['cracks']=profile(c,plan)
         key=digest(identity)
         ready=out/'joined_ready.json'
         if ready.is_file():
@@ -163,8 +165,10 @@ def ensure(path):
         once(dest/'identity.json',identity)
         files=render_all(c,report,renderer['path'],dest/'samples',key,min(threads,8))
         if exclusions is None:exclusions=geometry.masks(c,report,GUARD,c.root/'geometry')
+        finish=Finish(c,report,exclusions,renderer['path'],ARCHIVE.parent/'sheet_trail_faces.dll',min(threads,8),
+                      identity['cracks'],dest)
         receipt=publish(report,ledger,files,dest,plan['box'].lower(),identity,exclusions,
-                        registered=c.package if registration is not None else None)
+                        registered=c.package if registration is not None else None,finish=finish)
         receipt.update(engine=version,sheet=plan['sheet'],work=str(c.root))
         verify(receipt)
         need(sha(req['report'])==identity['input_report'] and sha(req['ledger'])==identity['input_ledger'],'source changed')

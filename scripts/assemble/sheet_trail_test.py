@@ -6,6 +6,16 @@ from sheet_trail_publish import *
 import sheet_trail_guard as geo
 
 class TestRecord(unittest.TestCase):
+    def test_single_site_frame_solve(self):
+        from sheet_trail_run import fit_rejection
+        text='[ink_closeup] fill trails seed: lattice 12 x 12\r\nERROR: trail fill: the frames have no solution\r\n'
+        self.assertEqual(fit_rejection(1,text,1),'single_site_frame_solve')
+        self.assertIsNone(fit_rejection(1,text,2))
+        self.assertIsNone(fit_rejection(2,text,1))
+        self.assertIsNone(fit_rejection(1,text+'ERROR: I/O error',1))
+        self.assertIsNone(fit_rejection(1,text.replace('the frames have no solution','out of memory'),1))
+        self.assertEqual(fit_rejection(1,'ERROR: SLIM flattening failed',1),'flattening')
+
     def test_strip_spanning_chart_intervals(self):
         from sheet_trail_prefill import check_handedness
         hand=np.array([[0,6,0],[8,14,0],[19,25,1],[27,32,0]])

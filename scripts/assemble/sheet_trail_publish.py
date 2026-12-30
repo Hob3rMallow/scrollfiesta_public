@@ -99,7 +99,8 @@ def combine_columns(files,block,mask,pieces,volume,registrations):
     if filled is None:return placed,trace
     return tuple(np.concatenate(pair) for pair in zip(placed,filled,strict=True)),trace
 
-def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
+def publish(report,ledger,files,output,tag,identity,exclusions,registered=None,finish=None):
+    need(('cracks' in identity)==(finish is not None),'missing or unexpected finish stage')
     report=copy.deepcopy(report)
     ledger=copy.deepcopy(ledger)
     volume,side,index=check_source(report,ledger)
@@ -122,7 +123,7 @@ def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
     evidence={}
     edits=output/'edits'
     edits.mkdir(exist_ok=True)
-    counts=np.zeros(5,'i8')
+    counts=np.zeros(7,'i8')
     changed={}
     validations={}
     initial=report['complete_px']
@@ -141,6 +142,9 @@ def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
         live=mask[y,x]>0
         mask[y,x]=255
         delta,trace=combine_columns(groups[i],b,mask,pieces,volume,registrations[i])
+        if finish is not None:
+            # Leave contested cells reserved until the very last addition.
+            delta=finish.apply(i,mask,(x,y),pieces,volume,delta,trace,groups[i])
         mask[y,x]=0
         cut=x[live]+b['col0']
         cy=y[live]
@@ -159,7 +163,7 @@ def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
                 u,v,grade,z,ids=delta
                 overlay(volume,target,changed,u,v,z)
                 np.add.at(totals,ids,1)
-                counts+=np.bincount(grade,minlength=5)
+                counts+=np.bincount(grade,minlength=len(counts))
                 del z,ids,delta
             b.update(complete_px=b['complete_px']+len(u)-len(cut),added_px=len(u),excluded_px=len(cut))
             changes=edits/(dest.stem+'.npz')
@@ -185,7 +189,11 @@ def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
     meta=Path(str(mask_path)+'.blocks.json')
     save(meta,index)
     proof=output/'repair_verification.json'
-    save(proof,dict(chunks=changed,masks=validations,edits=evidence,mask_index=sha(meta),array=sha(target/'.zarray')))
+    checks=dict(chunks=changed,masks=validations,edits=evidence,mask_index=sha(meta),array=sha(target/'.zarray'))
+    if finish is not None:
+        need(len(finish.proof)==2*len(report['blocks']) and counts[6]==finish.stats['count'],'incomplete crack pass')
+        checks['cracks']=finish.proof
+    save(proof,checks)
     n=int(totals.sum())
     excluded=int(removed.sum())
     net=totals-removed
@@ -194,11 +202,13 @@ def publish(report,ledger,files,output,tag,identity,exclusions,registered=None):
                  pieces_changed=int(((totals+removed)>0).sum()),pieces_filled=int((totals>0).sum()),
                  independent=int(counts[2]),inferred=int(counts[3]),shared=int(counts[4]),
                  verification=str(proof),proof_hash=sha(proof),unchanged_chunks=links)
+    if finish is not None:
+        summary.update(cracks=int(counts[6]),crack_sources=dict(finish.stats),filled=int(counts[2:5].sum()))
     if registered is not None:
         doc=read(registered)
         need(counts[1]==doc['total']['pixels'],'Missing registered CT')
         summary.update(registered=int(counts[1]),distinct_sources=doc['total']['unique'],
-                       filled=n-int(counts[1]),placements=len(doc['accepted']))
+                       filled=int(counts[2:5].sum()),placements=len(doc['accepted']))
     need(n==counts.sum() and final==sum(b['complete_px'] for b in report['blocks']),'published count')
     for k in np.flatnonzero(net):
         row=ledger['piece_list'][k]
@@ -227,6 +237,12 @@ def verify(receipt):
     need(sha(side)==proof['mask_index'] and sha(volume/'.zarray')==proof['array'],'changed output index')
     for file,h in proof['masks'].items():need(sha(ssd(side.parent/'block_masks'/file))==h,'changed mask')
     for file,h in proof['edits'].items():need(sha(ssd(side.parent/'edits'/file))==h,'changed edit evidence')
+    if 'cracks' in receipt['identity']:
+        need(len(proof['cracks'])==2*len(report['blocks']) and
+             receipt['crack_sources']['count']==receipt['cracks'] and
+             receipt['added']==receipt.get('registered',0)+receipt['filled']+receipt['cracks'],'crack accounting')
+        for file,h in proof['cracks'].items():
+            need(sha(ssd(side.parent/'cracks'/file))==h,'changed crack evidence')
     for file,h in proof['chunks'].items():need(sha(volume/file)==h,'changed repair samples')
     need(sum(1 for f in volume.glob('0.*'))==report['chunks_written'],'missing CT chunks')
     return receipt

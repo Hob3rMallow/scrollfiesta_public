@@ -58,8 +58,8 @@ size_t RawtexTifxyz_reflect(float *pos, int8_t *sign, size_t W, size_t H,
 
 typedef struct RawtexTifxyzMaskStats {
     size_t rendered_px;     /* canvas pixels vc_render renders (valid node, finite normal) */
-    size_t clean_px;        /* ...whose four cell corners are valid */
-    size_t polluted_px;     /* ...rendered from a point mixed with an invalid corner */
+    size_t clean_px;        /* ...with four valid corners and continuous normal stencil */
+    size_t polluted_px;     /* ...invalid corner or a gap in the six-node stencil */
     size_t reversed_px;     /* clean, but the node's sign says the layers run outward */
     size_t unsupported_px;  /* clean, not reversed, but a layer reaches missing RAW */
     size_t mask_px;         /* in the mask */
@@ -67,7 +67,8 @@ typedef struct RawtexTifxyzMaskStats {
 
 /* The canvas mask of vc_render_tifxyz --scale 1 --num-slices depth --slice-step
  * step [--flip-normals when flip] on this grid (canvas W x H = the grid): 255
- * where the renderer samples a clean cell along a finite normal, the node's sign
+ * where the renderer samples a clean cell along a finite normal, all unit edges
+ * on the six-node stencil are within the sheet seam tolerance, the node's sign
  * (nullable) is not negative, and every layer's trilinear footprint is present
  * RAW (ct nullable = not checked; it must be prewarmed); 0 elsewhere.  pos is
  * plane-major (z, y, x) with NaN for invalid nodes.  Threads: OpenMP over rows.

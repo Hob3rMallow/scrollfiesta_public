@@ -1,5 +1,6 @@
 """Schedule all installed seams after freezing the complete island partition."""
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,91 @@ def incoming_depths(source, parts):
     return levels[parts['section']]
 
 
+def minimal(values):
+    """Drop histories that can only block additional arrivals above this node."""
+    use = []
+    for mask in sorted(values):
+        if all(mask & other != other for other in use):
+            use.append(mask)
+    return tuple(use)
+
+
+@lru_cache(maxsize=16384)
+def union_masks(left, right):
+    """Histories of disjoint sets of branches at one receiver."""
+    if left == (0,):
+        return right
+    if right == (0,):
+        return left
+    return minimal({a | b for a in left for b in right})
+
+
+@lru_cache(maxsize=4096)
+def parent_masks(histories, start):
+    """Each donor loses its earlier history, keeping all later arrivals."""
+    return minimal({(mask & -bit) | bit for mask in histories for bit in (1,2,4,8,16,32)
+                    if bit >= 1 << start and not mask & bit})
+
+
+def completion_rounds(nodes, adj, local, levels):
+    """Earliest finish for every orientation of a tree, or seven when impossible.
+
+    For fixed incoming depths the transitions in plan() are monotone under
+    inclusion. Any parent arrival possible for a mask is also possible for
+    any subset of it, and the resulting visible mask can only shrink. The
+    highest set bit at the root gives the last round of the entire tree.
+    Compute each directed subtree once, then run plan on the selected root
+    to obtain its original deterministic event order and witnesses.
+    """
+    require(len(nodes)>0 and all(0 <= levels[v] <= 6 for v in nodes), 'Invalid incoming depth')
+    order = [nodes[0]]
+    parent = {nodes[0]: None}
+    for u in order:
+        for v in adj[u]:
+            if v != parent[u]:
+                require(v not in parent, 'Cycle in the arrival graph')
+                parent[v] = u
+                order.append(v)
+    require(len(order)==len(nodes) and set(order)==set(nodes),'Disconnected arrival graph')
+    own = {u:parent_masks((0,),levels[u]) if u in local else (0,) for u in nodes}
+    toward = {}
+    for u in reversed(order[1:]):
+        a = own[u]
+        for v in adj[u]:
+            if v != parent[u]:
+                a = union_masks(a,toward[v])
+        toward[u] = parent_masks(a,max(levels[u],levels[parent[u]]))
+    away = {order[0]:(0,)}
+    result = {}
+    for u in order:
+        children = [v for v in adj[u] if v != parent[u]]
+        prefix = [union_masks(own[u],away[u])]
+        for v in children:
+            prefix.append(union_masks(prefix[-1],toward[v]))
+        history = prefix[-1]
+        result[u] = history[0].bit_length() if history else 7
+        suffix = (0,)
+        for i in reversed(range(len(children))):
+            v = children[i]
+            away[v] = parent_masks(union_masks(prefix[i],suffix),max(levels[u],levels[v]))
+            suffix = union_masks(suffix,toward[v])
+    return result
+
+
+def select_root(nodes, adj, local, levels, preferred, ceiling):
+    finishes = completion_rounds(nodes,adj,local,levels)
+    best = None
+    stop = max(3,max(levels.values())+1)
+    for root in sorted(nodes,key=lambda k:(k!=preferred,-len(adj[k]),-levels[k],k)):
+        last = finishes[root]
+        if 0 < last <= min(6,ceiling) and (best is None or last < best[0]):
+            best = last,root
+            if last <= stop:
+                break
+    require(best is not None,'No compatible root in the available rounds')
+    return best
+
+
 def schedule_tree(nodes, adj, local, depths, preferred, ceiling):
     """Try alternate roots of a fixed tree. No new edge or pose is inferred."""
     levels = {k: int(depths[k]) for k in nodes}
@@ -38,31 +124,20 @@ def schedule_tree(nodes, adj, local, depths, preferred, ceiling):
     # below replays actual internal events without any marker components.
     internal = [k for k in nodes if k in local]
     levels.update({-k-1: levels[k] for k in internal})
-    best = None
-    for root in sorted(nodes, key=lambda k: (k != preferred, -len(adj[k]), -levels[k], k)):
-        order = [root]
-        seen = {root}
-        edges = []
-        for a in order:
-            for b in adj[a]:
-                if b not in seen:
-                    seen.add(b)
-                    order.append(b)
-                    edges.append((a, b))
-        edges.extend((k, -k-1) for k in internal)
-        try:
-            steps = plan(levels, edges)
-        except ValueError:
-            continue
-        last = max(steps)
-        if last <= ceiling and (best is None or last < best[0]):
-            best = (last, root, [(a, b if b >= 0 else a, r) for (a, b), r in zip(edges, steps)])
-            # A later finish than the maximum incoming depth is necessary.
-            # Once three rounds remain, spend other trials on harder trees.
-            if last <= max(3, max(levels.values())+1):
-                break
-    require(best is not None, 'No compatible root in the available rounds')
-    return best
+    last,root = select_root(nodes,adj,local,levels,preferred,ceiling)
+    order = [root]
+    seen = {root}
+    edges = []
+    for a in order:
+        for b in adj[a]:
+            if b not in seen:
+                seen.add(b)
+                order.append(b)
+                edges.append((a,b))
+    edges.extend((k,-k-1) for k in internal)
+    steps = plan(levels,edges)
+    require(max(steps)==last,'Tree finish changed during scheduling')
+    return last,root,[(a,b if b>=0 else a,r) for (a,b),r in zip(edges,steps,strict=True)]
 
 
 def schedule_pages(parts, target, pairs, incoming):

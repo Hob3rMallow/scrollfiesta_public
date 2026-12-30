@@ -47,7 +47,8 @@ def run(cu, cid, token):
         if req.get('operation')=='repair':
             before=req['repair']['before_region']
         after = dict(cu.H.read(after_path/'region.json'), dir=str(after_path))
-        build(cu.ws(), before, after, pending, expected_before_rect=
+        # Fit the decoded source geometry of large close-ups in the 32 GiB comparison job.
+        build(cu.ws(), before, after, pending, geometry_cache_bytes=8 << 30, expected_before_rect=
               req['repair']['selection_rect'] if req.get('operation')=='repair' else req['rect'])
         with cu.Lock(cu.cdir(cid)/'comparison.lock'):
             if eligible(cu, cid, token):

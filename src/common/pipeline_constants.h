@@ -58,7 +58,6 @@
                                      * never mesh, so pred_reject rejects it
                                      * pre-spawn (sibling of the solid-slab reject)
                                      * rather than mesh to a guaranteed empty FAIL. */
-#define MAX_COMPONENTS        20    /* keep top N by size */
 #define CLEANUP_MICRO_HOLE_MAX 6   /* max boundary loop verts for fill */
 #define MIN_FRAGMENT_FACES   100    /* discard sub-components smaller */
 #define RESPLIT_MIN_COMP_VERTS 200  /* mesh_resplit: re-mesh a connectivity-component

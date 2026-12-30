@@ -390,6 +390,13 @@ def line_names(ledger, aprefix, held=()):
     return out
 
 
+def intake_line_names(ledger, aprefix, cfg, box):
+    names = line_names(ledger, aprefix, box_lead_pieces(cfg, box))
+    if not names:
+        raise SystemExit(f'{box} has no annotator-eligible strip lines ({len(ledger["line_list"])} packed).')
+    return names
+
+
 def block_links(W, tag, name, sheet, overlays):
     """[(source, destination)] hard links of a block-inked sheet's products into the annotator's sets."""
     g12 = ROOT / 'ink_sheets_xyz/G12k'
@@ -404,12 +411,40 @@ def block_links(W, tag, name, sheet, overlays):
 
 
 def link(src, dst):
-    if dst.exists():
+    def check_existing():
         if os.path.samefile(src, dst):
             return
+        if src.stat().st_size == dst.stat().st_size:
+            import hashlib
+            with src.open('rb') as a, dst.open('rb') as b:
+                if hashlib.file_digest(a, 'sha256').digest() == hashlib.file_digest(b, 'sha256').digest():
+                    return
         raise SystemExit(f'refusing to replace {dst}')
+    if dst.exists():
+        return check_existing()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    os.link(src, dst)
+    try:
+        os.link(src, dst)
+    except FileExistsError:
+        check_existing()
+    except OSError as exc:
+        import errno
+        if exc.errno != errno.EXDEV and getattr(exc, 'winerror', None) != 17:
+            raise
+        # Publish a complete copy on the destination volume; two intakes may race.
+        tmp = dst.with_name(dst.name + '.' + uuid.uuid4().hex + '.partial')
+        try:
+            before = src.stat()
+            shutil.copy2(src, tmp)
+            after = src.stat()
+            if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                raise OSError(f'Intake source changed while copying {src}')
+            try:
+                os.link(tmp, dst)
+            except FileExistsError:
+                check_existing()
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def compose(W, tag, model, window, dst, log):
@@ -866,6 +901,15 @@ def joined_inputs(spec, out, ledger, report, context):
     receipt = read(out / 'joined_ready.json')
     if receipt['engine'] != engine['sha256'] or receipt['sheet'] != plan['sheet']:
         raise ValueError('Repair receipt is for a different sheet or engine')
+    # Take-ins completed before the finish stage keep their receipt format. A receipt that names the stage must account
+    # for the final scan pass, even when it accepted no column.
+    profile = receipt.get('identity', {}).get('cracks')
+    if profile is not None:
+        columns = receipt.get('cracks', -1)
+        if (profile.get('schema') != 'joined-ct-cracks-v1' or profile.get('grade') != 6
+                or columns < 0 or receipt.get('crack_sources', {}).get('count') != columns
+                or receipt.get('registered', 0) + receipt['filled'] + columns != receipt['added']):
+            raise ValueError('Missing or inconsistent post-fill CT pass')
     if 'registered_patches' in plan:
         link = receipt.get('identity', {}).get('registration', {})
         if link.get('evidence') != plan['registered_patches']['sha256'] or 'registered' not in receipt:
@@ -939,6 +983,8 @@ def annotator_main(job_path, job, prefix, box, sheet, aprefix, overlays, targets
                 cfg.setdefault('lead_areas', []).append(lead_area(job['scroll'], sheet, box, held, targets))
             changed = True
         entry = next(s for s in cfg['sheets'] if s['prefix'] == aprefix)
+        # Before the config is written: an empty `build --only` means every line of the workspace.
+        names = intake_line_names(led, aprefix, cfg, box)
         if entry.get('inputs') != inputs:
             entry['inputs'] = inputs
             changed = True
@@ -949,7 +995,6 @@ def annotator_main(job_path, job, prefix, box, sheet, aprefix, overlays, targets
         if changed:
             from workspace_lock import write_text_durable   # (2026-11-06) flushed before the rename; .prev kept
             write_text_durable(ANNOTATE, json.dumps(cfg, indent=1, ensure_ascii=False) + '\n', keep_prev=True)
-    names = line_names(led, aprefix, box_lead_pieces(read(ANNOTATE), box))
     # 2026-10-16 (PHerc1203 21^3, job 10364 hit the flat 48 GB after 11 of 22 lines): a resumed intake builds only
     # the lines not built yet, then registers every line (line_build_calls), and its memory claim follows the sheet
     # (build_claim_gb)
@@ -1062,6 +1107,7 @@ def block_main(job_path, prefix, box, sheet, aprefix, rest):
                 cfg.setdefault('lead_areas', []).append(lead_area(job['scroll'], sheet, box, held, targets))
             changed = True
         entry = next(s for s in cfg['sheets'] if s['prefix'] == aprefix)
+        names = intake_line_names(led, aprefix, cfg, box)
         closeup = retain_fiber_policy(closeup, entry.get('closeup'))
         if entry.get('closeup') != closeup:
             entry['closeup'] = closeup
@@ -1069,8 +1115,6 @@ def block_main(job_path, prefix, box, sheet, aprefix, rest):
         if changed:
             from workspace_lock import write_text_durable   # (2026-11-06) flushed before the rename; .prev kept
             write_text_durable(ANNOTATE, json.dumps(cfg, indent=1, ensure_ascii=False) + '\n', keep_prev=True)
-    held_all = box_lead_pieces(read(ANNOTATE), box)
-    names = line_names(led, aprefix, held_all)
     # phase 2: the composed best-quality sheet map(s) -> the published set the lines' maps are cut from
     g12 = ROOT / 'ink_sheets_xyz/G12k'
     maps = [(W / 'maps' / f'{tag}_G12k.tif', g12 / f'{sheet}_G12k_vcrender_bestquality_ink.tif')]
@@ -1183,8 +1227,7 @@ def wait_files(files, what, poll=20):
 def link_once(src, dst):
     """A hard link unless dst already exists (a strip plan published from the CT page or the G12k page: the same plan)."""
     if not dst.exists():
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        os.link(src, dst)
+        link(src, dst)
 
 
 def publish_strip(W, name, sheet, wait_s=0):
@@ -1336,6 +1379,38 @@ def selftest():
                  fragment_list=[[0, 0], [1, 1], [2, 2]])         # the kibble tray is left out unless it holds a lead
     assert line_names(led_t, 'PX') == ['PX_line01'], line_names(led_t, 'PX')
     assert line_names(led_t, 'PX', {2}) == ['PX_line01', 'PX_line03'], line_names(led_t, 'PX', {2})
+    with scratch.scratch('lead_intake_link') as td:
+        import errno
+        from unittest.mock import patch
+        src, dst = td / 'a.tif', td / 'other' / 'a.tif'
+        src.write_bytes(b'one sheet')
+        real = os.link
+
+        def across(a, b):                                  # the destination is on another drive: only its own files link
+            if Path(a).parent != Path(b).parent:
+                raise OSError(errno.EXDEV, 'another drive')
+            real(a, b)
+        with patch.object(os, 'link', across):
+            link(src, dst)
+            assert dst.read_bytes() == b'one sheet' and not src.samefile(dst) and [p.name for p in dst.parent.iterdir()] == ['a.tif']
+            link(src, dst)                                 # the same content is already there
+            dst.write_bytes(b'two sheet')
+            try:
+                link(src, dst)
+            except SystemExit as exc:
+                assert 'refusing to replace' in str(exc)
+            else:
+                raise AssertionError('replaced a different file')
+        link(src, td / 'b.tif')
+        assert src.samefile(td / 'b.tif')
+    all_tray = dict(led_t, line_list=[[0, 5, 1], [6, 5, 1], [12, 5, 1]])
+    try:
+        intake_line_names(all_tray, 'PX', {}, 'B')
+    except SystemExit as exc:
+        assert 'no annotator-eligible strip lines' in str(exc)
+    else:
+        raise AssertionError('An all-tray sheet must stop before publishing an empty selection')
+    assert intake_line_names(all_tray, 'PX', {'lead_areas': [dict(box='B', pieces=[2])]}, 'B') == ['PX_line03']
     la = lead_area('PHerc0000', 'S', 'B', {5, 3}, ['t.json'])          # leads are tracked, never held out
     assert la['pieces'] == [3, 5] and la['box'] == 'B' and 'NOT held out' in la['note'], la
     cfg = dict(no_train_areas=[dict(box='B', pieces=[1])], lead_areas=[la, dict(box='C', pieces=[9])])

@@ -19,6 +19,12 @@ if sys.argv[1:] == ["--selftest"]:
     ctypes.CDLL(str(folder / "trail_guard.dll"))
     from sheet_trail_test import test
     test()
+    from sheet_trail_faces import selftest
+    selftest(folder / "sheet_trail_faces.dll", folder / "sheet_trail_guard.dll")
+    import unittest
+    suite = unittest.defaultTestLoader.loadTestsFromNames(["sheet_trail_cracks_test", "sheet_trail_finish_test"])
+    if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+        raise SystemExit(1)
 else:
     from joined_sheet_trailfill import main
     main()
