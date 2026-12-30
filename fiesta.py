@@ -74,6 +74,9 @@ def main():
     export.add_argument("--prefix", required=True, help="unique group name, e.g. sf_trial01")
     demo = sub.add_parser("guard-demo", help="test CT sampling where two surfaces overlap (NumPy and tifffile)")
     demo.add_argument("destination", type=Path, help="new directory for demo inputs and screened CT")
+    demo = sub.add_parser("mlp-demo", help="fit the neural scroll to a made-up roll and compare it with the truth (PyTorch)")
+    demo.add_argument("destination", type=Path, help="new directory for the made-up data and the fit")
+    demo.add_argument("--device", choices=["cpu", "cuda"], help="default: the GPU if PyTorch finds one")
     args = ap.parse_args()
     try:
         if args.action in ("setup", "doctor"):
@@ -82,6 +85,9 @@ def main():
         elif args.action == "guard-demo":
             subprocess.run([sys.executable, "-B", str(ROOT / "scripts/reader_guard/demo.py"),
                             str(args.destination)], check=True)
+        elif args.action == "mlp-demo":
+            subprocess.run([sys.executable, "-B", str(ROOT / "scripts/flatten/neural_scroll/demo.py"),
+                            str(args.destination), *(["--device", args.device] if args.device else [])], check=True)
         elif args.action == "vc3d":
             publish(args.run, args.destination, args.prefix)
         else:

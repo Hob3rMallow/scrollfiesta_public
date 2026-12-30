@@ -1,0 +1,4 @@
+torch>=2.6
+numpy>=1.26
+scipy>=1.11
+tifffile>=2023.7.10

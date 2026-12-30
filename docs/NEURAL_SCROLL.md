@@ -1,0 +1,168 @@
+# Neural scroll: one network for a whole roll
+
+Our meshes come in thousands of pieces. The neural scroll (December 2026) fits
+one surface through all of them. A small network learns a single scroll. You
+give it a direction from the scroll axis and a height, and it returns the
+radius of **every** turn there, in order. The fit takes three to four minutes
+on one GPU for a box of 5,376 voxels a side. The result is one flat strip with a
+scanner position behind every pixel.
+
+It is a surface with an order, not a solved scroll. Read [the limits](#limits)
+before you rely on a turn number.
+
+## How it works
+
+1. **Points.** Surface points with normals are drawn from the meshes, evenly
+   by area.
+2. **Winding depth.** Each point pushes one turn's worth of area inwards along
+   its normal. The sum is a vector field whose potential grows by one per turn.
+   A Poisson solve finds that potential for the whole box, and a second solve
+   makes it follow the sheets.
+3. **Turn numbers.** The depth minus the angle around the axis, rounded, is the
+   turn of a point. The depth is only known up to a stretch. An exact search
+   finds the stretch at which depth and angle agree best, from the outermost to
+   the innermost turn. The same search in the wrong winding direction shows how
+   much agreement chance gives. If the right direction does no better, the tool
+   says so and spreads the depth evenly over the turns instead.
+4. **The network.** Angle and height go in as waves of growing frequency. Out
+   comes an inner radius, a span, and a binary subdivision of that span into
+   turns, with 3.5 voxels added to every step. Two turns can come close, but
+   they cannot touch, cross or swap, whatever the weights are. The sheet goes on
+   across the seam: turn *t* at the end of a circle is turn *t* + 1 at its
+   start, with the same slope.
+5. **Training.** The network is pulled to the measured radii and to the right
+   number of turns outside each point. At random places, also where no mesh was
+   found, all turns together should bend little and lie on the surface
+   prediction. 6% of the scroll is withheld in blocks to measure the error.
+6. **Refinement.** The surface is sampled, and every radius moves to the
+   nearest ridge of the prediction, held by its neighbours and by the meshes.
+7. **Flattening.** Lengths along the sheet and the drift between heights are
+   measured on the surface, and one least-squares solve gives each point its
+   place on a flat strip. One pixel is one voxel.
+
+## Try it
+
+```sh
+python -m pip install -r scripts/flatten/neural_scroll/requirements.txt
+python fiesta.py mlp-demo output/neural-demo
+```
+
+The demo rolls up a made-up sheet of 12 turns around a drifting axis. A third of
+its mesh is missing, some pieces sit between two turns and the prediction has
+holes. The demo fits it, exports it and compares it with the truth. It takes
+about a minute on a CPU:
+
+```text
+Against the truth: median error 0.04 voxels, 100.0% of the sheet on the right turn (100% inside the holes), length off by 1.1%, smallest gap 3.50 voxels, 54 s
+PASS
+```
+
+## Fit your own scroll
+
+```sh
+cd scripts/flatten/neural_scroll
+python run.py FIT --bounds Z0 Z1 Y0 Y1 X0 X1 --axis axis.csv \
+    --meshes GRID_RUN --prediction surface.zarr --turns 125
+python export.py FIT segments
+```
+
+| Input | What it is |
+|---|---|
+| `--bounds` | The box, in voxels of the volume that was meshed. Its height must be a multiple of 8. |
+| `--axis` | The scroll axis: CSV with columns z, y, x, covering the height of the box. |
+| `--meshes` | The output folder of `grid_pipeline`, or one assembled mesh (`.vmesh`). A mesh with its `_chart.i32` file beside it also gets the consistency check. |
+| `--prediction` | The surface prediction the meshes were made from: a Zarr volume, `uint8`. |
+| `--turns` | How many turns the box holds. Leave it out and the tool stops after the depth stage and prints how many surfaces a ray crosses, as a guide. |
+| `--direction` | `1` if the sheet runs inwards with growing `atan2(y, x)`, otherwise `-1`. |
+| `--cell` | Cell of the depth grid, 24 voxels by default. About the distance between two turns works best. |
+
+`--start STAGE` goes on from any stage. A box of 5,376 voxels a side needs 16 to
+18 GB of GPU memory for training, about 30 GB for the refinement and 14 to 17 GB
+of disk space for the cached prediction. Smaller boxes need less, and
+`--width 512 --steps 8000` makes a quick first try.
+
+`export.py` writes the strip as `tifxyz` segments for VC3D, 20,000 pixels at a
+time, and leaves out every place where the prediction shows no papyrus.
+`query.py FIT X Y` gives the scanner position of one strip pixel.
+`sections.py FIT PREDICTION SCAN Z...` draws the sheet over slices of the scan
+(this one also needs `opencv-python`).
+
+**Turn numbers from elsewhere.** If you know the turns better than the depth
+does, from hand-traced fibres for example, call `anchors.store` with your own
+points and go on with `--start prediction`.
+
+## Results
+
+All four boxes are 5,376 voxels a side. The errors are measured on blocks the
+network never saw, at the points from large, clear pieces, first for the network
+alone and then after refinement.
+
+| Scroll | Voxel | Turns | Points | Fit | Error (median, voxels) | Within 3 voxels |
+|---|---:|---:|---:|---:|---:|---:|
+| PHerc0139 | 9.596 µm | 125 | 4,561,797 | 182 s | 2.84 → 1.35 | 74% |
+| PHerc0358 | 9.362 µm | 98 | 7,023,391 | 227 s | 4.23 → 1.20 | 63% |
+| PHerc0175A | 8.64 µm | 148 | 15,002,602 | 189 s | 4.45 → 2.14 | 58% |
+| PHerc0257 | 9.362 µm | 93 | 7,654,927 | 172 s | 5.28 → 3.85 | 45% |
+
+The slices of the scan show how much of the papyrus the surface finds: the share
+of the prediction that lies within 3 voxels of the fitted sheet. As a control we
+moved the same sheet half a turn, to where it should not be.
+
+| Scroll | Fitted sheet, 7 slices | Fit and control in 3 of them |
+|---|---:|---:|
+| PHerc0139 | 91% to 97% | 92% to 96%, control 16% to 28% |
+| PHerc0175A | 68% to 88% | 78% to 88%, control 31% to 33% |
+| PHerc0257 | 73% to 85% | 73% to 84%, control 25% to 32% |
+
+Along the sheet of PHerc0139, 56% to 69% of the length lies within 2 voxels of the
+prediction, against 10% to 15% for the control. The rest crosses gaps, missing
+papyrus or places where the fit is wrong.
+
+The turn numbers of PHerc0139 come from an early run of our
+[page placement](PLACEMENT.md), which has been replaced since. Its rows 1 to 4
+were off by one to three turns, and the network learned that. The other three
+scrolls use the depth of step 2 alone.
+
+This package is the December code of those runs with a new step 3 and a
+PyTorch version of the refinement kernel. We checked it against the original
+run of PHerc0139: the network gives identical radii, the refinement agrees to
+0.013 voxels on the 61 million radii we compared, and the flat strip to 0.001
+pixels. The 7.6 million labels of PHerc0257 are identical, because the new
+search finds nothing there and steps aside. A short fit with this package on
+1,024 voxels of PHerc0139 (9,000 steps instead of 34,000) went from 3.38 to 1.45
+voxels on the withheld blocks.
+
+## Limits
+
+- **The turn numbers of real scrolls are not verified.** On eight made-up rolls
+  the search of step 3 gives 99% to 100% of the points the right turn. On
+  PHerc0139 and PHerc0257 it finds no more agreement than in the wrong winding
+  direction. The withheld blocks do not test this either: their labels come
+  from the same depth.
+- **The surface can change sheets on the way.** We took pairs of points from one
+  connected piece of mesh, both within 3 voxels of the fit. On PHerc0175A 27%
+  of these pairs landed on two different turns, on PHerc0257 25%.
+- **One radius per turn and direction.** Where a layer folds back over itself,
+  the ray crosses it three times and the fit can only follow one of them.
+- **It always returns every turn**, also through gaps, missing papyrus and air.
+  Use the export, which leaves those places out, and look at slices.
+- A whole turn can still slip where large parts of the mesh are missing.
+
+The page placement does not use this network, and the network does not replace
+the meshes. It gives them one common order to be checked against.
+
+## Files of a fit
+
+| File | Content |
+|---|---|
+| `frame.json`, `axis.csv` | The box, the axis for every voxel of height, rays per turn, turns |
+| `mesh.samples` | Surface points and normals |
+| `flux.npz`, `oriented.npz` | The winding depth before and after it follows the sheets |
+| `observations.npy`, `hold.npy`, `inputs.json` | Training points (angle, height, turn, radius, weight), the withheld ones, and how far depth and angle agree |
+| `f0.npy` | The prediction along rays from the axis |
+| `fit/blocked.pt`, `fit/refit.pt` | The network without and with the withheld blocks |
+| `fit/radii.npy` | The refined surface: row (4 voxels), turn, ray |
+| `fit/u.npy`, `fit/layout.json` | The flat coordinate and the size of the strip |
+| `fit/fit.json`, `fit/*_grid.json`, `fit/probe.json` | Scores |
+
+The unit tests are in `tests/test_neural_scroll.py`.
