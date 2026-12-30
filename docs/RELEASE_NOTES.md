@@ -6,8 +6,9 @@
   scroll returns the radius of every turn at once, in order, so two turns can
   never touch or cross. A fit takes three to four minutes on one GPU. On blocks
   it never saw, the median error is 1.20 to 3.85 voxels on four scrolls. In
-  slices of three of them the sheet reaches 68% to 97% of the predicted papyrus
-  within 3 voxels. The turn numbers of real scrolls are not verified.
+  27 slices the sheet reaches 68% to 97% of the predicted papyrus within
+  3 voxels; moved half a turn it reaches 16% to 47%. The turn numbers of real
+  scrolls are not verified.
   `python fiesta.py mlp-demo` fits a made-up roll and checks it against the truth.
 - [Grow many close-ups at once](CLOSEUP_OWNERSHIP.md) with one owner for each
   place in the scan and crack repair against the CT. Four rows of PHerc0139

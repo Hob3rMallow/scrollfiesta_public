@@ -39,7 +39,8 @@ Our meshes come in thousands of pieces. A small network now gives them one commo
 order: for any direction from the scroll axis it returns the radius of every turn
 at once, and two turns can never touch or cross. A fit takes three to four minutes
 on one GPU. In seven slices of PHerc0139, 91% to 97% of the predicted papyrus lies
-within 3 voxels of the fitted sheet.
+within 3 voxels of the fitted sheet. Moved half a turn, the same sheet reaches 16%
+to 28%.
 
 [![PHerc0139 with all 125 turns of the fitted sheet](docs/figures/neural_scroll_pherc0139.jpg)](docs/NEURAL_SCROLL.md)
 

@@ -115,15 +115,18 @@ The slices of the scan show how much of the papyrus the surface finds: the share
 of the prediction that lies within 3 voxels of the fitted sheet. As a control we
 moved the same sheet half a turn, to where it should not be.
 
-| Scroll | Fitted sheet, 7 slices | Fit and control in 3 of them |
-|---|---:|---:|
-| PHerc0139 | 91% to 97% | 92% to 96%, control 16% to 28% |
-| PHerc0175A | 68% to 88% | 78% to 88%, control 31% to 33% |
-| PHerc0257 | 73% to 85% | 73% to 84%, control 25% to 32% |
+| Scroll | Slices | Fitted sheet | Half a turn off |
+|---|---:|---:|---:|
+| PHerc0139 | 7 | 91% to 97% | 16% to 28% |
+| PHerc0358 | 6 | 69% to 84% | 17% to 26% |
+| PHerc0175A | 7 | 68% to 88% | 31% to 47% |
+| PHerc0257 | 7 | 73% to 85% | 25% to 43% |
 
-Along the sheet of PHerc0139, 56% to 69% of the length lies within 2 voxels of the
-prediction, against 10% to 15% for the control. The rest crosses gaps, missing
-papyrus or places where the fit is wrong.
+The other way round, along the sheet: 56% to 69% of its length on PHerc0139 lies
+within 2 voxels of the prediction, against 10% to 15% for the control. On
+PHerc0175A it is 42% to 57%. On PHerc0358 and PHerc0257 it is only 9% to 33% and
+4% to 24%, because the prediction there shows little papyrus. The rest crosses
+gaps, missing papyrus or places where the fit is wrong.
 
 The turn numbers of PHerc0139 come from an early run of our
 [page placement](PLACEMENT.md), which has been replaced since. Its rows 1 to 4
