@@ -21,6 +21,9 @@ views, ink controls, route checks and VC3D winding collections.
 | [`DECOUPLE.md`](DECOUPLE.md) | The untangler (November 2026): decoupling touching wraps in the prediction grid before meshing. |
 | [`SHEET_ASSEMBLY.md`](SHEET_ASSEMBLY.md) | The native sheet assembler (September 2026): stages, configuration, artifacts and finishing tools. |
 | [`CLOSEUPS.md`](CLOSEUPS.md) | Close-ups and fibre tools (October 2026): one region of a sheet rebuilt as one surface. |
+| [`NEURAL_SCROLL.md`](NEURAL_SCROLL.md) | Neural scroll (December 2026): one network per scroll that returns every turn in order, with a flat strip, a demo, four scrolls and the limits. |
+| [`PLACEMENT.md`](PLACEMENT.md) | Placement (December 2026): a page laid out by turn and angle, its input tables, a made-up roll to try, the PHerc0139 numbers and the limits. |
+| [`CLOSEUP_OWNERSHIP.md`](CLOSEUP_OWNERSHIP.md) | Competing close-ups (December 2026): many pieces grown at once, crack repair against the CT, and one owner for each place in the scan. |
 | [`GLOBAL_CLOSEUP.md`](GLOBAL_CLOSEUP.md) | Global close-ups (December 2026): a whole sheet rebuilt as one atlas, with its small pieces attached and every original triangle kept. |
 | [`configs/default.json`](../configs/default.json) | The shared public configuration, calibrated from the PHerc0139 4×5×5 profiles. |
 | [`RELEASE_NOTES.md`](RELEASE_NOTES.md) | What each release changed, with its evidence and known issues. |

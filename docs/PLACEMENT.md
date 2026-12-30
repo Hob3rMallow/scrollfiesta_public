@@ -189,7 +189,7 @@ order, 5.8% two turns apart and 1.0% more. Of the open joins between pieces,
   scan and layout, which are not part of this repository. This page and the
   example define what the tool expects.
 
-The fit uses nothing from the [neural scroll fit](PHERC0139.md), from published
+The placement uses nothing from the [neural scroll](NEURAL_SCROLL.md), from published
 windings or from hand-traced fibres. It does use one other network: 11,353 of
 the 833,742 joins are bundles of fibres that our fibre model finds in the CT.
 They carry 19% of the weight of the joins between pieces.

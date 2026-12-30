@@ -7,6 +7,9 @@ the scroll axis running down the rows, and renders the surface volume at one
 pixel per voxel. It can then grow past its box into material the assembly left
 out, and align its parameterization with the papyrus fibres.
 
+To grow many pieces of a page at once and decide which one shows which papyrus,
+see [Competing close-ups](CLOSEUP_OWNERSHIP.md).
+
 These tools come from the development tree's October 2026 close-up chain:
 
 | Executable | Purpose |

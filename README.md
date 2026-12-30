@@ -33,6 +33,27 @@ stitching increased fragmentation.
 · [Annotate](docs/WORKSTATION.md)
 · [Documentation map](docs/README.md)
 
+## Fit one surface through a whole roll
+
+Our meshes come in thousands of pieces. A small network now gives them one common
+order: for any direction from the scroll axis it returns the radius of every turn
+at once, and two turns can never touch or cross. A fit takes three to four minutes
+on one GPU. In seven slices of PHerc0139, 91% to 97% of the predicted papyrus lies
+within 3 voxels of the fitted sheet.
+
+[![PHerc0139 with all 125 turns of the fitted sheet](docs/figures/neural_scroll_pherc0139.jpg)](docs/NEURAL_SCROLL.md)
+
+Try it on a made-up roll with a known answer. This takes about a minute and needs
+no GPU.
+
+```sh
+python -m pip install -r scripts/flatten/neural_scroll/requirements.txt
+python fiesta.py mlp-demo output/neural-demo
+```
+
+The turn numbers of real scrolls are not verified yet.
+[How it works, four scrolls and the limits](docs/NEURAL_SCROLL.md)
+
 ## Follow papyrus through damage on three scrolls
 
 On 50 large pieces from PHerc0139, PHerc0175A and PHerc0257, a path through
@@ -179,6 +200,16 @@ is kept, and no piece grows past six rounds. On PHerc0175A at 42³ the
 record joined 174 groups onto main charts and made 154 previously hidden
 groups visible, with no overlaps. [Global close-ups](docs/GLOBAL_CLOSEUP.md)
 
+The `closeup_ownership` library grows many close-ups at once, crosses narrow
+cracks where the CT shows the sheet going on, and decides in the scan which
+piece shows which papyrus. [Competing close-ups](docs/CLOSEUP_OWNERSHIP.md)
+
+`strip_unroll` lays the flattened pieces of a whole roll out by turn and angle.
+On PHerc0139 the two sides of a contact in the outer rows lie 102 px apart in
+the median instead of 12,102 px. The turn numbers are not solved: hand-traced
+fibres agree with 49% of them in rows 1 to 4 (41% before) and 49% in rows 5 to
+7 (73% before). [Placement](docs/PLACEMENT.md)
+
 To separate touching turns before meshing, run `sheet_decouple` on the
 prediction. A grid wider than 12 cubes per axis is processed in tiles. The
 stitch step reconciles the sheet labels at tile boundaries.
@@ -297,6 +328,7 @@ toolchain and is what CI exercises.
 | `sheet_assemble` | Assemble a per-cube mesh pile into audited, flattened sheets (September 2026). |
 | `obj_bake_raw` | Bake RAW CT texture through a flattened mesh (used by `sheet_assemble`). |
 | `ribbon_verdict` | Score a flattened sheet against its acceptance gates (used by `sheet_assemble`). |
+| `strip_unroll` | Lay the flattened pieces of a roll out by turn and angle; write the page and what is hidden on it (December 2026). |
 | `sheet_strip` | Flow a sheet review's bake into strip pages in spiral order, small pieces in a tray. |
 | `sheet_reading` | Flip mirror-imaged pieces of a sheet image or strip page into reading handedness. |
 | `sheet_layers` | Render the surface-volume layers along the inward normal on the sheet grid, for ink detection. |

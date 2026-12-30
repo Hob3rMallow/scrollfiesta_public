@@ -163,8 +163,13 @@ python -IB $repair verify $receipt
 The receipt is `joined_ready.json` beside the request. When approved native
 contacts are available, the derived build also accepts a pinned
 `registered_patches` evidence manifest before computing the interior. This
-option comes from the later e37cfc3e6fe7 repair variant. A comparison image
-alone cannot supply those contacts.
+option came with an earlier variant (e37cfc3e6fe7) and is part of the current
+record, 02946f1a6554. A comparison image alone cannot supply those contacts.
+
+The current record adds a second pass over the narrow cracks that remain after
+the fill. It fills them from verified 21-layer CT columns, then refits small
+filled islands that step more than three voxels away from the surface around
+them. If a check fails, the earlier result stays.
 
 For a reviewed [contact layout](../scripts/ink/scroll_contact_layout.py),
 use the original campaign directory, its layer report, the approved

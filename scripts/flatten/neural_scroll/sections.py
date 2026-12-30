@@ -1,6 +1,6 @@
 """Draw the fit over a slice of the scan and measure how far it runs from the prediction, by length of sheet.
 
-Green: within 2 voxels of the prediction. Orange: 2 to 6. Red: farther. Grey: outside the scan. A green line can still
+Blue: within 2 voxels of the prediction. Yellow: 2 to 6. Magenta: farther. Grey: outside the scan. A blue line can still
 be on the wrong turn, so look at the pictures too. Needs OpenCV."""
 import argparse
 from pathlib import Path
@@ -11,7 +11,7 @@ import numpy as np
 import frame as fr
 from volume import Volume
 
-COLOURS = [(116, 246, 56), (20, 177, 255), (100, 55, 255), (55, 41, 48)]
+COLOURS = [(237, 140, 51), (5, 142, 210), (139, 77, 226), (55, 41, 48)]       # BGR, also apart for colour-blind readers
 
 
 def curves(frame, radii, z):

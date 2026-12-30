@@ -2,6 +2,35 @@
 
 ## December 2026 update
 
+- [Fit one surface through a whole roll](NEURAL_SCROLL.md). A small network per
+  scroll returns the radius of every turn at once, in order, so two turns can
+  never touch or cross. A fit takes three to four minutes on one GPU. On blocks
+  it never saw, the median error is 1.20 to 3.85 voxels on four scrolls. In
+  slices of three of them the sheet reaches 68% to 97% of the predicted papyrus
+  within 3 voxels. The turn numbers of real scrolls are not verified.
+  `python fiesta.py mlp-demo` fits a made-up roll and checks it against the truth.
+- [Grow many close-ups at once](CLOSEUP_OWNERSHIP.md) with one owner for each
+  place in the scan and crack repair against the CT. Four rows of PHerc0139
+  gained 114.9 cm² (+7.5%) of inferred positions. No join is proven.
+- [Lay a whole roll out by turn and angle](PLACEMENT.md) with `strip_unroll`:
+  turn numbers by exact minimum cuts, one common frame by least squares, then
+  rigid moves. On PHerc0139 941 of 1,985 pieces are parked below the roll and
+  4.5% of the papyrus lies under other pieces. The turn numbers are not solved.
+  Try it on a [made-up roll](../examples/placement/README.md).
+- Fixes from the same month:
+  - The mesher built from this source kept only the 20 largest components of a
+    cube. It now keeps every component above the size floor. On eight crowded
+    PHerc0139 cubes that adds 112,126 triangles and changes none of the
+    1,551,250 that were there. All 100 meshes of the PHerc0139 4×5×5 fixture stay
+    byte-identical. The pinned mesher recipes keep their own sources.
+  - [Joined-sheet repair](PHERC0139.md#repair-before-reader-intake) closes the
+    narrow cracks that remain after the fill and refits filled islands that step
+    away from their surroundings.
+  - `closeup_seed.py` reads the wide mesh format (VESMESH2). An intake whose
+    pieces are all in the tray stops with a message. Close-up settings wait for
+    their readers instead of failing after five seconds.
+  - Global close-up arrival schedules are computed in one pass: 0.008 s instead
+    of 10.8 s for 2,000 islands, with the same answers.
 - [Trace a path across damaged papyrus](../examples/papyrus_paths/README.md)
   on three scrolls. Replay 50 routes, inspect the 19 flagged PHerc0139
   transitions and test 92 separate point collections with public reference support.

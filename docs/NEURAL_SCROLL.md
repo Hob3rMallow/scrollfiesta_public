@@ -7,6 +7,13 @@ radius of **every** turn there, in order. The fit takes three to four minutes
 on one GPU for a box of 5,376 voxels a side. The result is one flat strip with a
 scanner position behind every pixel.
 
+![A slice of PHerc0139 with the fitted sheet](figures/neural_scroll_pherc0139.jpg)
+
+*PHerc0139, slice 6400. Left: all 125 turns of the fitted sheet, dark outside and
+light inside. Middle and right: the marked detail, without and with the sheet.
+Blue lies within 2 voxels of the surface prediction, yellow within 6, magenta
+farther away: gaps, crowded places and errors.*
+
 It is a surface with an order, not a solved scroll. Read [the limits](#limits)
 before you rely on a turn number.
 
