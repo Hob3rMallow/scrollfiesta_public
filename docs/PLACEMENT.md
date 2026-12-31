@@ -221,7 +221,7 @@ turn holds, but only 26% of the weight for one.
   scan and layout, which are not part of this repository. This page and the
   example define what the tool expects.
 
-The placement uses nothing from the [neural scroll](NEURAL_SCROLL.md), from published
+The placement uses nothing from [the MLP](NEURAL_SCROLL.md), from published
 windings or from hand-traced fibres. It does use one other network, our fibre
 model, which finds fibres in the CT. 11,353 of the 833,742 joins of kinds 0 and
 1 are bundles of its fibres that run from piece to piece. They carry 19% of the

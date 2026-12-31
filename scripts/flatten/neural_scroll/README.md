@@ -1,4 +1,4 @@
-# Neural scroll
+# The MLP (neural scroll)
 
 One small network per scroll returns the radius of every turn at once, in order. Meshes and a surface prediction go
 in. One flat strip with a scanner position behind every pixel comes out.

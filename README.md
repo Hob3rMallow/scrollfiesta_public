@@ -4,7 +4,46 @@
 [Offline viewer](examples/papyrus_paths/OPEN.html) ·
 [92 winding constraints for review](examples/papyrus_paths/same_winding.json)
 
-**Make a papyrus segment you can open in VC3D.** Start with a surface prediction.
+## One sheet through a whole roll
+
+Our meshes come in thousands of pieces. A small network, the MLP, now puts them
+on one sheet. For any direction from the scroll axis it returns the radius of
+every turn at once, in order, so two turns can never touch or cross. A fit takes
+three to four minutes on one GPU. This is PHerc0139: 125 turns, 11 m long and
+5 cm high.
+
+[![The whole fitted sheet in eight rows, with 14 cm of it close up](docs/figures/mlp_pherc0139_sheet.jpg)](docs/NEURAL_SCROLL.md)
+
+The Vesuvius Challenge has published 37 of these turns traced by hand. We checked
+our sheet against them on 1 cm of the scroll. Then we ran the spiral fitter from
+[villa](https://github.com/ScrollPrize/villa) on the same box, twice, without
+corrections by hand.
+
+[![The traced turns, coloured by the turn each fit puts them on](docs/figures/mlp_pherc0139_right_turn.jpg)](docs/NEURAL_SCROLL.md#against-hand-tracing)
+
+| On the hand-traced turns | The spiral, two runs | The MLP |
+|---|---:|---:|
+| Traced papyrus on the right turn | 22%, 28% | **81%** |
+| Turns counted from the first to the last, median (35 is right) | 39, 40 | **35** |
+| Still on the same sheet after 1 cm | 62%, 61% | **73%** |
+| Still on the same sheet after 3 cm | 54%, 53% | **67%** |
+
+This is one scroll, and it is not a blind test: we had checked the page layout
+that numbers our turns against the same tracings. On three other scrolls, where
+nothing is traced, the spiral stayed on its sheets as well as the MLP or better.
+[Side by side on the papyrus, how we measured, and the limits](docs/NEURAL_SCROLL.md#against-hand-tracing)
+
+Try it on a made-up roll with a known answer. This takes about a minute and needs
+no GPU. Then [fit your own scroll](docs/NEURAL_SCROLL.md#fit-your-own-scroll).
+
+```sh
+python -m pip install -r scripts/flatten/neural_scroll/requirements.txt
+python fiesta.py mlp-demo output/neural-demo
+```
+
+## Make a papyrus segment you can open in VC3D
+
+Start with a surface prediction.
 Export a flat grid whose points still tell you where to look in the original CT.
 
 1. **Inspect the seam.** Open [the offline comparison](examples/first_mesh/OPEN.html)
@@ -32,28 +71,6 @@ stitching increased fragmentation.
 · [Read ink](models/main_p30m/README.md)
 · [Annotate](docs/WORKSTATION.md)
 · [Documentation map](docs/README.md)
-
-## Fit one surface through a whole roll
-
-Our meshes come in thousands of pieces. A small network now gives them one common
-order: for any direction from the scroll axis it returns the radius of every turn
-at once, and two turns can never touch or cross. A fit takes three to four minutes
-on one GPU. In seven slices of PHerc0139, 91% to 97% of the predicted papyrus lies
-within 3 voxels of the fitted sheet. Moved half a turn, the same sheet reaches 16%
-to 28%.
-
-[![PHerc0139 with all 125 turns of the fitted sheet](docs/figures/neural_scroll_pherc0139.jpg)](docs/NEURAL_SCROLL.md)
-
-Try it on a made-up roll with a known answer. This takes about a minute and needs
-no GPU.
-
-```sh
-python -m pip install -r scripts/flatten/neural_scroll/requirements.txt
-python fiesta.py mlp-demo output/neural-demo
-```
-
-The turn numbers of real scrolls are not verified yet.
-[How it works, four scrolls and the limits](docs/NEURAL_SCROLL.md)
 
 ## Follow papyrus through damage on three scrolls
 

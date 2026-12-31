@@ -1,11 +1,11 @@
-# Neural scroll: one network for a whole roll
+# The MLP: one sheet through a whole roll
 
-Our meshes come in thousands of pieces. The neural scroll (December 2026) fits
-one surface through all of them. A small network learns a single scroll. You
-give it a direction from the scroll axis and a height, and it returns the
-radius of **every** turn there, in order. The fit takes three to four minutes
-on one GPU for a box of 5,376 voxels a side. The result is one flat strip with a
-scanner position behind every pixel.
+Our meshes come in thousands of pieces. The MLP (December 2026) fits one surface
+through all of them. It is a small network, a multilayer perceptron, that learns
+a single scroll. You give it a direction from the scroll axis and a height, and
+it returns the radius of **every** turn there, in order. The fit takes three to
+four minutes on one GPU for a box of 5,376 voxels a side. The result is one flat
+strip with a scanner position behind every pixel.
 
 ![A slice of PHerc0139 with the fitted sheet](figures/neural_scroll_pherc0139.jpg)
 
@@ -14,8 +14,9 @@ light inside. Middle and right: the marked detail, without and with the sheet.
 Blue lies within 2 voxels of the surface prediction, yellow within 6, magenta
 farther away: gaps, crowded places and errors.*
 
-It is a surface with an order, not a solved scroll. Read [the limits](#limits)
-before you rely on a turn number.
+On PHerc0139 the sheet puts 81% of the hand-traced papyrus on the right turn
+([below](#against-hand-tracing)). It still has errors, and on other scrolls the
+turn numbers are unchecked. Read [the limits](#limits) before you rely on one.
 
 ## How it works
 
@@ -98,6 +99,86 @@ time, and leaves out every place where the prediction shows no papyrus.
 does, from hand-traced fibres for example, call `anchors.store` with your own
 points and go on with `--start prediction`.
 
+## Against hand tracing
+
+The Vesuvius Challenge has published 37 turns of PHerc0139 that were traced by
+hand, w023 to w059. They run through the middle of the roll. We compared our
+sheet with them on 1 cm of the scroll: slices 5,888 to 6,911 of volume
+20260102150214, at 9.596 µm. On the same box we ran the spiral, the whole-roll
+fitter in [villa](https://github.com/ScrollPrize/villa), twice with different
+seeds.
+
+![Slice 6400 with the traced turns, for the spiral and for the MLP](figures/mlp_pherc0139_right_turn.jpg)
+
+*Slice 6400 with the traced turns, coloured by the number each fit gives them.*
+
+| | The spiral, run 1 | The spiral, run 2 | The MLP |
+|---|---:|---:|---:|
+| Traced papyrus on the right turn | 22% (18 to 26) | 28% (24 to 32) | **81%** (78 to 83) |
+| On the right turn or one beside it | 44% | 43% | **98%** |
+| Turns from w023 to w059, median (35 is right) | 39 | 40 | **35** |
+| Still on the same sheet after 1 mm | 79% (78 to 81) | 79% (77 to 80) | **88%** (87 to 89) |
+| ... after 1 cm | 62% (59 to 64) | 61% (58 to 63) | **73%** (70 to 75) |
+| ... after 3 cm | 54% (51 to 57) | 53% (50 to 55) | **67%** (64 to 69) |
+| Hand-traced fibres within a quarter turn | 42% (38 to 45) | 42% (39 to 46) | **59%** (55 to 62) |
+
+The ranges in brackets are 95%, from redrawing whole blocks of the tracing (for
+the last row, whole fibres).
+
+- **Right turn.** Each of 2.9 million traced points gets the number of the
+  nearest fitted sheet. A fit may start counting anywhere, so each one gets the
+  constant shift that suits it best.
+- **The count.** By their names w023 and w059 are 36 turns apart. It is 35,
+  because w050 is only a short extra piece. We left it out, and also w041 and
+  w046, which lie on a neighbour's sheet.
+- **Same sheet.** We follow a traced turn along its row. The fit passes if both
+  ends lie on the same fitted sheet.
+- **Fibres.** The rule of the community's
+  [public test](https://github.com/TAUIL-Abd-Elilah/spiral-fit-repair), in our
+  own code: a fibre runs in one sheet, so its turn number should not change.
+  Counted are the samples within a quarter turn of the fibre's median.
+
+### The same places side by side
+
+![Four places on the papyrus: hand-traced, the spiral and the MLP, each with the scan straightened along the traced sheet](figures/mlp_pherc0139_side_by_side.jpg)
+
+*Four places of 2 cm by 1 cm, each drawn on the surface of its own method. Red:
+nearer to another traced sheet than to this one. The strips show the scan
+straightened along the traced sheet, with the tracing in white, the spiral in
+blue and the MLP in orange. We fixed the places by a rule before we looked: every
+ninth traced turn from w026, each a quarter turn further round.*
+
+### What this test does not show
+
+- **It is one centimetre of one scroll.** Nobody has traced turns on our other
+  scrolls. There we can only ask whether a fit stays on the same sheet for 1 cm.
+  On its own surface tracks the spiral does better on all three:
+
+  | Same sheet after 1 cm (spiral / MLP) | On the spiral's tracks | On our meshes, withheld from our fit |
+  |---|---:|---:|
+  | PHerc0139 | 79% / 79% | 41% / 68% |
+  | PHerc0175A | 54% / 49% | 29% / 31% |
+  | PHerc0257 | 67% / 42% | 4% / 7% |
+  | PHerc0358 | 50% / 13% | 14% / 9% |
+
+  Our PHerc0358 fit used a scroll axis that was 6 to 16 mm off.
+- **It is not a blind test.** No tracing went into the fit. But its turn numbers
+  come from our [page placement](PLACEMENT.md), and we had checked that program
+  against the same turns and fibres while we wrote it.
+- **The spiral ran without help.** 30,000 steps on surface tracks from villa's own
+  extractor, with the published normals and spacing. It had no patches, no
+  annotations and no winding model. With corrections it does better.
+- **Others are better at counting.** On the slices of the public test (5,320 to
+  7,980) our sheet counts all 35 turns right at 62% of the places. The repaired
+  spiral and [sheetwalk](https://github.com/musicowololo-source/sheetwalk) reach
+  91%. There 53.5% of the hand-traced fibres stay within a quarter turn on our
+  sheet, and 55.1% on the best published one, by
+  [AndreasHad04](https://github.com/AndreasHad04/pherc139-unrolled).
+
+The sheet we tested has 7.5 million training points and turn numbers from the
+page placement, not from step 3 above. The table below lists an earlier fit of
+the same scroll.
+
 ## Results
 
 All four boxes are 5,376 voxels a side. The errors are measured on blocks the
@@ -144,8 +225,9 @@ voxels on the withheld blocks.
 
 ## Limits
 
-- **The turn numbers of real scrolls are not verified.** On eight made-up rolls
-  the search of step 3 gives 99% to 100% of the points the right turn. On
+- **Turn numbers need outside help on real scrolls.** The one sheet we could
+  check, PHerc0139, got its numbers from the page placement. On eight made-up
+  rolls the search of step 3 gives 99% to 100% of the points the right turn. On
   PHerc0139 and PHerc0257 it finds no more agreement than in the wrong winding
   direction. The withheld blocks do not test this either: their labels come
   from the same depth.

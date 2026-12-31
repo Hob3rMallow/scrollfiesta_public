@@ -2,13 +2,16 @@
 
 ## December 2026 update
 
-- [Fit one surface through a whole roll](NEURAL_SCROLL.md). A small network per
-  scroll returns the radius of every turn at once, in order, so two turns can
-  never touch or cross. A fit takes three to four minutes on one GPU. On blocks
-  it never saw, the median error is 1.20 to 3.85 voxels on four scrolls. In
-  27 slices the sheet reaches 68% to 97% of the predicted papyrus within
-  3 voxels; moved half a turn it reaches 16% to 47%. The turn numbers of real
-  scrolls are not verified.
+- [Fit one sheet through a whole roll](NEURAL_SCROLL.md). A small network per
+  scroll, the MLP, returns the radius of every turn at once, in order, so two
+  turns can never touch or cross. A fit takes three to four minutes on one GPU.
+  On 1 cm of PHerc0139 it puts 81% of the
+  [hand-traced papyrus](NEURAL_SCROLL.md#against-hand-tracing) on the right turn.
+  Two runs of villa's spiral fitter without corrections reach 22% and 28% there.
+  It is one scroll and not a blind test, and on three others the spiral stays on
+  its sheets as well or better. On blocks it never saw, the median error is 1.20
+  to 3.85 voxels on four scrolls. In 27 slices the sheet reaches 68% to 97% of the
+  predicted papyrus within 3 voxels; moved half a turn it reaches 16% to 47%.
   `python fiesta.py mlp-demo` fits a made-up roll and checks it against the truth.
 - [Grow many close-ups at once](CLOSEUP_OWNERSHIP.md) with one owner for each
   place in the scan and crack repair against the CT. Four rows of PHerc0139
