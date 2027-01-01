@@ -2,6 +2,18 @@
 
 ## December 2026 update
 
+- [Explore the layouts in the presentation](../examples/december_layouts/README.md).
+  The full PHerc0175A and PHerc0257 plans place 77.2% and 75.9% of the
+  mapped papyrus by area. The contact solver, training samples, regional
+  checkpoints and local MLP fits let you repeat the checks. Median error
+  on withheld pieces improved, but the 90th percentile rose on both scrolls.
+  The nine-row PHerc0139 layout includes a registered example from the
+  9.362 µm native scan. The older PHerc0139 scores and piece counts below
+  belong to the historical comparison.
+- [Speed up growing and joining pieces on Windows](SHEET_ASSEMBLY.md#december-grow-and-join).
+  The first 11,800 pieces in round one of PHerc0257 took 7.3 minutes
+  instead of 22.9 hours on 16 threads. The full round took 2.6 hours.
+  The CMake build also enables OpenMP for concurrent cubes in `grid_pipeline`.
 - [Fit one sheet through a whole roll](NEURAL_SCROLL.md). A small network per
   scroll, the MLP, returns the radius of every turn at once, in order, so two
   turns can never touch or cross. A fit takes three to four minutes on one GPU.
@@ -12,7 +24,7 @@
   its sheets as well or better. On blocks it never saw, the median error is 1.20
   to 3.85 voxels on four scrolls. In 27 slices the sheet reaches 68% to 97% of the
   predicted papyrus within 3 voxels; moved half a turn it reaches 16% to 47%.
-  `python fiesta.py mlp-demo` fits a made-up roll and checks it against the truth.
+  `python fiesta.py mlp-demo output/neural-demo` fits a made-up roll and checks it against the truth.
 - [Grow many close-ups at once](CLOSEUP_OWNERSHIP.md) with one owner for each
   place in the scan and crack repair against the CT. Four rows of PHerc0139
   gained 114.9 cm² (+7.5%) of inferred positions. No join is proven.

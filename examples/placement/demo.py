@@ -374,6 +374,12 @@ def check_page(pieces, plan, folder):
     """Every pixel of the new page is at its place on the sheet (one shift for all of them), and all are accounted for."""
     faults, cut = [], plan["cut"]
     old, new, covered = (tifffile.imread(folder / f) for f in ("old.tif", "new.tif", "covered.tif"))
+    for name in ("new.tif", "covered.tif"):
+        with tifffile.TiffFile(folder / name) as tif:
+            for level in [tif.pages[0], *(tif.pages[0].pages or ())]:
+                meta = json.loads(level.description)
+                if meta.get("axes") != "YXS" or meta.get("shape") != list(level.shape):
+                    faults.append(f"{name}: wrong RGB axes or shape in the TIFF description")
     report = json.loads((folder / "new.tif.json").read_text())
     offset = json.loads((folder / "plan.json").read_text())["box_top_line"]
     found = []

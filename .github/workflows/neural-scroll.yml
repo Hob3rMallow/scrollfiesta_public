@@ -5,6 +5,7 @@ on:
     paths:
       - 'fiesta.py'
       - 'scripts/flatten/neural_scroll/**'
+      - 'examples/december_layouts/**'
       - 'tests/test_neural_scroll.py'
       - '.github/workflows/neural-scroll.yml'
 permissions:
@@ -27,4 +28,5 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -r scripts/flatten/neural_scroll/requirements.txt
       - run: python tests/test_neural_scroll.py
+      - run: python examples/december_layouts/verify.py
       - run: python fiesta.py mlp-demo output/neural-scroll --device cpu

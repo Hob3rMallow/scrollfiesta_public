@@ -366,9 +366,9 @@ static char *describe(Arena_T arena, const Scene *s, int32_t h, const char *show
     const size_t size = HEAD_BYTES + (size_t)s->n_rows * ROW_BYTES;
     char *text = ARENA_ALLOC(arena, size);
     int at = snprintf(text, size,
-                      "{\"schema\": \"strip-unroll-page-v1\", \"width\": %d, \"height\": %d, "
+                      "{\"axes\": \"YXS\", \"shape\": [%d, %d, 3], \"schema\": \"strip-unroll-page-v1\", \"width\": %d, \"height\": %d, "
                       "\"row_height\": %d, \"shows\": \"%s\", \"old_page\": \"%.500s\", \"plan\": \"%.500s\", \"rows\": [",
-                      s->width, h, s->row_h, shows, base_name(old_page), base_name(plan));
+                      h, s->width, s->width, h, s->row_h, shows, base_name(old_page), base_name(plan));
     for (int32_t r = 0; r < s->n_rows; r++)
         at += snprintf(text + at, size - (size_t)at, "%s{\"start\": %d, \"end\": %d, \"left\": %d, \"top\": %d}", r ? ", " : "", s->cut[r],
                        s->cut[r + 1], (s->width - (s->cut[r + 1] - s->cut[r])) / 2, s->row[r].top);

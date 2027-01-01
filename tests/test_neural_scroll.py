@@ -24,13 +24,17 @@ except ImportError as missing:
     raise unittest.SkipTest(str(missing))
 
 import anchors
+import contact_order
 import demo
 import export
 import field
 import flatten
 import frame as fr
+import local_fit
 import mesh_evidence
 import refine
+import scan_policy
+import train
 import volume
 from query import Surface
 
@@ -43,7 +47,7 @@ def quiet(f, *args, **kw):
 class Network(unittest.TestCase):
     def setUp(self):
         torch.manual_seed(4)
-        self.net = field.Spiral(width=48, depth=1, turns=9, height=128)
+        self.net = field.MLP(width=48, depth=1, turns=9, height=128)
         for p in self.net.parameters():         # far from the calm start: the promises must hold for any weights
             torch.nn.init.normal_(p, std=.6)
         self.phi, self.z = torch.rand(3000), torch.rand(3000) * 128
@@ -71,6 +75,18 @@ class Network(unittest.TestCase):
         rank = field.winding_rank(layers, torch.tensor([90., 70., 50., 30.]))
         self.assertTrue(torch.allclose(rank, torch.arange(4.), atol=.02))
 
+    def test_placement_loss_needs_no_detector(self):
+        from types import SimpleNamespace
+        obs = torch.tensor([[.5, 20., 2., 75., 1.]])
+        rays = torch.arange(32)
+        frame = SimpleNamespace(angles=16)
+        loss, terms = train.objective(self.net, obs, rays, None, 0., frame)
+        self.assertEqual(float(terms[-1]), 0.)
+        loss.backward()
+        self.assertTrue(all(torch.isfinite(p.grad).all() for p in self.net.parameters()))
+        with self.assertRaisesRegex(ValueError, "zero detector weight"):
+            train.objective(self.net, obs, rays, None, 1., frame)
+
     def test_checkpoint_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "net.pt"
@@ -78,6 +94,78 @@ class Network(unittest.TestCase):
             again = field.load_model(path)
         with torch.no_grad():
             self.assertTrue(torch.equal(again(self.phi, self.z), self.net(self.phi, self.z)))
+
+
+class NativePlacement(unittest.TestCase):
+    def test_source_identifies_the_acquisition_and_native_volume(self):
+        pin = dict(scroll="PHerc0139", scan="20250720065842", volume="20250728140407", level=0, microns=9.362,
+                   url=scan_policy.HOST + "PHerc0139/volumes/20250728140407-9.362um-1.2m-113keV-masked.zarr/0")
+        self.assertEqual(scan_policy.require_native(**pin), pin)
+        for key, other in [("scan", pin["volume"]), ("volume", pin["scan"]), ("level", 1),
+                           ("url", pin["url"][:-1] + "1"), ("microns", 9.596), ("scroll", "PHerc0257")]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                scan_policy.require_native(**{**pin, key: other})
+
+    def test_one_vote_per_cell_and_no_reversed_holdout_leakage(self):
+        a, b = np.triu_indices(40, 1)
+        test = contact_order.reserved(a, b, 40)
+        self.assertTrue(test.any() and (~test).any())
+        np.testing.assert_array_equal(test, contact_order.reserved(b, a, 40))
+        pair = dict(inner=np.r_[a, b], outer=np.r_[b, a], e=np.r_[a * 0, a * 0 + 2],
+                    d=np.full(2 * len(a), 11.), cell=np.zeros(2 * len(a), int))
+        (i, j, delta, weights), check = contact_order.contact_data(pair, 40, 11.)
+        np.testing.assert_array_equal(i * 40 + j, (a * 40 + b)[~test])
+        np.testing.assert_allclose(delta, 1.)
+        np.testing.assert_allclose(weights, 1.)
+        self.assertEqual(check(np.zeros(40))["adjacent"]["pairs"], test.sum())
+
+    def test_normal_projection_and_layer_direction(self):
+        xyz = np.array([[5, 0, 10], [5, 0, 21]])
+        norm = np.array([[0, 0, 1], [0, 0, -1]])
+        axis = np.array([[0, 0, 0], [10, 0, 0]])
+        events = contact_order.mesh_contacts(xyz, norm, [0, 1], np.zeros(2), axis)
+        np.testing.assert_array_equal(events["inner"], [0, 0])
+        np.testing.assert_array_equal(events["outer"], [1, 1])
+        np.testing.assert_allclose(events["d"], 11.)
+        obs = np.array([[0., 5., 0., 10., 1.], [0., 5., 0., 21., 1.]])
+        edges, _ = contact_order.contact_data(events, 2, 11.)
+        offsets, _ = contact_order.estimate(edges, np.arange(2), obs, np.zeros(2), 2)
+        self.assertEqual(offsets[0] - offsets[1], 1)
+        same = contact_order.mesh_contacts(xyz, norm, [0, 0], np.zeros(2), axis)
+        self.assertEqual(len(same["inner"]), 0)
+        with self.assertRaisesRegex(ValueError, "azimuth"):
+            contact_order.mesh_contacts(xyz, norm, [0, 1], np.full(2, .2), axis)
+
+
+class LocalFit(unittest.TestCase):
+    def test_match_and_fit_rims_without_reflection(self):
+        uv = np.array([[10, 5], [20, 30], [110, 8], [150, 50], [210, 30]], float)
+        xyz = np.column_stack((uv, np.ones(len(uv))))
+        norm = np.tile([0., 0., 1.], (len(uv), 1))
+        rim = local_fit.match_rims((uv, xyz, norm), (uv + [3., 4.], xyz + [0., 1., 0.], -norm))
+        r, t, before, after = local_fit.register(rim, [0, 0, 256, 64], 0)
+        self.assertEqual(before, dict(count=2, median=5., p90=5.))
+        self.assertLess(after["median"], 1.e-8)
+        np.testing.assert_allclose(uv @ r + t, uv + [3., 4.])
+        mirror, _ = local_fit.align(uv, uv * [-1., 1.])
+        self.assertAlmostEqual(np.linalg.det(mirror), 1.)
+
+    def test_hold_out_whole_blocks_and_reload_fit(self):
+        uv = np.mgrid[0:128:8, 0:128:8].reshape(2, -1).T.astype("f4")
+        zyx = np.column_stack((uv, 30 + uv[:, 0] * .25))
+        held = local_fit.split_blocks(uv, 128, 128)
+        self.assertTrue(held.any() and (~held).any())
+        np.testing.assert_array_equal(held, local_fit.split_blocks(uv + 7, 128, 128))
+        model = local_fit.train_on(uv[~held], zyx[~held], 128, 128, steps=2, device="cpu")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "local.pt"
+            torch.save(model.state_dict(), path)
+            loaded = local_fit.load_model(path, 128, 128)
+            with self.assertRaisesRegex(ValueError, "window size"):
+                local_fit.load_model(path, 127, 128)
+        pred, prior = local_fit.predict(loaded, uv[held])
+        np.testing.assert_allclose(pred, local_fit.predict(model, uv[held])[0])
+        np.testing.assert_allclose(prior, zyx[held], atol=.02)
 
 
 class Labels(unittest.TestCase):
@@ -196,7 +284,7 @@ class Reader(unittest.TestCase):
 
 
 class Strip(unittest.TestCase):
-    """A spiral r = 200 - 16 t whose length is known, on an axis that leans."""
+    """A synthetic roll r = 200 - 16 t whose length is known, on an axis that leans."""
     @classmethod
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
@@ -281,4 +369,5 @@ class Frames(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    torch.set_num_threads(min(4, torch.get_num_threads()))
     unittest.main()

@@ -7,14 +7,22 @@ it returns the radius of **every** turn there, in order. The fit takes three to
 four minutes on one GPU for a box of 5,376 voxels a side. The result is one flat
 strip with a scanner position behind every pixel.
 
+**[Run the December fits](../examples/december_layouts/README.md)** from
+the published layouts or start with the saved checkpoints. The placement
+fitter can learn from the mesh samples alone. A second, local fitter maps
+coordinates on a piece or a registered pair directly to scanner coordinates.
+The [PHerc0139 sample](../examples/december_layouts/PHerc0139) comes from
+ESRF acquisition `20250720065842`, volume `20250728140407`, native level 0
+at 9.362 µm. It includes a quarter-scale CT export and its registered XYZ maps.
+
 ![A slice of PHerc0139 with the fitted sheet](figures/neural_scroll_pherc0139.jpg)
 
-*PHerc0139, slice 6400. Left: all 125 turns of the fitted sheet, dark outside and
+*Earlier PHerc0139 comparison, slice 6400. Left: all 125 turns of the fitted sheet, dark outside and
 light inside. Middle and right: the marked detail, without and with the sheet.
 Blue lies within 2 voxels of the surface prediction, yellow within 6, magenta
 farther away: gaps, crowded places and errors.*
 
-On PHerc0139 the sheet puts 81% of the hand-traced papyrus on the right turn
+On that earlier acquisition the sheet puts 81% of the hand-traced papyrus on the right turn
 ([below](#against-hand-tracing)). It still has errors, and on other scrolls the
 turn numbers are unchecked. Read [the limits](#limits) before you rely on one.
 
@@ -67,6 +75,11 @@ PASS
 
 ## Fit your own scroll
 
+Verify the acquisition, volume and level of every input before fitting.
+Meshes, predictions and the axis must refer to the same native level 0 frame.
+For PHerc0139 use the 9.362 µm acquisition above. The historical comparison
+below uses another coordinate system.
+
 ```sh
 cd scripts/flatten/neural_scroll
 python run.py FIT --bounds Z0 Z1 Y0 Y1 X0 X1 --axis axis.csv \
@@ -100,6 +113,8 @@ does, from hand-traced fibres for example, call `anchors.store` with your own
 points and go on with `--start prediction`.
 
 ## Against hand tracing
+
+This is the historical comparison from slide 17. Its scores apply only to the earlier volume.
 
 The Vesuvius Challenge has published 37 turns of PHerc0139 that were traced by
 hand, w023 to w059. They run through the middle of the roll. We compared our
@@ -180,6 +195,9 @@ page placement, not from step 3 above. The table below lists an earlier fit of
 the same scroll.
 
 ## Results
+
+These are the original four runs. See the [revised regional fits](../examples/december_layouts/README.md#whole-piece-test)
+for the contact-based assignments and their errors on withheld pieces.
 
 All four boxes are 5,376 voxels a side. The errors are measured on blocks the
 network never saw, at the points from large, clear pieces, first for the network

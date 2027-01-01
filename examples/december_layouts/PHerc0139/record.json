@@ -1,0 +1,104 @@
+{
+  "acquisition": {
+    "level": 0,
+    "microns": 9.362,
+    "scan": "20250720065842",
+    "scroll": "PHerc0139",
+    "url": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0139/volumes/20250728140407-9.362um-1.2m-113keV-masked.zarr/0",
+    "volume": "20250728140407"
+  },
+  "bounds": [
+    3712,
+    9088,
+    768,
+    6144,
+    512,
+    5888
+  ],
+  "direction": 1,
+  "turns": 125,
+  "points": 23029882,
+  "native_length": 1228229.307112404,
+  "page": {
+    "width": 134768,
+    "height": 56512,
+    "rows": [
+      {
+        "u": 2976,
+        "v": 96,
+        "y": 0,
+        "height": 6080
+      },
+      {
+        "u": 137744,
+        "v": 48,
+        "y": 6080,
+        "height": 6096
+      },
+      {
+        "u": 272512,
+        "v": -80,
+        "y": 12176,
+        "height": 6192
+      },
+      {
+        "u": 407280,
+        "v": -128,
+        "y": 18368,
+        "height": 6240
+      },
+      {
+        "u": 542048,
+        "v": -112,
+        "y": 24608,
+        "height": 6256
+      },
+      {
+        "u": 676816,
+        "v": -64,
+        "y": 30864,
+        "height": 6304
+      },
+      {
+        "u": 811584,
+        "v": -176,
+        "y": 37168,
+        "height": 6384
+      },
+      {
+        "u": 946352,
+        "v": -464,
+        "y": 43552,
+        "height": 6496
+      },
+      {
+        "u": 1081120,
+        "v": -736,
+        "y": 50048,
+        "height": 6464
+      }
+    ],
+    "strip_width": 1228800,
+    "strip_height": 5792
+  },
+  "full_xywh": [
+    49856,
+    44704,
+    3840,
+    2160
+  ],
+  "quarter_xywh": [
+    12464,
+    11176,
+    960,
+    540
+  ],
+  "sha256": {
+    "PHerc0139_MLP_Row08_quarter/mask.tif": "f272f42d36de8cedc82f9ca286150e0b8e9b054487a7c4eae8c79dd8f2360fb7",
+    "PHerc0139_MLP_Row08_quarter/meta.json": "43b8a2403fdc65c028a97b9d60d5d67ac1a66af30c7eb30d1f9b873700fb9ec4",
+    "PHerc0139_MLP_Row08_quarter/x.tif": "52f2e024f4902052ec3bcfbc4043a504fbc06f9cff6e9fd01b2111f0c767dad9",
+    "PHerc0139_MLP_Row08_quarter/y.tif": "ce61b99b38f909210d0829ab2c702938c8868759e9db9c835aa28cd4c55e5969",
+    "PHerc0139_MLP_Row08_quarter/z.tif": "753f5ecf37dd6d857e1bb6227b5b631b8028a63ac52b9d9da35e7ca85c87b751",
+    "PHerc0139_MLP_Row08_quarter_CT.tif": "37eb0e9ddfdc220e73da27f817a4b6ccad7fbbf0930d93c00a80a8458d9c2c8b"
+  }
+}

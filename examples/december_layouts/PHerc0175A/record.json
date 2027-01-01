@@ -1,0 +1,216 @@
+{
+  "acquisition": {
+    "scroll": "PHerc0175A",
+    "scan": "20250511125731",
+    "volume": "20250521115057",
+    "level": 0,
+    "microns": 8.64,
+    "url": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0175A/volumes/20250521115057-8.640um-1.2m-116keV-masked.zarr/0"
+  },
+  "source": "PHerc0175A_c42socraticbase_z03840_42x42x42",
+  "bounds": [
+    3840,
+    9216,
+    2560,
+    7936,
+    2048,
+    7424
+  ],
+  "direction": 1,
+  "top_to_bottom": true,
+  "first_turn": -51,
+  "turns": 126,
+  "layout": {
+    "placed": 2643,
+    "total": 4478,
+    "set_aside": 1835,
+    "area_placed": 0.7720644022921699,
+    "width": 1268288,
+    "length_m": 10.958008320000001,
+    "rows": 11
+  },
+  "pixels": 6845154437,
+  "parameters": {
+    "normal_pitch": 11.0,
+    "radial_spacing": 17.0,
+    "radial_weight": 0.025
+  },
+  "contacts": 5957464,
+  "reserved": {
+    "adjacent": {
+      "events": 261367,
+      "pairs": 2845,
+      "exact": 0.5188377109403781,
+      "within_one": 0.9504736321322209,
+      "median": 0.0
+    },
+    "coplanar": {
+      "events": 5849,
+      "pairs": 1215,
+      "exact": 0.667956029564329,
+      "within_one": 0.9410709529818126,
+      "median": 0.0
+    }
+  },
+  "fit": {
+    "samples": 4270298,
+    "training": 3213345,
+    "holdout": 815881,
+    "refit": 4029226,
+    "held_pieces": 801,
+    "parked_pieces": 506
+  },
+  "blocked": {
+    "steps": 34000,
+    "count": 815881,
+    "median": 12.16845703125,
+    "p90": 145.564453125,
+    "nearest_placed": 0.4931577031454342
+  },
+  "edge_axis": 0,
+  "edge": {
+    "crop": [
+      1800,
+      700,
+      1792,
+      1384
+    ],
+    "owners": [
+      167411,
+      177900
+    ],
+    "matrix": [
+      [
+        0.9997887846975839,
+        -0.02055203135771534
+      ],
+      [
+        0.020552031357715477,
+        0.9997887846975838
+      ]
+    ],
+    "translation": [
+      -5.355144330072562,
+      58.9288461528115
+    ],
+    "before": {
+      "count": 188,
+      "median": 23.0,
+      "p90": 34.763283472991354
+    },
+    "after": {
+      "count": 188,
+      "median": 6.468835206310628,
+      "p90": 14.574038701537159
+    },
+    "scanner_distance": {
+      "count": 555,
+      "median": 2.553786839365562,
+      "p90": 3.309665331805084
+    }
+  },
+  "local": {
+    "held": {
+      "n": 235976,
+      "median": 0.07315994799137115,
+      "p90": 0.3876928687095642,
+      "p99": 1.377586007118225,
+      "within1": 0.9809599281282843,
+      "within2": 0.9950757704173305
+    },
+    "baseline": {
+      "n": 235976,
+      "median": 1.4553794860839844,
+      "p90": 3.9766693115234375,
+      "p99": 8.324411392211914,
+      "within1": 0.3637997084449266,
+      "within2": 0.6319583347459063
+    },
+    "near": {
+      "n": 20055,
+      "median": 0.15887309610843658,
+      "p90": 0.8121638298034668,
+      "p99": 3.085620403289795,
+      "within1": 0.9263026676639242,
+      "within2": 0.9802044377960608
+    },
+    "training": 2029097
+  },
+  "source_sha256": {
+    "rigid_input": "2428bca9a8bd32e51cfa3ab6ea99b57711a33e92afccd19c0c4673f335f8c839",
+    "native_owner": "288e177fa31e061579e64dda267dddd2ede4e34611936607190066a784570f22",
+    "observations": "d5de23c6e9b4048ba6109bf668c74fdc57113d6b0e174dd8f564aef99a07018a",
+    "hold": "190d88c0cf51084c82b162d6eb522a349974099ffc8e003fa59f657800c9be65",
+    "raw_contacts": "d5e3044913392f3b24448eae6e493f8a5ccabbf5f6aef4e77a51ef527910a4d4"
+  },
+  "sha256": {
+    "anchors.npz": "86d2d5edefd7b23b81bc6219faaf45e2eb444673f1fac5554d4f4b31284fe8e9",
+    "axis.csv": "8105e7bd9bf280fa16aec9a589c4a5f6f083edd9fd1ad694bf031e6078693601",
+    "contacts.npz": "c52697ee3a39f1c3edcabd27475d4b29e1e833450b45030e2ab5e4e7a9e6e7d0",
+    "material.csv": "779f73b785f036b5e0f42f69474096a9046b3e73cadf7ade7bcc887415e37c30",
+    "overview.png": "7c425f5d64764e0457092e65e24e946ca6ff1f4124e9b90a0765a64b037bbfbd",
+    "plan.csv": "89480735bbd11af37cdd908533aac78d3a7b8a809b38d86e81e2a01efdd76606",
+    "plan.json": "24d4b258f4633bc55624bcae61be05e8cc31df25c36c8d10203c273e255f5416",
+    "plan.tab": "d2359b8991ca94962f12eeb3de7ec8fdd46b15c9db0c4adea57f030863a8140b",
+    "rim.npz": "0d059ca228615f5fa1dba34726722f2ad58712a6a89dd127470e003609affea7",
+    "turns.csv": "a4a8c9aaa8f6f755a25234085704b7600648a204c84ce4cee4bd74fba8977975",
+    "local.pt": "bd6acf55a8d436f5b1fa81cbcfc82865032de51139b17f6425b8efa88385405c",
+    "held.npz": "e681c9a8250cf7a6950af8b6b3558e504a1ad7005f098fdf303d0c38807bd275",
+    "ct.png": "fb390fddaaeee9f5c71620b5328bbc8a9b209c41c55fb849dab470deb0cab4ee",
+    "prediction.png": "ddf85b592b5bba186d6d1a2fdd92a0255bd881c448a43a68f2882705a18b441b",
+    "piece151507.pt": "a230f5513f67834c34cea03554d92044dd4a76228f6d6be5b557fc4dcc238e30",
+    "join.png": "2610a2594cc2ab32d0e5f0b1aacebd89361f754d0235f240cb46e7a1448132e3"
+  },
+  "example": {
+    "original": 151507,
+    "source_uv": [
+      27236624,
+      2496
+    ],
+    "display_box": [
+      112,
+      176,
+      1792,
+      840
+    ],
+    "reader": "main_p",
+    "patch": 128,
+    "step": 48,
+    "overlap": 80,
+    "size_mm": [
+      15.4829,
+      7.2576
+    ],
+    "total": 1505280,
+    "supported": 1413958,
+    "repeat": {
+      "shift": 24,
+      "correlation": 0.9814299194911922,
+      "mae": 0.02684241533279419
+    },
+    "checkpoint": "ca4a2064eeaff35b1d8c3d9fb138bbb5a0693c755d73e398277c29737790bb31",
+    "source_sha256": "452c804bb01998f72bb0ed754506b6a055c5e5b1932ab65a03c7642645a93b36",
+    "model_width": 2304,
+    "model_height": 1344,
+    "context": 144,
+    "held": {
+      "n": 266232,
+      "median": 0.062197908759117126,
+      "p90": 0.3242255747318268,
+      "p99": 1.2716670036315918,
+      "within1": 0.9845059947714775,
+      "within2": 0.9949254785300039
+    }
+  },
+  "checkpoints": {
+    "blocked.pt": "f5d81748bc0c3bc93312d59ef4cd9bd9bb96dfc0a2e3bfbf64747d4b1787a50e",
+    "refit.pt": "44d520b7071e2af220ef87153aa9b1feba82bbc6b16876e411301df146045212"
+  },
+  "refit": {
+    "steps": 6000,
+    "count": 4029226,
+    "median": 6.524658203125,
+    "p90": 110.00396728515625,
+    "nearest_placed": 0.6592583786563474
+  }
+}

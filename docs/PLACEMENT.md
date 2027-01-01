@@ -14,6 +14,12 @@ stretched or redrawn.
 This is a first version with known errors. Read [the limits](#limits) before
 you rely on a turn number.
 
+The [December presentation layouts](../examples/december_layouts/README.md)
+ship with their actual `plan.tab`, `plan.csv`, transforms and an offline viewer.
+For those two layouts we estimated one offset per intact original from mesh
+contacts, then used the rigid planner. The four-stage workflow below can
+also split a piece where it changes layer.
+
 ## How it works
 
 1. **Turn numbers.** Along one piece, the angle around the axis can be
@@ -150,6 +156,10 @@ pages are deflated BigTIFFs with half-size levels. Black means empty.
 
 ## Result on PHerc0139
 
+This is the earlier comparison used to illustrate splitting in slide 18.
+The [native 9.362 µm sample](../examples/december_layouts/PHerc0139)
+uses a different acquisition and layout.
+
 The run covers a box of 42³ blocks at 9.596 µm: 1,985 pieces on a page of
 seven rows, with 4.1 billion pixels of papyrus. On a desktop computer, with 16
 threads, the cuts took 96 seconds, the plan 42 seconds and the page 2 minutes
@@ -217,9 +227,10 @@ turn holds, but only 26% of the weight for one.
   The five largest pieces are not checked at all.
 - **The strip begins and ends on a cell of 8 pixels,** so a few columns of the
   first and last piece can fall off. `NEW.tif.json` counts them as `outside`.
-- **You have to make the tables.** Ours came from one-off scripts over meshes,
-  scan and layout, which are not part of this repository. This page and the
-  example define what the tool expects.
+- **New rolls need input tables.** The [December examples](../examples/december_layouts/README.md)
+  include finished plans and grouped contact equations. The original full
+  owner rasters and intermediate C input tables are separate. For a new
+  roll, use the table formats above and the example writer.
 
 The placement uses nothing from [the MLP](NEURAL_SCROLL.md), from published
 windings or from hand-traced fibres. It does use one other network, our fibre

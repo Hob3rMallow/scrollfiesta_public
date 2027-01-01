@@ -1,0 +1,172 @@
+{
+  "acquisition": {
+    "scroll": "PHerc0257",
+    "scan": "20250720113058",
+    "volume": "20250821151750",
+    "level": 0,
+    "microns": 9.362,
+    "url": "https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0257/volumes/20250821151750-9.362um-1.2m-113keV-masked.zarr/0"
+  },
+  "source": "PHerc0257_c42socraticbase_z06400_42x42x42",
+  "bounds": [
+    6400,
+    11776,
+    1280,
+    6656,
+    1280,
+    6656
+  ],
+  "direction": -1,
+  "top_to_bottom": false,
+  "first_turn": -45,
+  "turns": 96,
+  "layout": {
+    "placed": 1930,
+    "total": 3098,
+    "set_aside": 1168,
+    "area_placed": 0.7591100669043838,
+    "width": 849096,
+    "length_m": 7.949236752,
+    "rows": 10
+  },
+  "pixels": 2576831597,
+  "parameters": {
+    "normal_pitch": 11.0,
+    "radial_spacing": 17.0,
+    "radial_weight": 0.025
+  },
+  "contacts": 5367786,
+  "reserved": {
+    "adjacent": {
+      "events": 231752,
+      "pairs": 1543,
+      "exact": 0.42577447295576054,
+      "within_one": 0.8964440861399441,
+      "median": 1.0
+    },
+    "coplanar": {
+      "events": 3489,
+      "pairs": 605,
+      "exact": 0.4732270988636646,
+      "within_one": 0.877304959712747,
+      "median": 1.0
+    }
+  },
+  "fit": {
+    "samples": 2939778,
+    "training": 2267981,
+    "holdout": 585325,
+    "refit": 2853306,
+    "held_pieces": 585,
+    "parked_pieces": 152
+  },
+  "blocked": {
+    "steps": 34000,
+    "count": 585325,
+    "median": 18.7806396484375,
+    "p90": 193.9751739501953,
+    "nearest_placed": 0.4194148549950882
+  },
+  "edge_axis": 1,
+  "edge": {
+    "crop": [
+      276,
+      132,
+      1656,
+      1276
+    ],
+    "owners": [
+      191376,
+      192980
+    ],
+    "matrix": [
+      [
+        0.9742906632184507,
+        -0.22529470381114497
+      ],
+      [
+        0.2252947038111452,
+        0.9742906632184505
+      ]
+    ],
+    "translation": [
+      -93.23214187372218,
+      308.7893059922503
+    ],
+    "before": {
+      "count": 84,
+      "median": 109.7725558873616,
+      "p90": 170.90050325416433
+    },
+    "after": {
+      "count": 84,
+      "median": 4.762367682581875,
+      "p90": 11.367616328485935
+    },
+    "scanner_distance": {
+      "count": 254,
+      "median": 3.2899557694092225,
+      "p90": 4.545733610008724
+    }
+  },
+  "local": {
+    "held": {
+      "n": 203784,
+      "median": 0.0799783244729042,
+      "p90": 0.4254249036312103,
+      "p99": 1.6445086002349854,
+      "within1": 0.9756065245554116,
+      "within2": 0.9931496093903349
+    },
+    "baseline": {
+      "n": 203784,
+      "median": 1.455145001411438,
+      "p90": 3.8855583667755127,
+      "p99": 6.709994792938232,
+      "within1": 0.35427217053350607,
+      "within2": 0.6451978565539983
+    },
+    "near": {
+      "n": 16501,
+      "median": 0.12558703124523163,
+      "p90": 0.9045422077178955,
+      "p99": 4.4720964431762695,
+      "within1": 0.9098236470516938,
+      "within2": 0.9618204957275317
+    },
+    "training": 1749794
+  },
+  "source_sha256": {
+    "rigid_input": "e89065a142971c5275a344ccd5198c5a1fea9e42f89a6af5a6436e98d1e55cf6",
+    "native_owner": "04c949f8b41d510411851e664ad81cabeba1534cc110b18a0d56ec3327d5521d",
+    "observations": "c5245ae5e45bbd73df314ce68f0bfde36002b4002074df76d39da4660b11dc3f",
+    "hold": "36cbe2133a8239575a16fad78c5b13db3822e93a387658c09e698aaefc8e8532",
+    "raw_contacts": "ce444780b9798ffa350e40fc3f6cf9002c8d341466453fbe971dc50643a951b9"
+  },
+  "sha256": {
+    "anchors.npz": "9a1983fca95d31d4dc91a326c9009119dceab0271c51be8962fe23055c03aadd",
+    "axis.csv": "ddfa8e997b4113b8f77100b2b2dfef710ae95e0eccacc04ac15ca162b6ce1145",
+    "contacts.npz": "9a964071b8aaeb3964e2a7c00aa6b4488f28a35ba271e55d9948e378b5fc9ef9",
+    "material.csv": "66ac101daf0ff92645c739ed5656109a56a87467917794741a3509ae996e2583",
+    "overview.png": "b5abdc0e81174b9812e935f8d4e4dde6175e40a026f3d8fd6132300e5ca378a9",
+    "plan.csv": "9154f09c8f83ed4480b4139851289c4d55ea5f995bbebaab997554b970361d5f",
+    "plan.json": "d2616717f94d95dbc7fa5a7fcb963ebe625daddb7413605093d42b4892687229",
+    "plan.tab": "5e6fff7beae35d07e9661c244e657c3c869e1be5c07e6aed313e13e5da1f204c",
+    "rim.npz": "1a09a3593dab42305acc6732a5d324e3abdb954530611d24a299fc6f86d552ca",
+    "turns.csv": "d53613c3d1a6f6923a97de5df109f4a871c5772005ca37c59d67a14f72ee0840",
+    "local.pt": "4d7ec86b706ec700d7195104ca15c171bc70f629a86cf6e67d744dddc613a599",
+    "held.npz": "07691257ff65bf5843b5a805ac63d6703014b3a1075c063e8ea7ef0f8f62ffe3",
+    "join.png": "314fb94cbcae28c2e74fe1bf3b7eb85d47a493d190d521196b8a425c6f84e65f"
+  },
+  "checkpoints": {
+    "blocked.pt": "6cfac94ec3e2e172c13c3da7b93af223fe463880cde72a36fe4a3b76cbbc3065",
+    "refit.pt": "4b9f97b5e35db67d91cceb97828c05b9fcf8a3eacedbc6920b314eb1a9514cd6"
+  },
+  "refit": {
+    "steps": 6000,
+    "count": 2853306,
+    "median": 7.413330078125,
+    "p90": 110.644775390625,
+    "nearest_placed": 0.643367378051986
+  }
+}

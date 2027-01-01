@@ -30,3 +30,17 @@ examples/papyrus_paths/**/*.jpg -text
 examples/papyrus_paths/*.jpg -text
 examples/papyrus_paths/*.png -text
 examples/papyrus_paths/*.npz -text
+
+# The December placement receipts cover the original Windows CSV and plan bytes.
+examples/december_layouts/**/*.csv -text whitespace=cr-at-eol
+examples/december_layouts/**/plan.json -text whitespace=cr-at-eol
+examples/december_layouts/**/record.json text eol=lf
+examples/december_layouts/**/meta.json -text
+examples/december_layouts/**/*.npz binary
+examples/december_layouts/**/*.pt binary
+examples/december_layouts/**/*.tab binary
+examples/december_layouts/**/*.tif binary
+examples/december_layouts/**/*.png binary
+examples/december_layouts/Full_layouts.html filter=lfs diff=lfs merge=lfs -text
+examples/december_layouts/**/blocked.pt filter=lfs diff=lfs merge=lfs -text
+examples/december_layouts/**/refit.pt filter=lfs diff=lfs merge=lfs -text

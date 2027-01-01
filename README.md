@@ -1,5 +1,24 @@
 # ScrollFiesta
 
+## December 2026 presentation
+
+**[Explore the full layouts and run the MLP](examples/december_layouts/README.md)**  ·
+[Assembly speedup](docs/SHEET_ASSEMBLY.md#december-grow-and-join) ·
+[Cutting pieces at layer changes](docs/PLACEMENT.md)
+
+| Proposed layout | Pieces placed | Original mask area placed | Inspect a join |
+|---|---:|---:|---|
+| [PHerc0175A](examples/december_layouts/PHerc0175A/overview.png) | 2,643 of 4,478 | 77.2% | [167411 and 177900](examples/december_layouts/PHerc0175A/join.png) |
+| [PHerc0257](examples/december_layouts/PHerc0257/overview.png) | 1,930 of 3,098 | 75.9% | [191376 and 192980](examples/december_layouts/PHerc0257/join.png) |
+
+The offline viewer includes every piece, including those set aside. The
+release includes the plans, contact solver, native samples, fitted weights
+and checks on withheld pieces. The global order still has large errors.
+
+On PHerc0139 the MLP fits 125 turns in a region of the native 9.362 µm scan.
+The [row 8 example](examples/december_layouts/PHerc0139) gives the scanner
+coordinates of every pixel in a CT crop from the nine-row layout.
+
 [**See the three-scroll results**](examples/papyrus_paths/README.md) ·
 [Offline viewer](examples/papyrus_paths/OPEN.html) ·
 [92 winding constraints for review](examples/papyrus_paths/same_winding.json)
@@ -9,8 +28,12 @@
 Our meshes come in thousands of pieces. A small network, the MLP, now puts them
 on one sheet. For any direction from the scroll axis it returns the radius of
 every turn at once, in order, so two turns can never touch or cross. A fit takes
-three to four minutes on one GPU. This is PHerc0139: 125 turns, 11 m long and
-5 cm high.
+three to four minutes on one GPU in the original tests.
+
+### Historical comparison on PHerc0139
+
+The eight-row image and hand-tracing scores below come from an earlier
+9.596 µm volume. The current native example above uses a different acquisition.
 
 [![The whole fitted sheet in eight rows, with 14 cm of it close up](docs/figures/mlp_pherc0139_sheet.jpg)](docs/NEURAL_SCROLL.md)
 
@@ -33,7 +56,9 @@ that numbers our turns against the same tracings. On three other scrolls, where
 nothing is traced, the spiral stayed on its sheets as well as the MLP or better.
 [Side by side on the papyrus, how we measured, and the limits](docs/NEURAL_SCROLL.md#against-hand-tracing)
 
-Try it on a made-up roll with a known answer. This takes about a minute and needs
+### Try the MLP
+
+Try it on a made-up roll with a known answer. This takes a minute or two and needs
 no GPU. Then [fit your own scroll](docs/NEURAL_SCROLL.md#fit-your-own-scroll).
 
 ```sh

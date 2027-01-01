@@ -1,4 +1,4 @@
-"""Pull the sampled spiral onto the surface prediction, at one radius per row, ray and turn.
+"""Pull the sampled MLP surface onto the prediction, at one radius per row, ray and turn.
 
 Every round moves each radius towards the nearest ridge of the prediction along its ray (a mean shift over 17 voxels),
 towards the average of its neighbours along the sheet and down the scroll, and towards the measured points. A move is

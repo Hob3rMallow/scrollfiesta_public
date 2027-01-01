@@ -5,6 +5,10 @@ and vendored research code. They do not all have the same stability.
 
 ## Current interfaces and workflows
 
+[December presentation](../examples/december_layouts/README.md) includes the full
+PHerc0175A and PHerc0257 layouts, a PHerc0139 scanner lookup, the fitted MLP
+checkpoints and instructions for reproducing the tests.
+
 Start with [your first segment](FIRST_MESH.md), [VC3D handoff](../integrations/vc3d/README.md)
 or [the December comparisons](DECEMBER.md). The [field test](FIELD_TEST.md) covers
 the independent runs we still need.

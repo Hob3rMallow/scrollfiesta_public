@@ -132,6 +132,13 @@ static int describe(const struct TilePyramid *p, const Level *l, const char *des
         if (p->n > 1) ok = ok && TIFFSetField(t, TIFFTAG_SUBIFD, (uint16_t)(p->n - 1), none);
     } else {
         ok = ok && TIFFSetField(t, TIFFTAG_SUBFILETYPE, FILETYPE_REDUCEDIMAGE);
+        /* tifffile reads each RGB SubIFD as a shaped image when the parent
+         * declares a shape. Its dimensions differ from the full page. */
+        if (p->bytes == 3) {
+            char shape[96];
+            snprintf(shape, sizeof shape, "{\"axes\": \"YXS\", \"shape\": [%d, %d, 3]}", l->h, l->w);
+            ok = ok && TIFFSetField(t, TIFFTAG_IMAGEDESCRIPTION, shape);
+        }
     }
     return ok ? 0 : -1;
 }

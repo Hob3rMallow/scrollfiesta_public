@@ -1,0 +1,8 @@
+{
+ "pieces": 3098,
+ "first_turn": 0.38, "last_turn": 95.85, "rise": 1.0903, "fit_rounds": 65, "settled": true, "last_move_px": 7.39,
+ "contact_pairs": 0, "contact_px_median": 0.0, "contact_px_90": 0.0,
+ "turned": 346, "turned_share": 0.08537, "parked": 1168, "parked_share": 0.24091, "no_turn_known": 0,
+ "hidden_if_nothing_is_parked": 0.24918, "hidden": 0.08220,
+ "strip_px": 849096, "empty_px_taken_out": 0, "places_shortened": 0, "box_top_line": 2216.0
+}

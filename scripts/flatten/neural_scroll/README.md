@@ -11,12 +11,18 @@ python run.py --help           # your own scroll
 
 [How it works, results on four scrolls and the limits](../../../docs/NEURAL_SCROLL.md)
 
+[Run the December layouts](../../../examples/december_layouts/README.md) with
+the regional MLP checkpoints, or train from the native placement samples.
+This path works without the surface prediction volume.
+
 | Stage | File |
 |---|---|
 | Box, axis, grid | `frame.py` |
 | Points from meshes | `mesh_evidence.py` |
 | Winding depth | `flux.py`, `orient.py` |
 | Turn numbers | `anchors.py` |
+| Native acquisition checks, contact equations and placement training | `scan_policy.py`, `contact_order.py`, `placement.py` |
+| Local MLP on one piece or a registered pair | `local_fit.py` |
 | Prediction along rays | `volume.py` |
 | The network and its training | `field.py`, `train.py` |
 | Refinement | `refine.py` |

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 import frame as fr
-from field import Spiral, evidence, select, winding_rank
+from field import MLP, evidence, select, winding_rank
 from frame import DZ
 from volume import pick_device
 
@@ -40,9 +40,15 @@ def objective(net, obs, rays, f0, gain, frame, pitch=16.):
     bend = robust((before + after - 2 * centre)[:, 1:-1], 1.).mean()
     stretch = robust((after - before)[:, 1:-1], 25.).mean()
     gap = robust(centre[:, :-1] - centre[:, 1:] - pitch, 6.).mean()
-    prob = (.5 * evidence(rays, centre, f0) + .25 * evidence(rays, centre, f0, -2.)
-            + .25 * evidence(rays, centre, f0, 2.)).mean()
-    total = point + 1.5 * turn + .65 * bend + .035 * stretch + .05 * gap - gain * prob
+    if f0 is None:
+        if torch.is_tensor(gain) or gain != 0:
+            raise ValueError('A placement-only fit requires zero detector weight')
+        prob = centre.new_zeros(())
+    else:
+        prob = (.5 * evidence(rays, centre, f0) + .25 * evidence(rays, centre, f0, -2.)
+                + .25 * evidence(rays, centre, f0, 2.)).mean()
+    reg = .65 * bend + .035 * stretch + .05 * gap
+    total = point + 1.5 * turn + reg - gain * prob
     return total, torch.stack((total, point, turn, bend, gap, prob)).detach()
 
 
@@ -57,15 +63,17 @@ def stats(x):
 @torch.no_grad()
 def evaluate(net, obs):
     """Radial error in voxels and how often the soft crossing count gives the labelled turn. Strong: weight > 0.6."""
-    errors, ranks = [], []
+    errors, ranks, nearest = [], [], []
     for p in obs.split(16384):
         phi, z, idx, r, w = p.T
         stack = net(phi, z)
         errors.append(select(stack, idx) - r)
         ranks.append(winding_rank(stack, r) - idx)
+        nearest.append((stack - r[:, None]).abs().argmin(1) == idx)
     dr, rank = torch.cat(errors), torch.cat(ranks)
     strong = obs[:, 4] > .6
     return dict(all=stats(dr), strong=stats(dr[strong]), weak=stats(dr[~strong]),
+                nearest_placed=float(torch.cat(nearest).float().mean()),
                 strong_rank_within_half=float((rank[strong].abs() < .5).float().mean()) if strong.any() else 0.)
 
 
@@ -80,17 +88,32 @@ def run(root, steps=34000, refit=6000, width=1024, depth=5, batch=12288, rays=20
     frame = fr.load(root)
     out = frame.root / 'fit'
     out.mkdir(exist_ok=True)
-    inputs = fr.read(frame.root / 'inputs.json')['inputs']
+    record = fr.read(frame.root / 'inputs.json')
+    inputs = record['inputs']
     for name in ('observations.npy', 'hold.npy', 'axis.csv'):
         if fr.sha(frame.root / name) != inputs[name]:
             raise ValueError(f'{name} changed since anchors.py wrote it')
     x = torch.as_tensor(np.load(frame.root / 'observations.npy'), device=device)
     mask = torch.as_tensor(np.load(frame.root / 'hold.npy'), device=device)
+    if record.get('placement'):
+        from scan_policy import require_native
+        pin = require_native(**record['acquisition'])
+        if pin['scroll'] != frame.name or pin['microns'] != frame.voxel_um or fr.sha(frame.root / 'frame.json') != inputs['frame.json']:
+            raise ValueError('The placement and scanner frame do not match')
+        if evidence_weight != 0:
+            raise ValueError('Use zero detector weight for placement-only training')
+        # The angular perturbations used in the loss are defined at 3072 rays.
+        # The saved surface grid has 1536 samples per turn.
+        frame = fr.load(root, angles=record['training_angles'])
+        # The fixed training mask predates display parking. Keep excluded
+        # originals out of both fits and all denominators.
+        use = x[:, 4] > 0
+        x, mask = x[use], mask[use]
     train, valid = x[~mask], x[mask]
     if not len(train) or not len(valid):
         raise ValueError('The box is too small to withhold a block')
-    f0 = torch.as_tensor(np.load(frame.root / 'f0.npy'), device=device)
-    if f0.shape != (frame.rows, frame.angles, frame.radii):
+    f0 = torch.as_tensor(np.load(frame.root / 'f0.npy'), device=device) if evidence_weight else None
+    if f0 is not None and f0.shape != (frame.rows, frame.angles, frame.radii):
         raise ValueError(f'f0.npy has shape {tuple(f0.shape)}. Run volume.py again for this frame')
     architecture = dict(width=width, depth=depth, turns=frame.turns, height=frame.height)
     if span == 'data':
@@ -99,10 +122,10 @@ def run(root, steps=34000, refit=6000, width=1024, depth=5, batch=12288, rays=20
         architecture['scale'] = float(max(20., (hi - lo) / frame.turns * leaves / 1.3133))
     elif span is not None:
         architecture['scale'] = float(span) / 1.3133
-    net = Spiral(**architecture).to(device)
+    net = MLP(**architecture).to(device)
     params = sum(p.numel() for p in net.parameters())
     lr = torch.tensor(.0001, device=device) if cuda else .0001
-    gain = torch.tensor(0., device=device)
+    gain = torch.tensor(0., device=device) if f0 is not None else 0.
     optimizer = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=.001, betas=(.9, .99), fused=cuda,
                                   capturable=cuda)
     print(f'{params:,} parameters on {torch.cuda.get_device_name(device) if cuda else "the CPU"}, {len(x):,} points, '
@@ -141,7 +164,8 @@ def run(root, steps=34000, refit=6000, width=1024, depth=5, batch=12288, rays=20
             if phase == 'blocked':
                 net.progress.fill_(min(4., 1. + u * 5.))
                 rate = .00038 * min(1., .2 + k / 200) * (.016 + .984 * math.cos(u * math.pi / 2) ** 2)
-                gain.fill_(evidence_weight * min(1., max(0., (u - .45) / .30)))
+                if f0 is not None:
+                    gain.fill_(evidence_weight * min(1., max(0., (u - .45) / .30)))
             else:
                 rate = .000035 * (.06 + .94 * math.cos(u * math.pi / 2) ** 2)
             if cuda:
@@ -155,14 +179,17 @@ def run(root, steps=34000, refit=6000, width=1024, depth=5, batch=12288, rays=20
                 if not np.isfinite(metrics).all():
                     raise FloatingPointError(f'{phase} step {k}: {metrics}')
                 now = evaluate(net, valid[::10] if phase == 'blocked' and len(valid) > 50000 else valid)['all']
+                sample = 'withheld' if phase == 'blocked' else 'seen in refit'
                 print(f'{phase} {k}/{count}, {time.monotonic() - t0:.0f} s, point {metrics[1]:.2f}, turn {metrics[2]:.3f}, '
-                      f'prediction {metrics[5]:.3f}, withheld blocks: median {now["median"]:.2f} voxels', flush=True)
+                      f'prediction {metrics[5]:.3f}, {sample} median {now["median"]:.2f} voxels', flush=True)
         del graph
         torch.save(dict(architecture=architecture, model=net.state_dict(), step=count, phase=phase),
                    out / 'checkpoint.partial')
         (out / 'checkpoint.partial').replace(out / (phase + '.pt'))
         # After the refit nothing is withheld any more. Its scores are on points it has seen.
+        torch.set_float32_matmul_precision('highest')
         report[phase] = evaluate(net, valid if phase == 'blocked' else x)
+        torch.set_float32_matmul_precision('high')
         report['seconds'] = round(time.monotonic() - t0, 1)
         if cuda:
             report['max_gpu_gib'] = round(torch.cuda.max_memory_allocated(device) / 2 ** 30, 2)

@@ -25,10 +25,12 @@ class Block(nn.Module):
         return x + self.layer(x) * .5
 
 
-class Spiral(nn.Module):
+class MLP(nn.Module):
     """phi in [0, 1), z in [0, height). Turn 0 is the outermost. Radii are in voxels from the scroll axis."""
     def __init__(self, width=768, depth=4, turns=125, height=5376, scale=None):
         super().__init__()
+        if height <= 0 or turns <= 0:
+            raise ValueError('The MLP needs a positive height and turn count')
         self.turns, self.height = turns, height
         self.levels = (turns + 2).bit_length()
         self.leaves = 1 << self.levels
@@ -82,13 +84,13 @@ def select(layers, index):
 def winding_rank(layers, query, soft=4.):
     """How many turns lie outside a point, counted softly along its ray, with half a turn for the sheet it is on.
 
-    This is the winding number of an ordered spiral: a ray to the outside crosses every outer turn once."""
+    A ray to the outside crosses every outer turn once."""
     return ((layers - query[:, None]) / soft).sigmoid().sum(1) - .5
 
 
 def load_model(path, device='cpu'):
     data = torch.load(path, weights_only=True, map_location=device)
-    model = Spiral(**data['architecture']).to(device)
+    model = MLP(**data['architecture']).to(device)
     model.load_state_dict(data['model'])
     return model.eval()
 

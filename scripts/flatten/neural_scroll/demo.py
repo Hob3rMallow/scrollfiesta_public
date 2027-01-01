@@ -160,6 +160,8 @@ def main():
     p.add_argument('--steps', type=int, default=900)
     p.add_argument('--seed', type=int, default=5)
     a = p.parse_args()
+    # The small CPU batches spend more time synchronizing than fitting on large hosts.
+    torch.set_num_threads(min(8, torch.get_num_threads()))
     if a.destination.exists() and any(a.destination.iterdir()):
         raise SystemExit(f'{a.destination} is not empty')
     t0 = time.monotonic()

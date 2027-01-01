@@ -17,6 +17,31 @@ domain. It then repairs overlap, seam and metric defects and audits every source
 face before it exports anything. Source triangles keep their 3-D geometry, and
 the audit checks that they do.
 
+## December grow and join
+
+Slide 18 times **the first 11,800 of 649,871 pieces in round one** on
+PHerc0257. With 16 Windows threads that part of the run took 22.9 hours
+before the change and 7.3 minutes after it. The optimized full round took
+2.6 hours. The original comparison found no differences in 99,652 log lines.
+Those are recorded Windows timings for growing and joining pieces. They do
+not measure layout, MLP training, Linux performance or the entire pipeline.
+
+The [growth loop](../engines/asm_ribbon/src/assemble/asm_piece_grow.inc)
+reuses blocks on each thread to avoid contention in the Windows allocator.
+The build embeds the [segment heap manifest](../engines/asm_ribbon/segheap.manifest).
+Build the pinned engine from the repository root and check the results
+with the block cache disabled, enabled and filled with test values on return.
+
+```sh
+python engines/build.py asm_ribbon
+build/engines/sheet_assemble_20261210_afgw8b_area90_gjheap2seg/sheet_assemble.exe --selftest
+```
+
+For the later six-round grow and join stage alone, build
+`python engines/build.py asm_ribbon_grow`. The [workstation guide](WORKSTATION.md)
+describes each engine role. Separately, the CMake build enables OpenMP for
+`grid_pipeline` so concurrent cube processing can use the requested threads.
+
 ## Inputs
 
 - **A mesh pile.** This is the `dump/` directory that `grid_pipeline` writes.

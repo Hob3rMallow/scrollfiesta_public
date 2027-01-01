@@ -94,7 +94,7 @@ def run(root, device=None):
                   length_within_10_percent=float(du[abs(ratio - 1) < .1].sum(dtype='f8') / du.sum(dtype='f8')))
     fr.write(out / 'layout.json', layout)
     print(f'strip of {size["strip_width"]:,} x {size["strip_height"]:,} pixels, '
-          f'{100 * layout["length_within_10_percent"]:.0f}% of its length within 10% of the true length', flush=True)
+          f'{100 * layout["length_within_10_percent"]:.0f}% of its length within 10% of the fitted arc length', flush=True)
     return layout
 
 

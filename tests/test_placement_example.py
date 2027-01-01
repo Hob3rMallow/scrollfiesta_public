@@ -123,10 +123,10 @@ class MadeUpRoll(unittest.TestCase):
                 shutil.copyfile(self.folder / name, folder / name)
             good = tifffile.imread(self.folder / "new.tif")
 
-            def faults(change):
+            def faults(change, axes="YXS"):
                 page = good.copy()
                 change(page)
-                tifffile.imwrite(folder / "new.tif", page, photometric="rgb")
+                tifffile.imwrite(folder / "new.tif", page, photometric="rgb", metadata={"axes": axes})
                 return " ".join(demo.check_page(self.pieces, self.plan(), folder)[0])
 
             def shift(page):
@@ -139,6 +139,7 @@ class MadeUpRoll(unittest.TestCase):
                 page[-1, 7] ^= 1
 
             self.assertEqual(faults(lambda page: None), "")
+            self.assertIn("wrong RGB axes", faults(lambda page: None, axes="YXC"))
             self.assertIn("from its place", faults(shift))
             self.assertIn("do not add up", faults(erase))
             self.assertIn("lines under the rows changed", faults(under))
