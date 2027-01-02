@@ -133,6 +133,8 @@ def prepare(root, *, reuse=None, check=False, f0=None):
 
 def smoke_test(engine, root, f0, *, save_f0=False):
     """Exercise both frozen models and the selector with a fresh cache, without any scan data."""
+    from itertools import product
+
     import numpy as np
     import tifffile
 
@@ -141,15 +143,19 @@ def smoke_test(engine, root, f0, *, save_f0=False):
         grid, cache, output = temp / "grid", temp / "cache", temp / "output"
         raw = grid / "cubes_RAW"
         raw.mkdir(parents=True)
-        info = {"scroll": "synthetic", "chunk_size": 128, "target_bbox_l0_zyx": [0, 128] * 3,
-                "source_volume_shape_zyx": [128] * 3}
+        info = {"scroll": "synthetic", "chunk_size": 128, "target_bbox_l0_zyx": [128, 256] * 3,
+                "source_volume_shape_zyx": [384] * 3}
         (grid / "manifest.json").write_text(json.dumps(info), encoding="utf-8")
-        name = "z00000_y00000_x00000"
+        name = "z00128_y00128_x00128"
         z, y, x = np.ogrid[:128, :128, :128]
         phase = (y + 4 * np.sin(x / 20) + 3 * np.sin(z / 27 + x / 80)) % 19
         cube = 36 + 140 * np.exp(-((phase - 9.5) / 2.5) ** 2)
         cube += np.random.default_rng(240).normal(0, 8, cube.shape)
-        tifffile.imwrite(raw / f"{name}.tif", cube.clip(0, 255).astype("u1"), photometric="minisblack")
+        cube = cube.clip(0, 255).astype("u1")
+        for i, j, k in product(range(3), repeat=3):
+            path = raw / f"z{i*128:05d}_y{j*128:05d}_x{k*128:05d}.tif"
+            mirror = tuple(axis for axis, pos in enumerate((i, j, k)) if pos != 1)
+            tifffile.imwrite(path, np.flip(cube, mirror), photometric="minisblack")
         command = [sys.executable, "-IB", engine, "run", grid, cache, output,
                    "--upstream", root, "--f0", f0, "--workers", "1"]
         if save_f0:
@@ -165,8 +171,8 @@ def smoke_test(engine, root, f0, *, save_f0=False):
         if save_f0:
             array = output / "f0.zarr" / "0"
             meta = json.loads((array / ".zarray").read_bytes())
-            values = np.fromfile(array / "0/0/0", dtype="u1")
-            if (meta["shape"] != list(cube.shape) or meta["dtype"] != "|u1"
+            values = np.fromfile(array / "1/1/1", dtype="u1")
+            if (meta["shape"] != info["source_volume_shape_zyx"] or meta["dtype"] != "|u1"
                     or values.size != cube.size or not np.any((values > 0) & (values < 255))):
                 raise ValueError("Expected a full uint8 F0 probability chunk")
             print("F0 Zarr export passed.")

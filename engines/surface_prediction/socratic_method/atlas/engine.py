@@ -23,6 +23,7 @@ import tifffile
 from crossres_pred.voxel.grid_inference import format_cube_id, parse_cube_id
 
 from .data import sha
+from .grid_inputs import prepare_grid, validate_inputs
 from .models import PINS
 from .predict_core import CORE, HALO, INNER, PairPredictor
 from .recover import DEFAULT_POLICY as POLICY
@@ -72,12 +73,12 @@ def _region(start, stop):
     return tuple(slice(i, j) for i, j in zip(start, stop, strict=True))
 
 
-def _grid(grid):
+def _grid(grid, *, targets=None, save_f0=False, report=False):
     manifest = grid / "manifest.json"
     info = _json(manifest)
-    if info["chunk_size"] != CORE or not info["scroll"]:
-        raise ValueError("expected a named scroll on a 128-cube grid")
-    box = np.array(info["target_bbox_l0_zyx"])
+    if not isinstance(info, dict) or info.get("chunk_size") != CORE or not info.get("scroll"):
+        raise ValueError("expected scroll and chunk_size 128 in manifest.json. Use prepare-grid.")
+    box = np.array(info.get("target_bbox_l0_zyx"))
     if (
         box.shape != (6,)
         or box.dtype.kind not in "iu"
@@ -85,8 +86,16 @@ def _grid(grid):
         or np.any(box < 0)
         or np.any(box[::2] >= box[1::2])
     ):
-        raise ValueError("expected an aligned, nonempty target box")
-    return info, box[::2], box[1::2], dict(PAIR, grid_sha256=sha(manifest))
+        raise ValueError("expected a nonempty, 128-aligned target_bbox_l0_zyx in manifest.json")
+    lo, hi = box[::2], box[1::2]
+    identity = dict(PAIR, grid_sha256=sha(manifest))
+    declared = info.get("source_volume_shape_zyx")
+    count = validate_inputs(grid, info, lo, hi, targets=targets, save_f0=save_f0)
+    if declared is None and "source_volume_shape_zyx" in info:
+        identity["source_volume_shape_zyx"] = info["source_volume_shape_zyx"]
+    if report:
+        print(f"Checked {count} RAW cube paths including all in-scan neighbors.")
+    return info, lo, hi, identity
 
 
 def _read(grid, origin):
@@ -98,7 +107,7 @@ def _read(grid, origin):
 
 
 def context(grid, origin, shape, *, read=None):
-    """Read all in-scan neighbors. Only declared, out-of-scan space can be zero."""
+    """Read all in-scan neighbors and clip partial cubes at the verified scan boundary."""
     pos = np.asarray(origin)
     lo = pos - HALO
     hi = pos + CORE + HALO
@@ -114,6 +123,8 @@ def context(grid, origin, shape, *, read=None):
         cube = (read or _read)(grid, p)
         lower = np.maximum(lo, q)
         upper = np.minimum(hi, q + CORE)
+        if shape is not None:
+            upper = np.minimum(upper, shape)
         raw[_region(lower - lo, upper - lo)] = cube[_region(lower - q, upper - q)]
     return raw
 
@@ -172,20 +183,12 @@ def _store_pair(path, flags, meta, field=None):
 
 def _pairs(
     grid, cache, *, f0=None, upstream=None, targets=None, predictor=None, graphs=True,
-    save_f0=False,
+    save_f0=False, prepared=None,
 ):
     """Prefetch one CT context and overlap one durable write with inference."""
-    info, lo, hi, identity = _grid(grid)
-    if save_f0:
-        _volume_shape(info, hi)
+    info, lo, hi, identity = prepared or _grid(grid, targets=targets, save_f0=save_f0)
     if targets is None:
         targets = _order(lo, hi)
-    if (
-        not isinstance(targets, list)
-        or not targets
-        or len(set(targets)) != len(targets)
-    ):
-        raise ValueError("expected a nonempty list of unique cube IDs")
     cache.mkdir(parents=True, exist_ok=True)
     # One run reads a fixed input snapshot. Never share this cache across
     # invocations. A fresh invocation re-hashes every target and its halo.
@@ -193,13 +196,6 @@ def _pairs(
 
     def prepare(name):
         pos = parse_cube_id(name)
-        if (
-            name != format_cube_id(pos)
-            or np.any(np.array(pos) % CORE)
-            or np.any(pos < lo)
-            or np.any(pos >= hi)
-        ):
-            raise ValueError(f"unexpected cube {name}")
         path = cache / (name + ".npz")
         raw = context(grid, pos, info.get("source_volume_shape_zyx"), read=read)
         key = _digest(raw)
@@ -306,10 +302,16 @@ def _order(lo, hi):
     )
 
 
-def _read_pair(grid, cache, identity, point):
+def _read_pair(grid, cache, identity, point, *, read=None, shape=None):
     name = format_cube_id(point)
     data, meta = _load(cache / (name + ".npz"), identity, name)
-    cube = _read(grid, point)
+    if read is None:
+        cube = _read(grid, point)
+    else:
+        raw = context(grid, point, shape, read=read)
+        if _digest(raw) != meta["context_sha256"]:
+            raise ValueError(f"RAW context changed since prediction at {name}. Use a fresh prediction cache.")
+        cube = raw[INNER].copy()
     if _digest(cube) != meta["ct_sha256"]:
         raise ValueError(f"RAW changed since prediction at {name}")
     return data, cube, meta
@@ -373,13 +375,6 @@ def _process(flags, ct, pool):
     return fixed, source, cuts, add, removed
 
 
-def _volume_shape(info, hi):
-    shape = np.asarray(info.get("source_volume_shape_zyx"))
-    if shape.shape != (3,) or shape.dtype.kind not in "iu" or np.any(hi - CORE >= shape):
-        raise ValueError("--save-f0 needs the full source_volume_shape_zyx covering all target origins")
-    return shape.tolist()
-
-
 def _export_f0(cache, volume, name, expected):
     """Write a verified F0 chunk in absolute scan coordinates, including zero chunks."""
     with np.load(cache / (name + ".npz"), allow_pickle=False) as data:
@@ -398,12 +393,12 @@ def _export_f0(cache, volume, name, expected):
     return expected
 
 
-def _select_grid(grid, cache, output, workers, pairs=None, *, save_f0=False):
+def _select_grid(grid, cache, output, workers, pairs=None, *, save_f0=False, prepared=None):
     if workers < 1:
         raise ValueError("workers must be positive")
-    info, lo, hi, identity = _grid(grid)
+    info, lo, hi, identity = prepared or _grid(grid, save_f0=save_f0)
     if save_f0:
-        shape = _volume_shape(info, hi)
+        shape = info["source_volume_shape_zyx"]
         volume = output / "f0.zarr" / "0"
     names = [format_cube_id(p) for p in _origins(lo, hi)]
     if pairs is None:
@@ -417,6 +412,8 @@ def _select_grid(grid, cache, output, workers, pairs=None, *, save_f0=False):
     hashes = {}
     f0_hashes = {}
     writes = deque()
+    # A separate select invocation must also re-check the 32-voxel halo used during prediction.
+    raw_reader = lru_cache(maxsize=256)(_read) if pairs is None else None
 
     @lru_cache(maxsize=96)
     def read(point, stamp):
@@ -426,7 +423,9 @@ def _select_grid(grid, cache, output, workers, pairs=None, *, save_f0=False):
             if meta["cube"] != name or meta["recipe"] != identity:
                 raise ValueError("prediction stream does not match the grid")
         else:
-            flags, cube, meta = _read_pair(grid, cache, identity, point)
+            flags, cube, meta = _read_pair(
+                grid, cache, identity, point, read=raw_reader, shape=info.get("source_volume_shape_zyx")
+            )
         if save_f0:
             # Bind each deferred write to the same CT and decisions seen by selection.
             if "f0_sha256" not in meta:
@@ -556,18 +555,28 @@ def run_grid(
     save_f0=False,
 ):
     """Pipeline inference and selection, reusing validated cores in memory."""
+    prepared = _grid(grid, save_f0=save_f0)
     with closing(
         _pairs(
             grid, cache, f0=f0, upstream=upstream, predictor=predictor, graphs=graphs,
-            save_f0=save_f0,
+            save_f0=save_f0, prepared=prepared,
         )
     ) as pairs:
-        _select_grid(grid, cache, output, workers, pairs, save_f0=save_f0)
+        _select_grid(grid, cache, output, workers, pairs, save_f0=save_f0, prepared=prepared)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
+    carve = sub.add_parser("prepare-grid", help="Carve target cubes and neighbors from a full local level 0 Zarr.")
+    carve.add_argument("grid", type=Path, help="new grid directory")
+    carve.add_argument("--raw", type=Path, required=True, help="original Zarr v2 group or its level 0 directory")
+    carve.add_argument("--scroll", required=True)
+    carve.add_argument("--box", nargs=6, type=int, required=True, metavar=("Z0", "Z1", "Y0", "Y1", "X0", "X1"))
+    check = sub.add_parser("check-grid", help="Check boundaries and RAW cube coverage without running models.")
+    check.add_argument("grid", type=Path)
+    check.add_argument("--save-f0", action="store_true", help="also check the MLP volume dimensions")
+    check.add_argument("--targets", type=Path, help="check just the targets in this JSON array")
     pred = sub.add_parser("predict")
     select = sub.add_parser("select")
     run = sub.add_parser("run")
@@ -602,9 +611,16 @@ def main():
         )
     args = vars(ap.parse_args())
     command = args.pop("command")
-    if args.get("targets") is not None:
-        args["targets"] = _json(args["targets"])
-    {"predict": predict_grid, "select": select_grid, "run": run_grid}[command](**args)
+    try:
+        if args.get("targets") is not None:
+            args["targets"] = _json(args["targets"])
+        if command == "check-grid":
+            _grid(**args, report=True)
+        else:
+            {"prepare-grid": prepare_grid, "predict": predict_grid,
+             "select": select_grid, "run": run_grid}[command](**args)
+    except (OSError, ValueError) as exc:
+        ap.exit(1, f"{command}: {exc}\n")
 
 
 if __name__ == "__main__":

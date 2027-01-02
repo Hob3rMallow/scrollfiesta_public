@@ -31,6 +31,8 @@ class PairedVolume(unittest.TestCase):
         self.info = dict(scroll="test", chunk_size=128, target_bbox_l0_zyx=[0, 128, 0, 128, 128, 384],
                          source_volume_shape_zyx=[128, 128, 384])
         self.manifest.write_text(json.dumps(self.info))
+        self.level = self.grid / "source_level0.zarray"
+        self.level.write_text(json.dumps({"zarr_format": 2, "dtype": "|u1", "shape": [128, 128, 384]}))
         cube = np.zeros((128,) * 3, dtype="u1")
         for x in (0, 128, 256):
             tifffile.imwrite(raw / f"z00000_y00000_x{x:05d}.tif", cube, photometric="minisblack")
@@ -85,6 +87,7 @@ class PairedVolume(unittest.TestCase):
         self.model.assert_called_once()
 
     def test_shape_is_required_before_prediction(self):
+        self.level.unlink()
         del self.info["source_volume_shape_zyx"]
         self.manifest.write_text(json.dumps(self.info))
         with self.assertRaisesRegex(ValueError, "source_volume_shape_zyx"):

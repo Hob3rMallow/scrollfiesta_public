@@ -522,6 +522,7 @@
       "engines/surface_prediction/socratic_method/atlas/__init__.py",
       "engines/surface_prediction/socratic_method/atlas/data.py",
       "engines/surface_prediction/socratic_method/atlas/engine.py",
+      "engines/surface_prediction/socratic_method/atlas/grid_inputs.py",
       "engines/surface_prediction/socratic_method/atlas/models.py",
       "engines/surface_prediction/socratic_method/atlas/morph.py",
       "engines/surface_prediction/socratic_method/atlas/predict_core.py",

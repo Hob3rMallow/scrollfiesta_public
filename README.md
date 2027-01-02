@@ -394,6 +394,8 @@ Run a tool with no arguments for usage, or with `--selftest` where supported.
 
 Starting from raw CT? [Set up F0 and Atlas](docs/SURFACE_PREDICTION.md)
 to fetch the exact model files and test inference on a synthetic cube.
+[`prepare-grid`](docs/SURFACE_PREDICTION.md#prepare-a-grid) reads the original
+scan shape and includes the surrounding cubes automatically.
 For the MLP, use `--save-f0` on the first prediction to save the probability
 volume alongside the masks.
 
