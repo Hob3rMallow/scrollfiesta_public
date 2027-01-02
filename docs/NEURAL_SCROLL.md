@@ -81,9 +81,10 @@ Meshes, predictions and the axis must refer to the same native level 0 frame.
 For PHerc0139 use the 9.362 µm acquisition above. The historical comparison
 below uses another coordinate system.
 
-If you are starting from raw cubes, check the [F0 and Atlas inputs and
-outputs](SURFACE_PREDICTION.md) before running prediction. The MLP needs
-a 3D uint8 Zarr in scan coordinates as well as the meshes.
+If you are starting from raw cubes, [run F0 and Atlas with `--save-f0`](SURFACE_PREDICTION.md)
+on the first pass. Use the resulting `f0.zarr` for `--prediction` and the
+region run's `mesh/` directory for `--meshes`. The binary masks alone
+cannot recover the probability volume.
 
 ```sh
 cd scripts/flatten/neural_scroll

@@ -131,7 +131,7 @@ def prepare(root, *, reuse=None, check=False, f0=None):
     print(f'Use --upstream "{root}"' + (f' --f0 "{f0}"' if f0 is not None else ""))
 
 
-def smoke_test(engine, root, f0):
+def smoke_test(engine, root, f0, *, save_f0=False):
     """Exercise both frozen models and the selector with a fresh cache, without any scan data."""
     import numpy as np
     import tifffile
@@ -150,8 +150,11 @@ def smoke_test(engine, root, f0):
         cube = 36 + 140 * np.exp(-((phase - 9.5) / 2.5) ** 2)
         cube += np.random.default_rng(240).normal(0, 8, cube.shape)
         tifffile.imwrite(raw / f"{name}.tif", cube.clip(0, 255).astype("u1"), photometric="minisblack")
-        subprocess.run([sys.executable, "-IB", engine, "run", grid, cache, output,
-                        "--upstream", root, "--f0", f0, "--workers", "1"], check=True)
+        command = [sys.executable, "-IB", engine, "run", grid, cache, output,
+                   "--upstream", root, "--f0", f0, "--workers", "1"]
+        if save_f0:
+            command.append("--save-f0")
+        subprocess.run(command, check=True)
         pred = output / "cubes_PRED"
         if json.loads((pred / "present.json").read_bytes()) != [name]:
             raise ValueError("Predictor did not publish the test cube")
@@ -159,6 +162,14 @@ def smoke_test(engine, root, f0):
         if mask.dtype != np.uint8 or mask.shape != cube.shape or set(np.unique(mask)) != {0, 255}:
             raise ValueError("Expected a nonempty binary 128-cube from the synthetic layers")
         print("F0 and Atlas GPU inference, selection and mask export passed on a synthetic cube.")
+        if save_f0:
+            array = output / "f0.zarr" / "0"
+            meta = json.loads((array / ".zarray").read_bytes())
+            values = np.fromfile(array / "0/0/0", dtype="u1")
+            if (meta["shape"] != list(cube.shape) or meta["dtype"] != "|u1"
+                    or values.size != cube.size or not np.any((values > 0) & (values < 255))):
+                raise ValueError("Expected a full uint8 F0 probability chunk")
+            print("F0 Zarr export passed.")
 
 
 def main():
@@ -167,16 +178,19 @@ def main():
     parser.add_argument("--f0", type=Path, help="also fetch or verify this separate F0 checkpoint")
     parser.add_argument("--smoke-test", type=Path, metavar="ENGINE.pyz",
                         help="run the supplied predictor on a synthetic cube (requires --f0 and CUDA)")
+    parser.add_argument("--save-f0", action="store_true", help="include the MLP Zarr export in --smoke-test")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--reuse", type=Path, metavar="OLD_DIR", help="reuse local weights and matching sources")
     mode.add_argument("--check", action="store_true", help="verify an existing folder offline without changing it")
     args = parser.parse_args()
     if args.smoke_test and (not args.f0 or not args.smoke_test.is_file()):
         parser.error("--smoke-test requires a built predictor archive and --f0 PATH")
+    if args.save_f0 and not args.smoke_test:
+        parser.error("--save-f0 requires --smoke-test when using this setup helper")
     try:
         prepare(args.directory, reuse=args.reuse, check=args.check, f0=args.f0)
         if args.smoke_test:
-            smoke_test(args.smoke_test, args.directory, args.f0)
+            smoke_test(args.smoke_test, args.directory, args.f0, save_f0=args.save_f0)
     except (OSError, ValueError, ImportError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"{exc}\n")
 

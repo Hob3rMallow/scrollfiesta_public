@@ -1,7 +1,8 @@
 """Run frozen F0 and Atlas on a RAW cube grid, then select and repair in bounded tiles.
 
 Prediction and selection can run on different machines. The cache retains all
-four binary decisions consumed by the selector. It is not a confidence field.
+four binary decisions consumed by the selector. With --save-f0 it also
+retains the F0 field for the MLP, separate from the selection decisions.
 """
 
 import argparse
@@ -159,18 +160,24 @@ def _load(path, identity, name):
     return flags, meta
 
 
-def _store_pair(path, flags, meta):
+def _store_pair(path, flags, meta, field=None):
+    arrays = {"flags": flags}
+    if field is not None:
+        arrays["f0_u8"] = field
     _write(
-        path, lambda f: np.savez_compressed(f, metadata=json.dumps(meta), flags=flags)
+        path, lambda f: np.savez_compressed(f, metadata=json.dumps(meta), **arrays)
     )
     print("paired", meta["cube"], flush=True)
 
 
 def _pairs(
-    grid, cache, *, f0=None, upstream=None, targets=None, predictor=None, graphs=True
+    grid, cache, *, f0=None, upstream=None, targets=None, predictor=None, graphs=True,
+    save_f0=False,
 ):
     """Prefetch one CT context and overlap one durable write with inference."""
     info, lo, hi, identity = _grid(grid)
+    if save_f0:
+        _volume_shape(info, hi)
     if targets is None:
         targets = _order(lo, hi)
     if (
@@ -203,9 +210,11 @@ def _pairs(
                 raise ValueError(f"changed RAW context for {name}")
             if existing[1]["ct_sha256"] != _digest(raw[INNER]):
                 raise ValueError(f"changed RAW core for {name}")
+            if save_f0 and "f0_sha256" not in existing[1]:
+                raise ValueError(f"{name} has only decisions. Predict with --save-f0 in a fresh cache.")
         return path, raw, key, existing
 
-    last_key = last_flags = None
+    last_key = last_flags = last_field = None
     pending = None
     with ThreadPoolExecutor(1) as loader, ThreadPoolExecutor(1) as writer:
         next_read = loader.submit(prepare, targets[0])
@@ -213,15 +222,21 @@ def _pairs(
             path, raw, key, existing = next_read.result()
             if i + 1 < len(targets):
                 next_read = loader.submit(prepare, targets[i + 1])
+            field = None
             if existing is None:
                 # Identical 192-cubes, including the full halo, can share a
                 # prediction. A blank central core alone is never sufficient.
-                if last_key == key:
-                    flags = last_flags
+                if last_key == key and (not save_f0 or last_field is not None):
+                    flags, field = last_flags, last_field
                 else:
                     if predictor is None:
                         predictor = PairPredictor(f0, upstream, graphs=graphs)
-                    flags = encode(*predictor(raw))
+                    s, a = predictor(raw)
+                    flags = encode(s, a)
+                    if save_f0:
+                        # Match the float16 TIFF round trip and f0_prob_zarr's uint8 rounding.
+                        field = np.rint(s.astype("f2").astype("f4") * 255).astype("u1")
+                    del s, a
                     if flags.shape != (CORE,) * 3:
                         raise ValueError("model output has wrong extent")
                 meta = {
@@ -231,11 +246,13 @@ def _pairs(
                     "ct_sha256": _digest(raw[INNER]),
                     "flags_sha256": _digest(flags),
                 }
-                saved = writer.submit(_store_pair, path, flags, meta)
+                if field is not None:
+                    meta["f0_sha256"] = _digest(field)
+                saved = writer.submit(_store_pair, path, flags, meta, field)
             else:
                 flags, meta = existing
                 saved = None
-            last_key, last_flags = key, flags
+            last_key, last_flags, last_field = key, flags, field
             if pending is not None:
                 future, record = pending
                 if future is not None:
@@ -249,7 +266,8 @@ def _pairs(
 
 
 def predict_grid(
-    grid, cache, *, f0=None, upstream=None, targets=None, predictor=None, graphs=True
+    grid, cache, *, f0=None, upstream=None, targets=None, predictor=None, graphs=True,
+    save_f0=False,
 ):
     """Predict any subset of targets. Bind each resumable cube to its complete CT input."""
     for _ in _pairs(
@@ -260,6 +278,7 @@ def predict_grid(
         targets=targets,
         predictor=predictor,
         graphs=graphs,
+        save_f0=save_f0,
     ):
         pass
 
@@ -354,10 +373,38 @@ def _process(flags, ct, pool):
     return fixed, source, cuts, add, removed
 
 
-def _select_grid(grid, cache, output, workers, pairs=None):
+def _volume_shape(info, hi):
+    shape = np.asarray(info.get("source_volume_shape_zyx"))
+    if shape.shape != (3,) or shape.dtype.kind not in "iu" or np.any(hi - CORE >= shape):
+        raise ValueError("--save-f0 needs the full source_volume_shape_zyx covering all target origins")
+    return shape.tolist()
+
+
+def _export_f0(cache, volume, name, expected):
+    """Write a verified F0 chunk in absolute scan coordinates, including zero chunks."""
+    with np.load(cache / (name + ".npz"), allow_pickle=False) as data:
+        if "f0_u8" not in data.files:
+            raise ValueError(f"missing F0 field at {name}")
+        field = data["f0_u8"]
+        if (
+            field.shape != (CORE,) * 3
+            or field.dtype != np.uint8
+            or _digest(field) != expected
+        ):
+            raise ValueError(f"corrupt F0 field at {name}")
+    chunk = volume.joinpath(*(str(i // CORE) for i in parse_cube_id(name)))
+    chunk.parent.mkdir(parents=True, exist_ok=True)
+    _write(chunk, lambda f: f.write(np.ascontiguousarray(field)))
+    return expected
+
+
+def _select_grid(grid, cache, output, workers, pairs=None, *, save_f0=False):
     if workers < 1:
         raise ValueError("workers must be positive")
     info, lo, hi, identity = _grid(grid)
+    if save_f0:
+        shape = _volume_shape(info, hi)
+        volume = output / "f0.zarr" / "0"
     names = [format_cube_id(p) for p in _origins(lo, hi)]
     if pairs is None:
         for name in names:
@@ -368,6 +415,7 @@ def _select_grid(grid, cache, output, workers, pairs=None):
     (output / "audit").mkdir()
     records = {}
     hashes = {}
+    f0_hashes = {}
     writes = deque()
 
     @lru_cache(maxsize=96)
@@ -377,8 +425,15 @@ def _select_grid(grid, cache, output, workers, pairs=None):
             flags, cube, meta = next(pairs)
             if meta["cube"] != name or meta["recipe"] != identity:
                 raise ValueError("prediction stream does not match the grid")
-            return flags, cube, meta
-        return _read_pair(grid, cache, identity, point)
+        else:
+            flags, cube, meta = _read_pair(grid, cache, identity, point)
+        if save_f0:
+            # Bind each deferred write to the same CT and decisions seen by selection.
+            if "f0_sha256" not in meta:
+                raise ValueError(f"{name} has only decisions. Predict with --save-f0 in a fresh cache.")
+            if f0_hashes.setdefault(name, meta["f0_sha256"]) != meta["f0_sha256"]:
+                raise ValueError(f"F0 field changed during selection at {name}")
+        return flags, cube, meta
 
     def acquire(point):
         # In a split job, invalidate a neighbor if its input files change.
@@ -398,6 +453,12 @@ def _select_grid(grid, cache, output, workers, pairs=None):
         name, job = writes.popleft()
         records[name] = job.result()
 
+    def write_cube(name, *arrays):
+        record = _export(output, name, *arrays)
+        if save_f0:
+            record["f0_sha256"] = _export_f0(cache, volume, name, f0_hashes[name])
+        return record
+
     def export(pending):
         start, stop, left, job = pending
         arrays = job.result()
@@ -411,7 +472,7 @@ def _select_grid(grid, cache, output, workers, pairs=None):
                 (
                     name,
                     writer.submit(
-                        _export, output, name, *(v[index].copy() for v in arrays)
+                        write_cube, name, *(v[index].copy() for v in arrays)
                     ),
                 )
             )
@@ -450,6 +511,15 @@ def _select_grid(grid, cache, output, workers, pairs=None):
             collect()
     if sorted(records) != sorted(names):
         raise RuntimeError("partial target coverage")
+    if save_f0:
+        # Publish the array metadata only when all chunks have been written successfully.
+        _save(volume.parent / ".zgroup", {"zarr_format": 2})
+        _save(volume / ".zattrs", {"recipe": identity, "source": info, "field": "F0 probability x 255"})
+        _save(volume / ".zarray", {
+            "zarr_format": 2, "shape": shape, "chunks": [CORE] * 3,
+            "dtype": "|u1", "compressor": None, "fill_value": 0, "order": "C",
+            "filters": None, "dimension_separator": "/",
+        })
     _save(output / "source_manifest.json", info)
     _save(
         output / "provenance.json",
@@ -468,9 +538,9 @@ def _select_grid(grid, cache, output, workers, pairs=None):
     _save(output / "cubes_PRED" / "present.json", names)
 
 
-def select_grid(grid, cache, output, *, workers=1):
+def select_grid(grid, cache, output, *, workers=1, save_f0=False):
     """Select from a complete cache. Publish the index only after all writes succeed."""
-    _select_grid(grid, cache, output, workers)
+    _select_grid(grid, cache, output, workers, save_f0=save_f0)
 
 
 def run_grid(
@@ -483,14 +553,16 @@ def run_grid(
     predictor=None,
     workers=1,
     graphs=True,
+    save_f0=False,
 ):
     """Pipeline inference and selection, reusing validated cores in memory."""
     with closing(
         _pairs(
-            grid, cache, f0=f0, upstream=upstream, predictor=predictor, graphs=graphs
+            grid, cache, f0=f0, upstream=upstream, predictor=predictor, graphs=graphs,
+            save_f0=save_f0,
         )
     ) as pairs:
-        _select_grid(grid, cache, output, workers, pairs)
+        _select_grid(grid, cache, output, workers, pairs, save_f0=save_f0)
 
 
 def main():
@@ -502,6 +574,10 @@ def main():
     for op in (pred, select, run):
         op.add_argument("grid", type=Path)
         op.add_argument("cache", type=Path)
+        op.add_argument(
+            "--save-f0", action="store_true",
+            help="Keep F0 probabilities for the MLP. Use on run or on both predict and select.",
+        )
     for op in (pred, run):
         op.add_argument("--f0", type=Path, required=True)
         op.add_argument("--upstream", type=Path, required=True)
