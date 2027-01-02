@@ -35,11 +35,12 @@ turn numbers are unchecked. Read [the limits](#limits) before you rely on one.
    A Poisson solve finds that potential for the whole box, and a second solve
    makes it follow the sheets.
 3. **Turn numbers.** The depth minus the angle around the axis, rounded, is the
-   turn of a point. The depth is only known up to a stretch. An exact search
-   finds the stretch at which depth and angle agree best, from the outermost to
-   the innermost turn. The same search in the wrong winding direction shows how
-   much agreement chance gives. If the right direction does no better, the tool
-   says so and spreads the depth evenly over the turns instead.
+   turn of a point. Surface crossings give the depth a rough scale. The search
+   follows the angle as depth increases, counting each wrap across the seam.
+   It can finish on any turn. The range of well-supported labels determines
+   how many turns the MLP fits. If the search does little better than the same
+   search in the opposite direction, the tool warns you and uses a linear
+   depth estimate. Gaps and folds can make that estimate unreliable.
 4. **The network.** Angle and height go in as waves of growing frequency. Out
    comes an inner radius, a span, and a binary subdivision of that span into
    turns, with 3.5 voxels added to every step. Two turns can come close, but
@@ -65,8 +66,8 @@ python fiesta.py mlp-demo output/neural-demo
 
 The demo rolls up a made-up sheet of 12 turns around a drifting axis. A third of
 its mesh is missing, some pieces sit between two turns and the prediction has
-holes. The demo fits it, exports it and compares it with the truth. It takes
-about a minute on a CPU:
+holes. The fitter has to find all 12 turns on its own. The demo exports the
+result and compares it with the truth in about a minute on a CPU.
 
 ```text
 Against the truth: median error 0.04 voxels, 100.0% of the sheet on the right turn (100% inside the holes), length off by 1.1%, smallest gap 3.50 voxels, 54 s
@@ -83,7 +84,7 @@ below uses another coordinate system.
 ```sh
 cd scripts/flatten/neural_scroll
 python run.py FIT --bounds Z0 Z1 Y0 Y1 X0 X1 --axis axis.csv \
-    --meshes GRID_RUN --prediction surface.zarr --turns 125
+    --meshes GRID_RUN --prediction surface.zarr
 python export.py FIT segments
 ```
 
@@ -93,9 +94,19 @@ python export.py FIT segments
 | `--axis` | The scroll axis: CSV with columns z, y, x, covering the height of the box. |
 | `--meshes` | The output folder of `grid_pipeline`, or one assembled mesh (`.vmesh`). A mesh with its `_chart.i32` file beside it also gets the consistency check. |
 | `--prediction` | The surface prediction the meshes were made from: a Zarr volume, `uint8`. |
-| `--turns` | How many turns the box holds. Leave it out and the tool stops after the depth stage and prints how many surfaces a ray crosses, as a guide. |
 | `--direction` | `1` if the sheet runs inwards with growing `atan2(y, x)`, otherwise `-1`. |
 | `--cell` | Cell of the depth grid, 24 voxels by default. About the distance between two turns works best. |
+
+**No turn count is required.** The run continues from depth through labels
+automatically. The crossing statistics are diagnostics. On the demo, the
+90th percentile is about 9.4 crossings and the fit finds 12 turns.
+`inputs.json` records the count in `turns` and how it was determined in
+`turn_source` (`phase`, `linear_depth` or `fixed`).
+
+If an older run stopped after depth, repeat the same command with
+`--start labels` to reuse the saved depth and mesh samples. Leave out
+`--turns`. The optional `--turns N` reproduces the old fixed-count search.
+The standalone `python anchors.py FIT` also infers the count.
 
 `--start STAGE` goes on from any stage. A box of 5,376 voxels a side needs 16 to
 18 GB of GPU memory for training, about 30 GB for the refinement and 14 to 17 GB
@@ -232,23 +243,23 @@ The turn numbers of PHerc0139 come from an early run of our
 were off by one to three turns, and the network learned that. The other three
 scrolls use the depth of step 2 alone.
 
-This package is the December code of those runs with a new step 3 and a
+The historical checks below used the fixed-count version of step 3 and a
 PyTorch version of the refinement kernel. We checked it against the original
 run of PHerc0139: the network gives identical radii, the refinement agrees to
 0.013 voxels on the 61 million radii we compared, and the flat strip to 0.001
-pixels. The 7.6 million labels of PHerc0257 are identical, because the new
-search finds nothing there and steps aside. A short fit with this package on
+pixels. The 7.6 million labels of PHerc0257 were identical because the
+fixed-count search fell back to linear depth. A short fit with this package on
 1,024 voxels of PHerc0139 (9,000 steps instead of 34,000) went from 3.38 to 1.45
 voxels on the withheld blocks.
 
 ## Limits
 
-- **Turn numbers need outside help on real scrolls.** The one sheet we could
-  check, PHerc0139, got its numbers from the page placement. On eight made-up
-  rolls the search of step 3 gives 99% to 100% of the points the right turn. On
-  PHerc0139 and PHerc0257 it finds no more agreement than in the wrong winding
-  direction. The withheld blocks do not test this either: their labels come
-  from the same depth.
+- **Automatic counts and individual turn numbers can be wrong.** The one sheet
+  we could check, PHerc0139, got its numbers from the page placement. The
+  earlier fixed-count search gave 99% to 100% of the points the right turn
+  on eight made-up rolls. On PHerc0139 and PHerc0257 it found no more
+  agreement than in the wrong winding direction. The withheld blocks cannot
+  verify turn numbers because their labels come from the same depth.
 - **The surface can change sheets on the way.** We took pairs of points from one
   connected piece of mesh, both within 3 voxels of the fit. On PHerc0175A 27%
   of these pairs landed on two different turns, on PHerc0257 25%.

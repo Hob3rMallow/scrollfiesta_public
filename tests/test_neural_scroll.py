@@ -33,6 +33,7 @@ import frame as fr
 import local_fit
 import mesh_evidence
 import refine
+import run
 import scan_policy
 import train
 import volume
@@ -169,6 +170,68 @@ class LocalFit(unittest.TestCase):
 
 
 class Labels(unittest.TestCase):
+    def test_fit_and_resume_find_the_turns_with_missing_mesh(self):
+        # Seven turns winding in the negative direction. Remove every third patch so even the fuller
+        # rays see fewer than five turns on average. The grid has no assembly or turn information.
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root, axis, grid, prediction = base / 'fit', base / 'given.csv', base / 'grid', base / 'prediction.zarr'
+            axis.write_text('z,y,x\n0,128,128\n64,128,128\n')
+            mesh = grid / 'z0_y0_x0/z0_y0_x0_step12_final/z0_y0_x0_step12_final_all.vmesh'
+            mesh.parent.mkdir(parents=True)
+            t = np.arange(7 * 128 + 1) / 128
+            r = 115 - 12 * t
+            y, x = 128 - r * np.sin(math.tau * t), 128 + r * np.cos(math.tau * t)
+            vertices = np.vstack([np.column_stack((np.full_like(t, z), y, x)) for z in (0., 63.)])
+            i = np.arange(len(t) - 1)
+            tri = np.array([[0, 1, len(t)], [1, len(t) + 1, len(t)]])
+            faces = (i[(i // 8) % 3 != 0, None, None] + tri).reshape(-1, 3)
+            demo.write_mesh(mesh, vertices, faces, np.zeros(len(vertices)))
+            # An empty prediction exercises the remaining stages without telling the MLP where the sheet is.
+            prediction.mkdir()
+            shape = [64, 256, 256]
+            fr.write(prediction / '.zarray', dict(shape=shape, chunks=shape, dtype='|u1', compressor=None,
+                                                 order='C', filters=None, zarr_format=2, fill_value=0))
+            np.zeros(shape, 'u1').tofile(prediction / '0.0.0')
+            settings = dict(steps=1, refit=1, width=24, depth=1, batch=64, rays=32, span='data')
+            result = quiet(run.fit, root, [0, 64, 0, 256, 0, 256], axis, grid, prediction, device='cpu',
+                           spacing=16., cell=12, settings=settings, frame_settings=dict(angles=32, direction=-1))
+            self.assertLess(fr.read(root / 'oriented.json')['crossings_90'], 5.5)
+            self.assertEqual(result['labels']['turn_source'], 'phase')
+            self.assertEqual(result['train']['architecture']['turns'], 7)
+            self.assertEqual(result['layout']['turns'], 7)
+            obs = np.load(root / 'observations.npy')
+            expected = np.rint((115 - obs[:, 3]) / 12 - obs[:, 0])
+            self.assertGreater(np.mean(obs[:, 2] == expected), .99)
+
+            # Force the low-confidence path, then an old fixed count. Neither should pin a later automatic run.
+            self.assertEqual(quiet(anchors.run, root, margin=1.)['turn_source'], 'linear_depth')
+            self.assertEqual(quiet(anchors.run, root, 9)['turns'], 9)
+            resumed = quiet(run.fit, root, None, None, None, prediction, start='labels', device='cpu', settings=settings)
+            self.assertEqual(resumed['labels']['inputs'], result['labels']['inputs'])
+            self.assertEqual(fr.load(root).turns, 7)
+            self.assertEqual(fr.read(root / 'inputs.json')['turns'], 7)
+            self.assertEqual(resumed['layout']['turns'], 7)
+
+    def test_free_winding_ignores_the_depth_origin_and_isolated_end_labels(self):
+        for count in (5, 19, 97):
+            with self.subTest(count=count):
+                t = (np.arange(count * 256) + .5) / 256
+                depth, phi = .68 * t - 17., t % 1.
+                fitted = np.interp(depth, *anchors.follow(depth, phi))
+                phase = fitted - phi
+                ranks = np.r_[-300., np.rint(phase), 300.]
+                lo, hi = anchors.supported_range(ranks, np.ones_like(ranks), np.ptp(depth))
+                self.assertEqual(hi - lo + 1, count)
+                np.testing.assert_array_equal(np.rint(phase) - lo, np.floor(t))
+
+    def test_the_small_inner_turns_still_count(self):
+        # Uniform sampling by area gives a turn at twice the radius twice as many points.
+        radii = np.arange(150, 2, -1)
+        rank = np.repeat(np.arange(len(radii)), radii)
+        lo, hi = anchors.supported_range(rank, 1. / radii[rank], 110.)
+        self.assertEqual((lo, hi), (0, len(radii) - 1))
+
     def test_follow_undoes_an_uneven_depth(self):
         rng = np.random.default_rng(1)
         true = rng.uniform(0, 14, 40000)

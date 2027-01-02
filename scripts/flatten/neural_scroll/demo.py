@@ -125,6 +125,8 @@ def score(root, holes, seed=11):
     rng = np.random.default_rng(seed)
     s = Surface(root)
     grid, m = np.asarray(s.r), s.layout
+    if m['turns'] != TURNS:
+        raise ValueError(f'The fit found {m["turns"]} turns in the {TURNS}-turn test roll')
     t, z = rng.uniform(.02, TURNS - .02, 60000), rng.uniform(0, HEIGHT - m['z_stride'], 60000)
     truth = radius(t, z)
     j, i = (t * m['angles']).astype(int), (z / m['z_stride']).astype(int)
@@ -168,7 +170,7 @@ def main():
     data, root = a.destination / 'data', a.destination / 'fit'
     holes = make(data, a.seed)
     bounds = [v for s, n in zip(START, (HEIGHT, SIDE, SIDE)) for v in (s, s + n)]
-    run.fit(root, bounds, data / 'axis.csv', data / 'sheet.vmesh', data / 'prediction.zarr', TURNS, device=a.device,
+    run.fit(root, bounds, data / 'axis.csv', data / 'sheet.vmesh', data / 'prediction.zarr', device=a.device,
             spacing=16., cell=16, settings=dict(steps=a.steps, refit=a.steps // 4, width=192, depth=2, batch=4096, rays=512,
                                                span='data', report_every=300),
             frame_settings=dict(angles=ANGLES, name='made-up'))

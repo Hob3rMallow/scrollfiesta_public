@@ -29,4 +29,6 @@ This path works without the surface prediction volume.
 | Flat strip, lookup, tifxyz | `flatten.py`, `query.py`, `export.py` |
 | Checks | `probe.py`, `sections.py`, `demo.py` |
 
-`run.py` runs all stages, or goes on from one of them with `--start`.
+`run.py` runs all stages and infers the number of turns from the meshes.
+If an older run stopped after depth, repeat the command with `--start labels`
+to continue from the saved samples and depth. No turn count is required.
