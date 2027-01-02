@@ -392,6 +392,9 @@ Run a tool with no arguments for usage, or with `--selftest` where supported.
 
 ## Input grid
 
+Starting from raw CT? [Set up F0 and Atlas](docs/SURFACE_PREDICTION.md)
+to fetch the exact model files and test inference on a synthetic cube.
+
 A prepared grid contains matching 128 × 128 × 128 multipage `uint8` TIFF
 cubes:
 

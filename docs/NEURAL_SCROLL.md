@@ -81,6 +81,10 @@ Meshes, predictions and the axis must refer to the same native level 0 frame.
 For PHerc0139 use the 9.362 µm acquisition above. The historical comparison
 below uses another coordinate system.
 
+If you are starting from raw cubes, check the [F0 and Atlas inputs and
+outputs](SURFACE_PREDICTION.md) before running prediction. The MLP needs
+a 3D uint8 Zarr in scan coordinates as well as the meshes.
+
 ```sh
 cd scripts/flatten/neural_scroll
 python run.py FIT --bounds Z0 Z1 Y0 Y1 X0 X1 --axis axis.csv \

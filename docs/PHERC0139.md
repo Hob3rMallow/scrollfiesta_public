@@ -107,26 +107,13 @@ curved continuation, review, inset retries and the final placement checks.
 
 ### Starting from raw cubes
 
-If you already have the prediction volumes, skip this step. The
-[paired predictor](../engines/surface_prediction/socratic_method/atlas/engine.py)
-also requires PyTorch and scikit-image. For inference, supply a CUDA-capable
-environment, safetensors, the F0 checkpoint and a matching upstream Atlas
-directory containing the model implementation, weights and DINOVOL code.
-[Model hashes](../engines/surface_prediction/socratic_method/atlas/models.py)
-identify the inputs. The [notice](../engines/surface_prediction/NOTICE)
-describes the separate upstream terms.
+Follow [F0 and Atlas setup and prediction](SURFACE_PREDICTION.md) to prepare
+the pinned `--upstream` folder, check both models on a synthetic cube and
+run the predictor. Skip this step if you already have verified predictions.
 
-```powershell
-python engines/build.py surface_prediction --register
-$predict = (python scripts/engine_audit.py resolve surface_prediction | ConvertFrom-Json).path
-python -IB $predict --selftest
-python -IB $predict run $grid $cache $output --f0 $checkpoint --upstream $upstream
-```
-
-Use a grid with `manifest.json` and 128³ uint8 TIFFs in `cubes_RAW/`. The
-`predict` and `select` subcommands allow separate machines to share a cache.
-The cache holds binary decisions. The self-test uses a synthetic crossing and
-a supported gap, without loading external weights.
+For new PHerc0139 runs, verify ESRF acquisition `20250720065842`, volume
+`20250728140407`, native level 0 at 9.362 µm and 113 keV. The historical
+comparison at the top of this page uses a different scan.
 
 ## Repair before reader intake
 
